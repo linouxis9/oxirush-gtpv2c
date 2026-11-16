@@ -10,6 +10,11 @@ V19.6.0 (2026-03):
 - Decodes and encodes every message type that has a table of clause 7, byte for
   byte, each IE by its type and instance. An IE that its table does not have is
   kept as its octets in its place.
+- Builds a message with `new()`, which takes its mandatory IEs (a list as its
+  values), and `with_*()`; changes one in place with `set_*()`, `push_*()` and
+  `clear_*()`; reads a mandatory IE with its accessor, whose error names the IE
+  that a received message lacks. Codes are named values, with `Other` for a
+  number that their table does not name.
 - `check()` validates a message against the tables of clause 7: mandatory IEs,
   instances of no row, repeated IEs, lengths, the IEs of a rejection, and the
   conditions that the message shows alone. Each deviation has its path, its
