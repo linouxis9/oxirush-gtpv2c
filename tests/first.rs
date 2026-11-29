@@ -335,10 +335,7 @@ fn a_mandatory_ie_of_a_received_message_is_required_by_name() {
         Apn::new("internet").unwrap(),
         [bearer],
     );
-    assert_eq!(
-        request.rat_type().map(|rat| rat.value),
-        Ok(RatTypeValue::Eutran)
-    );
+    assert_eq!(request.rat_type(), Ok(RatTypeValue::Eutran));
     assert_eq!(
         request.bearer_contexts_to_be_created().map(<[_]>::len),
         Ok(1)
@@ -369,4 +366,50 @@ fn the_cause_and_the_recovery_are_read_of_any_message() {
         (rejected.cause(), rejected.recovery()),
         (Some(CauseValue::MandatoryIeMissing), None)
     );
+}
+
+#[test]
+fn the_ies_of_a_received_message_are_read_by_their_rows() -> Result<(), Error> {
+    let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(
+        Ebi::new(5),
+        BearerLevelQualityOfService::new(9, 8),
+    );
+    let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, [10, 0, 0, 1].into());
+    let request = CreateSessionRequest::new(
+        RatType::new(RatTypeValue::Eutran),
+        mme,
+        Apn::new("internet")?,
+        [bearer],
+    );
+    let message = Message::tunnel(0, 2, request);
+
+    // The message of its type, or an error that names both
+    let request = message.as_create_session_request()?;
+    let echo = Message::path(1, EchoRequest::new(Recovery::new(5)));
+    let wrong = echo.as_create_session_request().unwrap_err();
+    let named = "the message is the Echo Request, not the Create Session Request";
+    assert_eq!(wrong.to_string(), named);
+    assert_eq!(Error::from(wrong).to_string(), named);
+
+    // An IE of one field gives its value, of an instance row too; another IE, itself
+    assert_eq!(echo.as_echo_request()?.recovery()?, 5);
+    assert_eq!(request.rat_type()?, RatTypeValue::Eutran);
+    let sender = request.sender_f_teid_for_control_plane()?;
+    assert_eq!(
+        (sender.interface_type, sender.teid),
+        (InterfaceType::S11MmeGtpC, 1)
+    );
+    assert_eq!(
+        request.bearer_contexts_to_be_created()?[0].eps_bearer_id()?,
+        5
+    );
+
+    // A conditional IE that the reader requires: the same error, without "mandatory"
+    assert!(request.imsi.is_none());
+    let missing = request.imsi().unwrap_err().to_string();
+    assert_eq!(
+        missing,
+        "the IMSI of the Create Session Request (Table 7.2.1-1) is missing"
+    );
+    Ok(())
 }

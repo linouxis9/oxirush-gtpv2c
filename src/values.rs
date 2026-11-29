@@ -101,7 +101,7 @@ macro_rules! gtpv2c_field {
     ($( $(#[$meta:meta])* $ty:ident($t:ty) $field:literal $clause:literal; )*) => {$(
         gtpv2c_layout! {
             $(#[$meta])*
-            pub struct $ty $clause { fields { value $field: $t } }
+            pub struct $ty $clause read value: $t { fields { value $field: $t } }
         }
 
         impl $ty {

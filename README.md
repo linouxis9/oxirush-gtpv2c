@@ -16,11 +16,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let octets = Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?;
     assert_eq!(hex::encode(&octets), "40010009000001000300010005");
 
-    // The SGW decodes it and reads its IEs as typed fields
+    // The SGW decodes it and reads its IEs
     let message = Message::decode(&octets)?;
     assert_eq!(message.to_string(), "Echo Request (sequence 1)");
-    let echo = message.body.as_echo_request().ok_or("another message")?;
-    assert_eq!(echo.recovery.as_ref().map(|recovery| recovery.value), Some(5));
+    assert_eq!(message.as_echo_request()?.recovery()?, 5);
 
     // The SGW answers with its own Restart Counter, on the same sequence number
     let response = Message::path(message.header.sequence, EchoResponse::new(Recovery::new(9)));
@@ -42,7 +41,7 @@ hex = "0.4" # for the examples of this page
 | `tree` | Messages and IEs as JSON trees, with reads and edits by path | |
 
 The crate is `no_std` with `alloc`, and is written with the fields and tables
-of oxirush-utils 0.4. The minimum supported Rust version is 1.88.
+of oxirush-utils 0.5. The minimum supported Rust version is 1.88.
 
 ## Build a message, and check it
 
@@ -98,15 +97,8 @@ spare bits set, or that does not decode is kept as its octets in its place.
 
 ## Read and change the IEs of a message
 
-`as_<message>()` and `as_<message>_mut()` give the message that a decoded body
-is. Each row is a public field: an `Option` of a row there once, a `Vec` of a
-list, a struct of the content of a grouped IE. A mandatory row also has an
-accessor of its name, `cause()`, which a received message may lack: it gives
-the value, or an error that names the row and its table. `message.cause()` and
-`message.recovery()` read those IEs of any message. In place, `set_<row>()` gives a
-row its value, `push_<row>()` adds one to a list and `clear_<row>()` removes
-it; `with_<row>()` builds. Codes are named values, with `Other` for a number
-that their table does not name.
+Each IE has an accessor that names it when a message lacks it, and an IE of one
+field gives its value. `set_`, `push_` and `clear_` change a message in place.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -124,16 +116,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_sender_f_teid_for_control_plane(FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 0x1001, sgw));
     let octets = Message::tunnel(1, 2, response).encode()?;
 
-    // The MME reads the IEs that it needs: the TEID of S1-U of each bearer
+    // The MME reads the IEs that it needs: the F-TEID of S1-U of the bearer
     let mut message = Message::decode(&octets)?;
     assert_eq!(message.cause(), Some(CauseValue::RequestAccepted));
-    let response = message.body.as_create_session_response().ok_or("another message")?;
-    let bearer = &response.bearer_contexts_created()?[0];
-    let teid = bearer.s1_u_sgw_f_teid.as_ref().map(|f_teid| (f_teid.interface_type, f_teid.teid));
-    assert_eq!(teid, Some((InterfaceType::S1uSgwGtpU, 0x2001)));
+    let response = message.as_create_session_response()?;
+    let s1u = response.bearer_contexts_created()?[0].s1_u_sgw_f_teid()?;
+    assert_eq!((s1u.interface_type, s1u.teid), (InterfaceType::S1uSgwGtpU, 0x2001));
 
     // A test changes it in place: another Cause, a second bearer, no F-TEID of S11
-    let response = message.body.as_create_session_response_mut().ok_or("another message")?;
+    let response = message.as_create_session_response_mut()?;
     response.set_cause(Cause::new(CauseValue::RequestAcceptedPartially));
     response.push_bearer_contexts_created(BearerContextCreatedInCreateSessionResponse::new(
         Ebi::new(6),
@@ -145,7 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(Message::decode(&message.encode()?)?, message);
 
     // Without its Cause, the response is refused by name
-    let response = message.body.as_create_session_response_mut().ok_or("another message")?;
+    let response = message.as_create_session_response_mut()?;
     response.clear_cause();
     let missing = response.cause().unwrap_err().to_string();
     assert_eq!(missing, "the mandatory Cause of the Create Session Response (Table 7.2.2-1) is missing");
@@ -209,8 +200,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The MME decodes the request and reads the context
     let message = Message::decode(&octets)?;
     assert!(message.check().is_empty());
-    let request = message.body.as_forward_relocation_request().ok_or("another message")?;
-    let context = request.mme_sgsn_amf_ue_mm_context_eps.as_ref().ok_or("no MM Context")?;
+    let context = message.as_forward_relocation_request()?.mme_sgsn_amf_ue_mm_context_eps()?;
     let ncc = context.nh.map(|next| next.ncc);
     assert_eq!((context.ksi_asme, context.nas_downlink_count, ncc), (1, 5, Some(2)));
     assert_eq!(context.used_nas_integrity, NasIntegrity::Eia2);

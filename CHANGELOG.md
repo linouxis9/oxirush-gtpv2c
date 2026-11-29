@@ -12,9 +12,10 @@ V19.6.0 (2026-03):
   kept as its octets in its place.
 - Builds a message with `new()`, which takes its mandatory IEs (a list as its
   values), and `with_*()`; changes one in place with `set_*()`, `push_*()` and
-  `clear_*()`; reads a mandatory IE with its accessor, whose error names the IE
-  that a received message lacks. Codes are named values, with `Other` for a
-  number that their table does not name.
+  `clear_*()`; reads a message of a type with `message.as_<message>()`, and an IE
+  with its accessor, which gives the value of an IE of one field and an error that
+  names the IE that a received message lacks. Codes are named values, with `Other`
+  for a number that their table does not name.
 - `check()` validates a message against the tables of clause 7: mandatory IEs,
   instances of no row, repeated IEs, lengths, the IEs of a rejection, and the
   conditions that the message shows alone. Each deviation has its path, its
@@ -26,4 +27,4 @@ V19.6.0 (2026-03):
 - The tests compare the crate with Wireshark 4.6.4's dissector of GTPv2-C, field by
   field, on go-gtp's vectors, the lab captures and the corpora of the fuzz targets, each
   week.
-- It takes oxirush-utils 0.4.
+- It takes oxirush-utils 0.5.
