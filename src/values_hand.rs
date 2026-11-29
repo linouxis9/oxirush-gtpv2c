@@ -563,3 +563,19 @@ mod tree_form {
         }
     }
 }
+
+// The values written by hand read as themselves: the accessor of their row gives the value.
+oxirush_utils::reads_itself!(
+    Cause,
+    Paa,
+    FqCsid,
+    crate::values::Imsi,
+    crate::values::Mei,
+    crate::values::Msisdn,
+    crate::values::Apn,
+    crate::values::Fqdn,
+    crate::uli::Uli,
+    crate::tft::EpsBearerLevelTrafficFlowTemplate,
+    crate::tft::Tad,
+    crate::mm_context::MmContextEpsSecurityContextQuadrupletsAndQuintuplets,
+);
