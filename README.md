@@ -42,7 +42,7 @@ hex = "0.4" # for the examples of this page
 | `tree` | Messages and IEs as JSON trees, with reads and edits by path | |
 
 The crate is `no_std` with `alloc`, and is written with the fields and tables
-of oxirush-utils 0.3. The minimum supported Rust version is 1.88.
+of oxirush-utils 0.4. The minimum supported Rust version is 1.88.
 
 ## Build a message, and check it
 
