@@ -26,3 +26,4 @@ V19.6.0 (2026-03):
 - The tests compare the crate with Wireshark 4.6.4's dissector of GTPv2-C, field by
   field, on go-gtp's vectors, the lab captures and the corpora of the fuzz targets, each
   week.
+- It takes oxirush-utils 0.4.
