@@ -189,3 +189,48 @@ fn an_instance_of_no_row_is_unexpected_whatever_its_spare_bits() {
     let unknown = DeviationKind::UnknownType { ie: (249, 8) };
     assert_eq!(found(249, 0x18), [("7.7.9", unknown)]);
 }
+
+/// §7.7.7: "If the received value of the Length field and the actual length of the fixed
+/// length IE are consistent, but the length is less than that expected by the fixed number
+/// of octets, this shall be considered an error", and the same of an extendable IE shorter
+/// than its fixed octets. A null length is no exception: Wireshark reads the value of a
+/// Detach Type or a Hop Counter of Length 0 from the octet after the IE, and the crate kept
+/// it as octets and told nothing of it.
+#[test]
+fn an_ie_of_a_null_length_shorter_than_its_fixed_octets_is_told() {
+    let found = |octets: &str| -> Vec<(&'static str, DeviationKind)> {
+        let message = Message::decode(&hex::decode(octets).unwrap()).unwrap();
+        message
+            .check()
+            .into_iter()
+            .map(|d| (d.clause, d.kind))
+            .collect()
+    };
+    let short = |ie: (u16, u8)| ("7.7.7", DeviationKind::FixedLength { ie, length: 0 });
+    // A Detach Notification: its Cause, and a Detach Type (fixed length, one octet) of
+    // Length 0, then of one octet
+    let null = found("48950012000000010000010002000200100096000000");
+    assert!(null.contains(&short((150, 0))), "{null:?}");
+    let one = found("4895001300000001000001000200020010009600010001");
+    assert!(
+        one.iter()
+            .all(|(_, kind)| !matches!(kind, DeviationKind::FixedLength { .. })),
+        "{one:?}"
+    );
+    // A Context Request with a Hop Counter (extendable, one fixed octet) of Length 0
+    let null = found("4882000c000000010000010071000000");
+    assert!(null.contains(&short((113, 0))), "{null:?}");
+    // A mandatory Cause of a null length is told as such, once
+    let cause = found("4895000c000000010000010002000000");
+    let told = cause
+        .iter()
+        .filter(|(_, kind)| {
+            matches!(
+                kind,
+                DeviationKind::NullLength { ie: (2, 0) }
+                    | DeviationKind::FixedLength { ie: (2, 0), .. }
+            )
+        })
+        .count();
+    assert_eq!(told, 1, "{cause:?}");
+}
