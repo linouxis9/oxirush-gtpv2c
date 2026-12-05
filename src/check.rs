@@ -532,6 +532,7 @@ pub(crate) fn check_scope<S: Scope + Checked>(
     context: Context,
     found: &mut Vec<Deviation>,
 ) {
+    let from = found.len();
     oxirush_utils::tables::check_scope(
         scope,
         path,
@@ -539,6 +540,42 @@ pub(crate) fn check_scope<S: Scope + Checked>(
         found,
         |scope, path, context, found| scope.check_values(path, context, found),
     );
+    null_lengths(scope, path, from, found);
+}
+
+/// An IE of a row of a null length, which the scope keeps as octets, whose type has fixed
+/// octets: shorter than them, an error (§7.7.7), told where its row does not tell its null
+/// length already, as a mandatory IE's does.
+fn null_lengths<S: Scope>(scope: &S, path: &Path<'_>, from: usize, found: &mut Vec<Deviation>) {
+    use oxirush_utils::tables::Raw;
+    let table = S::table();
+    let raws = scope.raw();
+    let short = |ie: &crate::ie::RawIe| {
+        ie.is_null()
+            && ie.frames()
+            && table.row_of(ie.key()).is_some()
+            && ie_type_info(ie.ie_type)
+                .and_then(|info| info.fixed)
+                .is_some_and(|fixed| fixed > 0)
+    };
+    if !raws.iter().any(short) {
+        return;
+    }
+    let positions = oxirush_utils::tables::kept_positions(scope);
+    for (at, ie) in raws.iter().enumerate().filter(|(_, ie)| short(ie)) {
+        let key = ie.key();
+        let told = found[from..]
+            .iter()
+            .any(|deviation| deviation.kind == DeviationKind::NullLength { ie: key });
+        if !told {
+            let here = oxirush_utils::tables::kept_path(scope, &positions, at, path);
+            found.push(Deviation::new(
+                &here,
+                "7.7.7",
+                DeviationKind::FixedLength { ie: key, length: 0 },
+            ));
+        }
+    }
 }
 
 /// The IE types that a response with a rejection Cause may have besides the Cause (§6.1.1):
