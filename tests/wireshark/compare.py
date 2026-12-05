@@ -20,6 +20,11 @@ Each message is then one of:
                  and finds nothing incorrect;
   crate-refuses  Wireshark reads it without an error, and the crate does not decode it.
 
+A message whose P flag is set where the datagram ends (§5.5.1), which the crate reads as one
+message, Wireshark reads as one with a piggybacked message after it, and finds malformed
+where that would start: it is compared with Wireshark's reading of it without the flag, and
+the flag is a difference of its header.
+
 A difference is explained by a row of --known, or fails the run. OUT has report.json (each
 message that is not `agree`, with its differences), summary.txt and coverage.tsv (each field
 that Wireshark showed in an IE, and how many times it was compared or why not). The run fails
@@ -46,6 +51,11 @@ BEFORE = 14 + 20 + 8
 INCORRECT = re.compile(r": (InvalidLength|MandatoryIncorrect|ConditionalIncorrect|Incorrect|FixedLength|ReservedValue|Rule|Inconsistent|UnknownType)\b")
 # The fields of an IE that are its frame, or spare, and compared as such or not at all
 FRAME = {"gtpv2.ie_type", "gtpv2.ie_len", "gtpv2.cr", "gtpv2.instance"}
+
+
+def piggybacks_nothing(octets):
+    """Whether the P flag of a message is set, and its Message Length ends the datagram."""
+    return len(octets) >= 4 and octets[0] & 0x10 == 0x10 and 4 + int.from_bytes(octets[2:4], "big") == len(octets)
 
 
 def pcap(messages, path):
@@ -127,6 +137,7 @@ class Dissection:
         self.ies = []
         self.errors = []
         self.gtpv2 = False
+        self.piggybacked = False
         for proto in packet:
             name = proto.get("name")
             if name == "gtpv2" and not self.gtpv2:
@@ -485,8 +496,17 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         pcap(messages, Path(scratch) / "messages.pcap")
         dissections = dissect(Path(scratch) / "messages.pcap", Path(scratch) / "messages.pdml")
-    if len(dissections) != len(messages):
-        sys.exit(f"tshark dissected {len(dissections)} of {len(messages)} messages")
+        if len(dissections) != len(messages):
+            sys.exit(f"tshark dissected {len(dissections)} of {len(messages)} messages")
+        piggybacking = [at for at, (_, octets) in enumerate(messages) if piggybacks_nothing(octets)]
+        alone = [(messages[at][0], bytes([messages[at][1][0] & ~0x10]) + messages[at][1][1:]) for at in piggybacking]
+        pcap(alone, Path(scratch) / "alone.pcap")
+        again = dissect(Path(scratch) / "alone.pcap", Path(scratch) / "alone.pdml")
+        if len(again) != len(alone):
+            sys.exit(f"tshark dissected {len(again)} of {len(alone)} messages")
+        for at, dissection in zip(piggybacking, again):
+            dissection.piggybacked = True
+            dissections[at] = dissection
     mapping, known = Mapping(arguments.mapping), Known(arguments.known)
     coverage = collections.defaultdict(collections.Counter)
     classes = collections.Counter()
@@ -495,6 +515,9 @@ def main():
     report = []
     for (name, octets), dissection, reading in zip(messages, dissections, crate):
         kind, differences = classify(dissection, reading, mapping, coverage)
+        if dissection.piggybacked:
+            differences.insert(0, ("header", "gtpv2.p: set where the datagram ends, which Wireshark reads as a piggybacked message to come"))
+            kind = "differs" if kind == "agree" else kind
         classes[kind] += 1
         entries = []
         for what, where in differences:
