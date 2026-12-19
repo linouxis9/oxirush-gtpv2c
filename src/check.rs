@@ -427,7 +427,10 @@ impl oxirush_utils::fields::Deviate for Deviation {
 
 /// Check a value of a row of the table `table` of a scope: itself, in its place, and its
 /// length against Table 8.1-1.
-pub(crate) fn check_field<T: crate::ie::Listed + crate::ie::IeType + crate::table::Content>(
+pub(crate) fn check_field<
+    'v,
+    T: crate::ie::Listed<'v> + crate::ie::IeType + crate::table::Content,
+>(
     value: &T,
     key: (u16, u8),
     table: &'static str,
@@ -497,9 +500,11 @@ fn value_deviations(
 /// position in the tree, which the IEs of the row that the scope keeps as octets share.
 #[inline(always)]
 pub(crate) fn check_field_values<
-    T: crate::ie::Listed + crate::ie::IeType + crate::table::Content,
+    'v,
+    's,
+    T: crate::ie::Listed<'v> + crate::ie::IeType + crate::table::Content,
     F: crate::table::FieldValues<T>,
-    S: Scope,
+    S: Scope<'s>,
 >(
     scope: &S,
     at: usize,
@@ -526,7 +531,7 @@ pub(crate) fn check_field_values<
 /// Check a scope against its table: its mandatory IEs, the IEs that it keeps as octets
 /// (repeated, incorrect, of no row of the table, of no release), then each row that has
 /// values, and each value.
-pub(crate) fn check_scope<S: Scope + Checked>(
+pub(crate) fn check_scope<'s, S: Scope<'s> + Checked>(
     scope: &S,
     path: &Path<'_>,
     context: Context,
@@ -546,7 +551,12 @@ pub(crate) fn check_scope<S: Scope + Checked>(
 /// An IE of a row of a null length, which the scope keeps as octets, whose type has fixed
 /// octets: shorter than them, an error (§7.7.7), told where its row does not tell its null
 /// length already, as a mandatory IE's does.
-fn null_lengths<S: Scope>(scope: &S, path: &Path<'_>, from: usize, found: &mut Vec<Deviation>) {
+fn null_lengths<'s, S: Scope<'s>>(
+    scope: &S,
+    path: &Path<'_>,
+    from: usize,
+    found: &mut Vec<Deviation>,
+) {
     use oxirush_utils::tables::Raw;
     let table = S::table();
     let raws = scope.raw();

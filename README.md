@@ -41,7 +41,7 @@ hex = "0.4" # for the examples of this page
 | `tree` | Messages and IEs as JSON trees, with reads and edits by path | |
 
 The crate is `no_std` with `alloc`, and is written with the fields and tables
-of oxirush-utils 0.5. The minimum supported Rust version is 1.88.
+of oxirush-utils 0.6. The minimum supported Rust version is 1.88.
 
 ## Build a message, and check it
 
@@ -133,13 +133,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     response.clear_sender_f_teid_for_control_plane();
     let found: Vec<String> = message.check().iter().map(ToString::to_string).collect();
     assert_eq!(found, Vec::<String>::new());
-    assert_eq!(Message::decode(&message.encode()?)?, message);
+    let encoded = message.encode()?;
+    assert_eq!(Message::decode(&encoded)?, message);
 
     // Without its Cause, the response is refused by name
     let response = message.as_create_session_response_mut()?;
     response.clear_cause();
     let missing = response.cause().unwrap_err().to_string();
     assert_eq!(missing, "the mandatory Cause of the Create Session Response (Table 7.2.2-1) is missing");
+    Ok(())
+}
+```
+
+## Receive datagrams into one buffer
+
+`Message::decode` borrows the octets of its IEs from the buffer that it reads,
+and copies none of them. `into_owned()` copies them for a message that you
+keep after the buffer is reused: an `OwnedMessage` is `Send + 'static`.
+
+```rust
+use std::net::UdpSocket;
+
+use oxirush_gtpv2c::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // An MME sends an Echo Request and a Create Session Request to an SGW
+    let sgw = UdpSocket::bind("127.0.0.1:0")?;
+    let mme = UdpSocket::bind("127.0.0.1:0")?;
+    mme.send_to(&Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?, sgw.local_addr()?)?;
+    let request = CreateSessionRequest::default().with_imsi(Imsi::new("208930000000001")?);
+    mme.send_to(&Message::tunnel(0, 2, request).encode()?, sgw.local_addr()?)?;
+
+    // One buffer for every datagram. The SGW reads the Echo Request in place, and keeps
+    // the Create Session Request after the next datagram
+    let mut buffer = vec![0; 65_535];
+    let mut kept: Vec<OwnedMessage> = Vec::new();
+    for _ in 0..2 {
+        let (length, _peer) = sgw.recv_from(&mut buffer)?;
+        let message = Message::decode(&buffer[..length])?;
+        if let Ok(request) = message.as_create_session_request() {
+            assert_eq!(request.imsi()?.text().as_deref(), Some("208930000000001"));
+            kept.push(message.into_owned());
+        } else {
+            assert_eq!(message.recovery(), Some(5));
+        }
+    }
+    assert_eq!(kept[0].to_string(), "Create Session Request (TEID 0x0, sequence 2)");
     Ok(())
 }
 ```
@@ -190,7 +229,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         kasme: Key([0x11; 32]),
         nh: Some(NextHop { nh: Key([0x22; 32]), ncc: 2, ..Default::default() }),
         subscribed_ue_ambr: Some((100_000, 200_000)),
-        ue_network_capability: Octets::copied(&[0xf0, 0xf0, 0xc0, 0xc0]),
+        ue_network_capability: Octets::from(&[0xf0, 0xf0, 0xc0, 0xc0]),
         ..Default::default()
     };
     let amf = FTeid::ipv4(InterfaceType::N26AmfGtpC, 0x1001, Ipv4Addr::new(10, 0, 0, 1));

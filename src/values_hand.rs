@@ -57,7 +57,7 @@ pub struct Cause {
     /// The offending IE.
     pub offending_ie: Option<OffendingIe>,
     /// The octets that a release after this one adds.
-    pub extra: Octets,
+    pub extra: Octets<'static>,
 }
 
 impl Cause {
@@ -70,8 +70,8 @@ impl Cause {
     }
 }
 
-impl Codec for Cause {
-    fn decode(octets: &[u8]) -> Option<Self> {
+impl<'a> Codec<'a> for Cause {
+    fn decode(octets: &'a [u8]) -> Option<Self> {
         let [value, flags, rest @ ..] = octets else {
             return None;
         };
@@ -94,7 +94,7 @@ impl Codec for Cause {
             }
             rest => rest,
         };
-        cause.extra = Octets::copied(rest);
+        cause.extra = Octets::owned(rest.to_vec());
         Some(cause)
     }
 
@@ -170,11 +170,11 @@ pub struct Paa {
     /// The IPv4 address: of IPv4 and IPv4v6.
     pub ipv4: Option<Ipv4Addr>,
     /// The octets after the addresses of the PDN type, or of another PDN type.
-    pub extra: Octets,
+    pub extra: Octets<'static>,
 }
 
-impl Codec for Paa {
-    fn decode(octets: &[u8]) -> Option<Self> {
+impl<'a> Codec<'a> for Paa {
+    fn decode(octets: &'a [u8]) -> Option<Self> {
         let (&first, mut rest) = octets.split_first()?;
         let mut paa = Self {
             pdn_type: PdnTypeValue::from_value(first & 0x07),
@@ -192,7 +192,7 @@ impl Codec for Paa {
             paa.ipv4 = Some(Ipv4Addr::from(address));
             rest = &rest[4..];
         }
-        paa.extra = Octets::copied(rest);
+        paa.extra = Octets::owned(rest.to_vec());
         Some(paa)
     }
 
@@ -273,11 +273,11 @@ pub struct FqCsid {
     /// The CSIDs, at most 15.
     pub csids: Vec<u16>,
     /// The octets that a release after this one adds.
-    pub extra: Octets,
+    pub extra: Octets<'static>,
 }
 
-impl Codec for FqCsid {
-    fn decode(octets: &[u8]) -> Option<Self> {
+impl<'a> Codec<'a> for FqCsid {
+    fn decode(octets: &'a [u8]) -> Option<Self> {
         let (&first, rest) = octets.split_first()?;
         let (kind, count) = (first >> 4, usize::from(first & 0x0f));
         let (node_id, rest) = match kind {
@@ -302,7 +302,7 @@ impl Codec for FqCsid {
                 .chunks(2)
                 .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
                 .collect(),
-            extra: Octets::copied(&rest[2 * count..]),
+            extra: Octets::owned(rest[2 * count..].to_vec()),
         })
     }
 
@@ -390,7 +390,7 @@ mod tree_form {
             .unwrap_or(false))
     }
 
-    fn extra(read: &tree::Read<'_>, reading: &mut Reading) -> Result<Octets, Refused> {
+    fn extra(read: &tree::Read<'_>, reading: &mut Reading) -> Result<Octets<'static>, Refused> {
         Ok(reading
             .optional(read, "unknown octets", |v, r| r.octets(v))?
             .unwrap_or_default()
@@ -565,17 +565,18 @@ mod tree_form {
 }
 
 // The values written by hand read as themselves: the accessor of their row gives the value.
+// The values written by hand that hold no octets of the message are their own owned form.
+oxirush_utils::owned_as_itself!(Cause, Paa, FqCsid, Uli);
+
+use crate::mm_context::MmContextEpsSecurityContextQuadrupletsAndQuintuplets;
+use crate::tft::{EpsBearerLevelTrafficFlowTemplate, Tad};
+use crate::uli::Uli;
 oxirush_utils::reads_itself!(
     Cause,
     Paa,
     FqCsid,
-    crate::values::Imsi,
-    crate::values::Mei,
-    crate::values::Msisdn,
-    crate::values::Apn,
-    crate::values::Fqdn,
-    crate::uli::Uli,
-    crate::tft::EpsBearerLevelTrafficFlowTemplate,
-    crate::tft::Tad,
-    crate::mm_context::MmContextEpsSecurityContextQuadrupletsAndQuintuplets,
+    Uli,
+    EpsBearerLevelTrafficFlowTemplate<'a>,
+    Tad<'a>,
+    MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a>,
 );

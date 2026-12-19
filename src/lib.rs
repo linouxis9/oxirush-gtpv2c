@@ -106,19 +106,28 @@ pub use check::{Check, Deviation, DeviationKind};
 pub use enums::*;
 pub use fields::*;
 pub use header::Header;
-pub use ie::{Codec, IeFault, IeType, Placed, RawIe};
-pub use message::{Body, MESSAGE_TYPES, Message, MessageTypeInfo, is_initial, message_type_info};
+pub use ie::{Codec, IeFault, IeType, OwnedRawIe, Placed, RawIe};
+pub use message::{
+    Body, MESSAGE_TYPES, Message, MessageTypeInfo, OwnedBody, OwnedMessage, is_initial,
+    message_type_info,
+};
 pub use mm_context::{
     AccessRestriction, Key, Later, MmContextEpsSecurityContextQuadrupletsAndQuintuplets, NextHop,
-    OldSecurityContext, Quadruplet, Quintuplet,
+    OldSecurityContext, OwnedLater, OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets,
+    OwnedQuadruplet, OwnedQuintuplet, Quadruplet, Quintuplet,
 };
 pub use oxirush_utils::fields::Octets;
 pub use oxirush_utils::tables::{Missing, WrongMessage};
 pub use registry::*;
 pub use table::{Interfaces, On, Presence, Repeat, Role, Row, Table};
-pub use tft::{EpsBearerLevelTrafficFlowTemplate, PacketFilter, Tad, TftParameter};
+pub use tft::{
+    EpsBearerLevelTrafficFlowTemplate, OwnedEpsBearerLevelTrafficFlowTemplate, OwnedPacketFilter,
+    OwnedTad, OwnedTftParameter, PacketFilter, Tad, TftParameter,
+};
 pub use uli::{Location, Uli};
 pub use values::*;
+// Explicit, as `fields::*` brings the field kind of the same name to the root of the crate.
+pub use values::{Fqdn, OwnedFqdn};
 pub use values_hand::{Cause, FqCsid, NodeId, OffendingIe, Paa};
 
 /// The trees of oxirush-utils, of the version that this crate is built with: a message
@@ -143,7 +152,7 @@ pub struct Gtpv2c;
 
 impl oxirush_utils::tables::Protocol for Gtpv2c {
     type Key = (u16, u8);
-    type Raw = RawIe;
+    type Raw<'a> = RawIe<'a>;
     type Error = Error;
     type Fault = IeFault;
     type Presence = Presence;
@@ -161,7 +170,7 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
     }
 
     #[inline]
-    fn raw(key: (u16, u8), content: &[u8]) -> RawIe {
+    fn raw(key: (u16, u8), content: &[u8]) -> RawIe<'_> {
         ie::raw(key, content)
     }
 }

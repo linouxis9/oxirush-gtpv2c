@@ -23,7 +23,7 @@
 use oxirush_gtpv2c::tree;
 use oxirush_gtpv2c::*;
 
-fn round_trip(octets: &[u8]) -> Message {
+fn round_trip(octets: &[u8]) -> Message<'_> {
     let message = Message::decode(octets).expect("a message");
     assert_eq!(message.encode().unwrap(), octets, "the octets of {message}");
     #[cfg(feature = "tree")]

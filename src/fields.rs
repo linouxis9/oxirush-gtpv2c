@@ -32,7 +32,7 @@ pub use oxirush_utils::fields::{Rest, SecretRest, U24, U40};
 /// Write `field`, named `name`, of a value of the IE `ie`: refused where its length, its
 /// number or its type do not fit the bits that say them.
 #[allow(dead_code)]
-pub(crate) fn put<F: Field>(
+pub(crate) fn put<'a, F: Field<'a>>(
     field: &F,
     ie: &'static str,
     name: &'static str,

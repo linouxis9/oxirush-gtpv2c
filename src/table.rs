@@ -124,14 +124,14 @@ pub(crate) const fn capacity(roles: &[Role]) -> usize {
 
 /// What the table macro writes for a message or a grouped IE, which the code of every
 /// scope takes, of GTPv2-C.
-pub(crate) trait Scope: oxirush_utils::tables::Scope<P = crate::Gtpv2c> {}
+pub(crate) trait Scope<'s>: oxirush_utils::tables::Scope<'s, P = crate::Gtpv2c> {}
 
-impl<S: oxirush_utils::tables::Scope<P = crate::Gtpv2c>> Scope for S {}
+impl<'s, S: oxirush_utils::tables::Scope<'s, P = crate::Gtpv2c>> Scope<'s> for S {}
 
 /// Write the `nth` value of a field as its IE, of the key of its row: `false` when it has
 /// no such value.
 #[inline]
-pub(crate) fn emit_field<T: IeType + Codec, F: FieldValues<T>>(
+pub(crate) fn emit_field<'v, T: IeType + Codec<'v>, F: FieldValues<T>>(
     key: (u16, u8),
     field: &F,
     nth: usize,

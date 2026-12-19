@@ -35,10 +35,10 @@ pub trait IeType {
 }
 
 /// How a value is read from the octets of its IE, after the Length, and written back.
-pub trait Codec: Sized {
+pub trait Codec<'a>: Sized {
     /// The value of the octets, or `None` for octets that are not one: the scope keeps
     /// them as they are.
-    fn decode(octets: &[u8]) -> Option<Self>;
+    fn decode(octets: &'a [u8]) -> Option<Self>;
 
     /// Write the value.
     ///
@@ -53,17 +53,17 @@ pub trait Codec: Sized {
 
 /// The value of a row of a table, as the scope holds and checks it: what a grouped IE
 /// does as such, and a value that is not one by default.
-pub(crate) trait Listed: Codec + crate::check::Rules {
+pub(crate) trait Listed<'a>: Codec<'a> + crate::check::Rules {
     /// Decode into the field of a row that is there once: `false`, and the field left
     /// empty, for octets that are no value. A grouped IE decodes in its place.
     #[inline]
-    fn decode_into(slot: &mut Option<Self>, octets: &[u8]) -> bool {
+    fn decode_into(slot: &mut Option<Self>, octets: &'a [u8]) -> bool {
         *slot = Self::decode(octets);
         slot.is_some()
     }
 
     /// Decode at the end of the field of a row that is a list.
-    fn decode_push(list: &mut Vec<Self>, octets: &[u8]) -> bool;
+    fn decode_push(list: &mut Vec<Self>, octets: &'a [u8]) -> bool;
 
     /// The octets that a value takes beyond its own size: those of the boxes, the lists
     /// and the kept IEs of a grouped IE, which a few octets of the wire make, and not the
@@ -94,11 +94,11 @@ pub(crate) trait Listed: Codec + crate::check::Rules {
 
 /// What a value that is not a grouped IE writes as its [`Listed`].
 macro_rules! listed_value {
-    ($($ty:ident),* $(,)?) => {$(
-        impl crate::ie::Listed for $ty {
+    ($($ty:ident $(<$lt:lifetime>)?),* $(,)?) => {$(
+        impl<'a> crate::ie::Listed<'a> for $ty $(<$lt>)? {
             #[inline]
-            fn decode_push(list: &mut alloc::vec::Vec<Self>, octets: &[u8]) -> bool {
-                match <Self as crate::ie::Codec>::decode(octets) {
+            fn decode_push(list: &mut alloc::vec::Vec<Self>, octets: &'a [u8]) -> bool {
+                match <Self as crate::ie::Codec<'a>>::decode(octets) {
                     Some(value) => {
                         list.push(value);
                         true
@@ -117,7 +117,7 @@ pub(crate) use listed_value;
 /// type, and one that repeats an IE that the table has once (§7.7.10). `Debug` does not
 /// print the octets of a key.
 #[derive(Clone, PartialEq, Eq)]
-pub struct RawIe {
+pub struct RawIe<'a> {
     /// The IE type.
     pub ie_type: u16,
     /// Octet 4 of the IE: the instance in bits 4 to 1, and the spare bits 8 to 5.
@@ -126,8 +126,23 @@ pub struct RawIe {
     /// sends on purpose. A decoded IE never has one.
     pub length: Option<u16>,
     /// The content after the first four octets.
-    pub octets: Octets,
+    pub octets: Octets<'a>,
 }
+
+impl oxirush_utils::fields::IntoOwned for RawIe<'_> {
+    type Owned = RawIe<'static>;
+    fn into_owned(self) -> RawIe<'static> {
+        RawIe {
+            ie_type: self.ie_type,
+            instance: self.instance,
+            length: self.length,
+            octets: self.octets.into_owned(),
+        }
+    }
+}
+
+/// `RawIe` that borrows nothing; see `into_owned`.
+pub type OwnedRawIe = RawIe<'static>;
 
 /// Whether an IE of `ie_type` may hold a key: an MM Context (types 103 to 108), with its
 /// keys and its vectors, or a grouped IE that a table gives one, at any depth.
@@ -142,7 +157,7 @@ pub(crate) fn holds_secret(ie_type: u16) -> bool {
     rows.any(|row| row.ie_type.0 != ie_type && holds_secret(row.ie_type.0))
 }
 
-impl core::fmt::Debug for RawIe {
+impl core::fmt::Debug for RawIe<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         let mut debug = f.debug_struct("RawIe");
         debug
@@ -157,16 +172,24 @@ impl core::fmt::Debug for RawIe {
     }
 }
 
-impl RawIe {
+impl<'a> RawIe<'a> {
     /// The IE of `ie_type` and `instance` whose content is `octets`, whatever they are:
     /// none for an IE of a null length.
-    pub fn new(ie_type: u16, instance: u8, octets: impl Into<Octets>) -> Self {
+    pub fn new(ie_type: u16, instance: u8, octets: impl Into<Octets<'a>>) -> Self {
         Self {
             ie_type,
             instance,
             length: None,
             octets: octets.into(),
         }
+    }
+
+    /// The same IE, which borrows nothing and is kept as long as it is needed: a
+    /// `RawIe<'static>`, which is the type to write in a struct. What the IE borrowed from
+    /// the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> RawIe<'static> {
+        oxirush_utils::fields::IntoOwned::into_owned(self)
     }
 
     /// Whether the IE has a null length.
@@ -197,7 +220,7 @@ pub type Placed = oxirush_utils::tables::Placed<(u16, u8)>;
 pub(crate) use oxirush_utils::tables::Placing;
 
 /// What the tables of oxirush-utils keep of an IE as octets.
-impl oxirush_utils::tables::Raw for RawIe {
+impl oxirush_utils::tables::Raw for RawIe<'_> {
     type Key = (u16, u8);
     type Error = Error;
 
@@ -263,12 +286,12 @@ impl core::fmt::Display for IeFault {
 }
 
 /// The raw IE of a key, its type and its octet 4, and its content.
-pub(crate) fn raw((ie_type, instance): (u16, u8), body: &[u8]) -> RawIe {
+pub(crate) fn raw((ie_type, instance): (u16, u8), body: &[u8]) -> RawIe<'_> {
     RawIe {
         ie_type,
         instance,
         length: None,
-        octets: Octets::copied(body),
+        octets: Octets::borrowed(body),
     }
 }
 
@@ -306,7 +329,7 @@ pub(crate) fn finish(
 }
 
 /// Write the IE of a value, of the key of its row.
-pub(crate) fn encode_value<T: IeType + Codec>(
+pub(crate) fn encode_value<'a, T: IeType + Codec<'a>>(
     key: (u16, u8),
     value: &T,
     out: &mut Vec<u8>,

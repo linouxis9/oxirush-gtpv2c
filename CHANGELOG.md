@@ -27,4 +27,8 @@ V19.6.0 (2026-03):
 - The tests compare the crate with Wireshark 4.6.4's dissector of GTPv2-C, field by
   field, on go-gtp's vectors, the lab captures and the corpora of the fuzz targets, each
   week.
-- It takes oxirush-utils 0.5.
+- A decoded message borrows the octets of its IEs from the buffer that it is decoded
+  from, and copies none of them: `Message<'a>`. `into_owned()` gives the message of
+  `'static`, and each type with a lifetime has an alias of its owned form,
+  `OwnedMessage`, `OwnedBody`, `OwnedCreateSessionRequest`, which is `Send + 'static`.
+- It takes oxirush-utils 0.6.
