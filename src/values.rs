@@ -292,8 +292,8 @@ macro_rules! named_octets {
         }
 
         impl<'a> Codec<'a> for $ty<'a> {
-            fn decode(octets: &'a [u8]) -> Option<Self> {
-                Some(Self(Octets::borrowed(octets)))
+            fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Self> {
+                Some(Self(M::octets(octets)))
             }
             fn encode(&self, out: &mut alloc::vec::Vec<u8>) -> Result<(), crate::Error> {
                 out.extend_from_slice(&self.0);

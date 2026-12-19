@@ -149,7 +149,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `Message::decode` borrows the octets of its IEs from the buffer that it reads,
 and copies none of them. `into_owned()` copies them for a message that you
-keep after the buffer is reused: an `OwnedMessage` is `Send + 'static`.
+keep after the buffer is reused: an `OwnedMessage` is `Send + 'static`. A
+program that keeps each message that it receives decodes it with
+`Message::decode_owned`, which copies each octet value as it reads it, in one
+pass.
 
 ```rust
 use std::net::UdpSocket;

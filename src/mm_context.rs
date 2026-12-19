@@ -398,13 +398,13 @@ impl<'a> Reader<'a> {
     fn u32(&mut self) -> Option<u32> {
         self.array::<4>().map(u32::from_be_bytes)
     }
-    fn lv8(&mut self) -> Option<Octets<'a>> {
+    fn lv8<'o, M: oxirush_utils::fields::MakeOctets<'a, 'o>>(&mut self) -> Option<Octets<'o>> {
         let length = self.octet()?;
-        self.take(usize::from(length)).map(Octets::borrowed)
+        self.take(usize::from(length)).map(M::octets)
     }
-    fn lv16(&mut self) -> Option<Octets<'a>> {
+    fn lv16<'o, M: oxirush_utils::fields::MakeOctets<'a, 'o>>(&mut self) -> Option<Octets<'o>> {
         let length = u16::from_be_bytes(self.array::<2>()?);
-        self.take(usize::from(length)).map(Octets::borrowed)
+        self.take(usize::from(length)).map(M::octets)
     }
     /// A field of a later release: none where the octets end before it.
     fn later<T>(&mut self, read: impl FnOnce(&mut Self) -> Option<T>) -> Option<Option<T>> {
@@ -432,7 +432,9 @@ fn lv16(octets: &Octets, out: &mut Vec<u8>) {
 const IE: &str = "MM Context (EPS Security Context, Quadruplets and Quintuplets)";
 
 impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
-    fn decode(octets: &'a [u8]) -> Option<Self> {
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
         let mut r = Reader(octets);
         let [o5, o6, o7] = r.array::<3>()?;
         let (nhi, drxi) = (o5 & 0x10 != 0, o5 & 0x08 != 0);
@@ -451,18 +453,18 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         for _ in 0..quadruplets {
             value.quadruplets.push(Quadruplet {
                 rand: r.array()?,
-                xres: r.lv8()?,
-                autn: r.lv8()?,
+                xres: r.lv8::<M>()?,
+                autn: r.lv8::<M>()?,
                 kasme: Key(r.array()?),
             });
         }
         for _ in 0..quintuplets {
             value.quintuplets.push(Quintuplet {
                 rand: r.array()?,
-                xres: r.lv8()?,
+                xres: r.lv8::<M>()?,
                 ck: Key(r.array()?),
                 ik: Key(r.array()?),
-                autn: r.lv8()?,
+                autn: r.lv8::<M>()?,
             });
         }
         value.drx_parameter = if drxi { Some(r.array()?) } else { None };
@@ -486,9 +488,9 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         } else {
             None
         };
-        value.ue_network_capability = r.lv8()?;
-        value.ms_network_capability = r.lv8()?;
-        value.mei = r.lv8()?;
+        value.ue_network_capability = r.lv8::<M>()?;
+        value.ms_network_capability = r.lv8::<M>()?;
+        value.mei = r.lv8::<M>()?;
         value.access_restriction = AccessRestriction::of(r.octet()?);
         if osci {
             let s = r.octet()?;
@@ -505,16 +507,16 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
             });
         }
         let later = &mut value.later;
-        later.voice_domain_preference = r.later(Reader::lv8)?;
-        later.ue_radio_capability_for_paging = r.later(Reader::lv16)?;
-        later.extended_access_restriction = r.later(Reader::lv8)?;
-        later.ue_additional_security_capability = r.later(Reader::lv8)?;
-        later.ue_nr_security_capability = r.later(Reader::lv8)?;
-        later.apn_rate_control_statuses = r.later(Reader::lv16)?;
-        later.core_network_restrictions = r.later(Reader::lv8)?;
-        later.ue_radio_capability_id = r.later(Reader::lv8)?;
+        later.voice_domain_preference = r.later(Reader::lv8::<M>)?;
+        later.ue_radio_capability_for_paging = r.later(Reader::lv16::<M>)?;
+        later.extended_access_restriction = r.later(Reader::lv8::<M>)?;
+        later.ue_additional_security_capability = r.later(Reader::lv8::<M>)?;
+        later.ue_nr_security_capability = r.later(Reader::lv8::<M>)?;
+        later.apn_rate_control_statuses = r.later(Reader::lv16::<M>)?;
+        later.core_network_restrictions = r.later(Reader::lv8::<M>)?;
+        later.ue_radio_capability_id = r.later(Reader::lv8::<M>)?;
         later.octet_a = r.later(Reader::octet)?;
-        value.extra = Octets::borrowed(r.0);
+        value.extra = M::octets(r.0);
         Some(value)
     }
 

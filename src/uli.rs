@@ -85,7 +85,9 @@ impl Uli {
 }
 
 impl<'a> Codec<'a> for Uli {
-    fn decode(octets: &'a [u8]) -> Option<Self> {
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
         let (&flags, mut rest) = octets.split_first()?;
         let mut value = Self::default();
         for (at, (_, size, _, second, bits)) in KINDS.iter().enumerate() {

@@ -137,8 +137,8 @@ macro_rules! template {
         }
 
         impl<'a> Codec<'a> for $ty<'a> {
-            fn decode(octets: &'a [u8]) -> Option<Self> {
-                let (template, extra) = decode(octets)?;
+            fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Self> {
+                let (template, extra) = decode::<M>(octets)?;
                 Some(Self { operation: template.0, filters: template.1, parameters: template.2, extra })
             }
             fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
@@ -204,7 +204,9 @@ const DELETE_FILTERS: u8 = 5;
 
 type Template<'a> = (u8, Vec<PacketFilter<'a>>, Option<Vec<TftParameter<'a>>>);
 
-fn decode(octets: &[u8]) -> Option<(Template<'_>, Octets<'_>)> {
+fn decode<'i, 'o, M: oxirush_utils::fields::MakeOctets<'i, 'o>>(
+    octets: &'i [u8],
+) -> Option<(Template<'o>, Octets<'o>)> {
     let (&first, mut rest) = octets.split_first()?;
     let (operation, e, count) = (first >> 5, first & 0x10 != 0, first & 0x0f);
     let mut filters = Vec::new();
@@ -219,7 +221,7 @@ fn decode(octets: &[u8]) -> Option<(Template<'_>, Octets<'_>)> {
                 };
                 let (contents, after) = after.split_at_checked(usize::from(*length))?;
                 rest = after;
-                Some((*precedence, Octets::borrowed(contents)))
+                Some((*precedence, M::octets(contents)))
             }
         };
         filters.push(PacketFilter { identifier, filter });
@@ -231,7 +233,7 @@ fn decode(octets: &[u8]) -> Option<(Template<'_>, Octets<'_>)> {
                 let (contents, after) = after.split_at_checked(usize::from(*length))?;
                 parameters.push(TftParameter {
                     identifier: *identifier,
-                    contents: Octets::borrowed(contents),
+                    contents: M::octets(contents),
                 });
                 rest = after;
             }
@@ -242,7 +244,7 @@ fn decode(octets: &[u8]) -> Option<(Template<'_>, Octets<'_>)> {
         }
         false => None,
     };
-    Some(((operation, filters, parameters), Octets::borrowed(rest)))
+    Some(((operation, filters, parameters), M::octets(rest)))
 }
 
 fn encode(

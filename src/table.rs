@@ -26,7 +26,7 @@ use crate::ie::{Codec, IeType};
 
 pub use oxirush_utils::tables::Repeat;
 pub(crate) use oxirush_utils::tables::{
-    FieldValues, MAX_ROWS, decode_scope, decode_scope_into, decode_scope_sized, encode_scope,
+    FieldValues, MAX_ROWS, decode_scope, decode_scope_sized, encode_scope,
 };
 
 /// One row of a table of clause 7: an IE that the scope can have, by its IE type and

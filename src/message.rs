@@ -25,6 +25,7 @@ use crate::check::{Context, Deviation, DeviationKind};
 use crate::enums::CauseValue;
 use crate::header::Header;
 use crate::macros::gtpv2c_messages;
+use oxirush_utils::fields::{Borrowing, Copying, MakeOctets};
 
 include!("message_types.rs");
 
@@ -96,6 +97,31 @@ impl oxirush_utils::fields::IntoOwned for Message<'_> {
 /// ```
 pub type OwnedMessage = Message<'static>;
 
+impl Message<'static> {
+    /// Decode one message to keep, which borrows nothing: each octet value is copied as it
+    /// is read, in place up to 22 octets. It is the message that
+    /// [`decode`](Message::decode) then [`into_owned`](Message::into_owned) give, in one
+    /// pass and without allocating its box twice: decode a message to keep so, and one to
+    /// read in place with `decode`.
+    ///
+    /// ```
+    /// use oxirush_gtpv2c::*;
+    ///
+    /// let octets = Message::path(1, EchoRequest::new(Recovery::new(7))).encode()?;
+    /// let kept: OwnedMessage = OwnedMessage::decode_owned(&octets)?;
+    /// drop(octets);
+    /// assert_eq!(kept.recovery(), Some(7));
+    /// # Ok::<(), oxirush_gtpv2c::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Those of [`decode`](Message::decode).
+    pub fn decode_owned(octets: &[u8]) -> Result<Self, Error> {
+        Self::decode_with::<Copying>(octets)
+    }
+}
+
 impl<'a> Message<'a> {
     /// A message of path management of `body` and `sequence`, without a TEID.
     pub fn path(sequence: u32, body: impl Into<Body<'a>>) -> Self {
@@ -140,7 +166,11 @@ impl<'a> Message<'a> {
     /// octets (§7.7.3), and IEs whose framing runs past the message (§7.7.7). The error
     /// has the header, which the answer of a receiver takes.
     pub fn decode(octets: &'a [u8]) -> Result<Self, Error> {
-        let (message, used) = Self::decode_first(octets)?;
+        Self::decode_with::<Borrowing>(octets)
+    }
+
+    fn decode_with<'i, M: MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Result<Self, Error> {
+        let (message, used) = Self::decode_first::<M>(octets)?;
         if used != octets.len() {
             let (header, message_type, length) = Header::decode(octets).ok_or(Error::TooShort {
                 octets: octets.len(),
@@ -167,7 +197,7 @@ impl<'a> Message<'a> {
             .collect()
     }
 
-    fn decode_first(octets: &'a [u8]) -> Result<(Self, usize), Error> {
+    fn decode_first<'i, M: MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Result<(Self, usize), Error> {
         let (header, message_type, length) = Header::decode(octets).ok_or(Error::TooShort {
             octets: octets.len(),
         })?;
@@ -180,7 +210,7 @@ impl<'a> Message<'a> {
                 available: octets.len() - 4,
             });
         };
-        let body = Body::decode(message_type, content).map_err(|fault| Error::Ies {
+        let body = Body::decode::<M>(message_type, content).map_err(|fault| Error::Ies {
             header,
             message_type,
             fault,

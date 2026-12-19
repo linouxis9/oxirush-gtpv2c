@@ -170,8 +170,11 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
     }
 
     #[inline]
-    fn raw(key: (u16, u8), content: &[u8]) -> RawIe<'_> {
-        ie::raw(key, content)
+    fn raw<'i, 'o, M: oxirush_utils::fields::MakeOctets<'i, 'o>>(
+        key: (u16, u8),
+        content: &'i [u8],
+    ) -> RawIe<'o> {
+        ie::raw::<M>(key, content)
     }
 }
 

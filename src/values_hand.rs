@@ -71,7 +71,9 @@ impl Cause {
 }
 
 impl<'a> Codec<'a> for Cause {
-    fn decode(octets: &'a [u8]) -> Option<Self> {
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
         let [value, flags, rest @ ..] = octets else {
             return None;
         };
@@ -174,7 +176,9 @@ pub struct Paa {
 }
 
 impl<'a> Codec<'a> for Paa {
-    fn decode(octets: &'a [u8]) -> Option<Self> {
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
         let (&first, mut rest) = octets.split_first()?;
         let mut paa = Self {
             pdn_type: PdnTypeValue::from_value(first & 0x07),
@@ -277,7 +281,9 @@ pub struct FqCsid {
 }
 
 impl<'a> Codec<'a> for FqCsid {
-    fn decode(octets: &'a [u8]) -> Option<Self> {
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
         let (&first, rest) = octets.split_first()?;
         let (kind, count) = (first >> 4, usize::from(first & 0x0f));
         let (node_id, rest) = match kind {

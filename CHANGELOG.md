@@ -33,6 +33,10 @@ V19.6.0 (2026-03):
   `OwnedMessage`, `OwnedBody`, `OwnedCreateSessionRequest`, which is `Send + 'static`.
 - A list of values that borrow nothing holds its first value in place, the extra octets
   of a value take one pointer, and owned octets of up to 22 are kept in place, as
-  oxirush-utils 0.6 has them: a kept message takes one allocation more than a decoded one,
-  that of its box.
+  oxirush-utils 0.6 has them.
+- `Message::decode_owned()` decodes a message to keep in one pass, each octet value
+  copied as it is read: it takes the allocations of `decode`, where `decode` then
+  `into_owned()` allocates the box of the message again. A value implements
+  `Codec::decode_with`, whose `MakeOctets` borrows the octets or copies them, and
+  `decode` is its borrowing form.
 - It takes oxirush-utils 0.6.
