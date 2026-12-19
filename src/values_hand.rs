@@ -26,7 +26,7 @@ use crate::Error;
 use crate::check::{Deviation, DeviationKind, Path, Rules};
 use crate::enums::{CauseValue, PdnTypeValue};
 use crate::ie::Codec;
-use oxirush_utils::fields::Octets;
+use oxirush_utils::fields::Extra;
 
 /// The IE that a Cause names (octets a(n+1) to a(n+4)): its type and its instance, after a
 /// Length that is 0.
@@ -57,7 +57,7 @@ pub struct Cause {
     /// The offending IE.
     pub offending_ie: Option<OffendingIe>,
     /// The octets that a release after this one adds.
-    pub extra: Octets<'static>,
+    pub extra: Extra,
 }
 
 impl Cause {
@@ -94,7 +94,7 @@ impl<'a> Codec<'a> for Cause {
             }
             rest => rest,
         };
-        cause.extra = Octets::owned(rest.to_vec());
+        cause.extra = Extra::from(rest);
         Some(cause)
     }
 
@@ -170,7 +170,7 @@ pub struct Paa {
     /// The IPv4 address: of IPv4 and IPv4v6.
     pub ipv4: Option<Ipv4Addr>,
     /// The octets after the addresses of the PDN type, or of another PDN type.
-    pub extra: Octets<'static>,
+    pub extra: Extra,
 }
 
 impl<'a> Codec<'a> for Paa {
@@ -192,7 +192,7 @@ impl<'a> Codec<'a> for Paa {
             paa.ipv4 = Some(Ipv4Addr::from(address));
             rest = &rest[4..];
         }
-        paa.extra = Octets::owned(rest.to_vec());
+        paa.extra = Extra::from(rest);
         Some(paa)
     }
 
@@ -273,7 +273,7 @@ pub struct FqCsid {
     /// The CSIDs, at most 15.
     pub csids: Vec<u16>,
     /// The octets that a release after this one adds.
-    pub extra: Octets<'static>,
+    pub extra: Extra,
 }
 
 impl<'a> Codec<'a> for FqCsid {
@@ -302,7 +302,7 @@ impl<'a> Codec<'a> for FqCsid {
                 .chunks(2)
                 .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
                 .collect(),
-            extra: Octets::owned(rest[2 * count..].to_vec()),
+            extra: Extra::from(&rest[2 * count..]),
         })
     }
 
@@ -390,7 +390,7 @@ mod tree_form {
             .unwrap_or(false))
     }
 
-    fn extra(read: &tree::Read<'_>, reading: &mut Reading) -> Result<Octets<'static>, Refused> {
+    fn extra(read: &tree::Read<'_>, reading: &mut Reading) -> Result<Extra, Refused> {
         Ok(reading
             .optional(read, "unknown octets", |v, r| r.octets(v))?
             .unwrap_or_default()
