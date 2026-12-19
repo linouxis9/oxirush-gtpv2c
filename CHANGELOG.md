@@ -40,3 +40,11 @@ V19.6.0 (2026-03):
   `Codec::decode_with`, whose `MakeOctets` borrows the octets or copies them, and
   `decode` is its borrowing form.
 - It takes oxirush-utils 0.6.
+- The package `benches` measures the crate beside go-gtp v0.8.12. Against b790b92, the
+  last commit before the borrowed decode, medians of ten rounds on one core
+  (`benches/README.md`): `decode` of a Create Session Request of a lab takes 0.77 µs in
+  place of 0.95 µs. `decode` of an Echo Request is slower: 78 ns in place of 70 ns
+  (ranges 77–80 ns and 69–86 ns, which overlap); its `decode_owned` takes 72 ns. An
+  inference, not measured: an Echo Request holds no octets, so its borrowed and its
+  owned decode do the same work, and the gap is likely the layout and inlining of the
+  code, not work that the decode adds.

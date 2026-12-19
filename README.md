@@ -265,7 +265,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   sequence numbers or TEID allocation.
 - `check()` does not judge the conditions of a C row that depend on more than
   the message, nor the content of a value that the crate keeps as its octets.
-- Nothing has been measured yet: it has no benchmarks.
+
+## Performance
+
+| Operation, the Create Session Request of a lab (203 octets) | This crate | go-gtp v0.8.12 |
+|---|---|---|
+| `decode` | 0.77 µs | 4.1× slower |
+| `decode`, then read the values of an MME | 0.81 µs | 4.4× slower |
+| `decode_owned`, a message to keep | 0.77 µs | |
+| `encode` | 0.56 µs | 8.0× slower |
+| `encode_into` a buffer used again | 0.54 µs | 8.0× slower |
+| `check` | 1.4 µs | |
+
+Medians of ten rounds, the two in turns, on one core of an Intel Xeon E5-2680 v4 (a KVM
+guest, Linux 7.0, Rust 1.100.0, Go 1.27.4), at 86d46d2 on 2026-12-19. The go-gtp cell
+says how much slower go-gtp is than this crate: the medians differ by more than 10 %
+and the ten times of the two do not overlap. `decode` of an Echo Request is slower than
+before the borrowed decode: 78 ns in place of 70 ns.
+[`benches/README.md`](benches/README.md) has the other messages, the allocations, and
+the commands that reproduce each figure.
 
 ## Tests and fuzzing
 
