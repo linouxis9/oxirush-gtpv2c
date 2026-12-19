@@ -78,6 +78,22 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
+  # The benches with each of their features: `heap` counts the allocations in place of
+  # timing a workload, which the other build does.
+  benches:
+    name: Benchmarks build
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: benches
+      - run: cargo build --release --manifest-path benches/Cargo.toml
+      - run: cargo build --release --manifest-path benches/Cargo.toml --all-features
+
   # The fixtures of the test `spec`, as tests/spec/extract.py writes them from the
   # document in the 3GPP archive, whose SHA-256 it checks, with the reader of the
   # oxirush-utils that the crate builds with (cargo metadata finds it).
