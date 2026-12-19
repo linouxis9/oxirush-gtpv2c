@@ -26,7 +26,7 @@ use crate::Error;
 use crate::check::{Deviation, DeviationKind, Path, Rules};
 use crate::enums::{NasCipher, NasIntegrity, SecurityMode};
 use crate::ie::Codec;
-use oxirush_utils::fields::Octets;
+use oxirush_utils::fields::{IntoOwned, Octets};
 
 /// The octets of a key, which `Debug` does not print: their number alone.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -64,30 +64,30 @@ pub struct NextHop {
 
 /// An authentication quadruplet (Figure 8.38-9).
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct Quadruplet {
+pub struct Quadruplet<'a> {
     /// RAND.
     pub rand: [u8; 16],
     /// XRES, after its length.
-    pub xres: Octets,
+    pub xres: Octets<'a>,
     /// AUTN, after its length.
-    pub autn: Octets,
+    pub autn: Octets<'a>,
     /// KASME.
     pub kasme: Key<32>,
 }
 
 /// An authentication quintuplet (Figure 8.38-8).
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct Quintuplet {
+pub struct Quintuplet<'a> {
     /// RAND.
     pub rand: [u8; 16],
     /// XRES, after its length.
-    pub xres: Octets,
+    pub xres: Octets<'a>,
     /// CK.
     pub ck: Key<16>,
     /// IK.
     pub ik: Key<16>,
     /// AUTN, after its length.
-    pub autn: Octets,
+    pub autn: Octets<'a>,
 }
 
 /// The old EPS security context, which an S10 Forward Relocation Request may have (OSCI,
@@ -161,24 +161,24 @@ impl AccessRestriction {
 /// The fields after the access restriction data (octets w to a), which a sender of an
 /// earlier release leaves out: each is there when the octets go on to it.
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct Later {
+pub struct Later<'a> {
     /// Voice Domain Preference and UE's Usage Setting, after its length (TS 24.008
     /// clause 10.5.5.28).
-    pub voice_domain_preference: Option<Octets>,
+    pub voice_domain_preference: Option<Octets<'a>>,
     /// UE Radio Capability for Paging information, after its length of two octets.
-    pub ue_radio_capability_for_paging: Option<Octets>,
+    pub ue_radio_capability_for_paging: Option<Octets<'a>>,
     /// Extended Access Restriction Data, after its length.
-    pub extended_access_restriction: Option<Octets>,
+    pub extended_access_restriction: Option<Octets<'a>>,
     /// UE additional security capability, after its length (TS 24.301 clause 9.9.3.53).
-    pub ue_additional_security_capability: Option<Octets>,
+    pub ue_additional_security_capability: Option<Octets<'a>>,
     /// UE NR security capability, after its length (TS 24.501 clause 9.11.3.54).
-    pub ue_nr_security_capability: Option<Octets>,
+    pub ue_nr_security_capability: Option<Octets<'a>>,
     /// APN Rate Control Statuses, after their length of two octets.
-    pub apn_rate_control_statuses: Option<Octets>,
+    pub apn_rate_control_statuses: Option<Octets<'a>>,
     /// Core Network Restrictions, after its length.
-    pub core_network_restrictions: Option<Octets>,
+    pub core_network_restrictions: Option<Octets<'a>>,
     /// UE Radio Capability ID, after its length.
-    pub ue_radio_capability_id: Option<Octets>,
+    pub ue_radio_capability_id: Option<Octets<'a>>,
     /// Octet a: TRIDI (bit 3), ENSCT (bits 2 and 1) and its spare bits.
     pub octet_a: Option<u8>,
 }
@@ -188,7 +188,7 @@ pub struct Later {
 /// NHI of `nh`, SAMBRI of `subscribed_ue_ambr`, UAMBRI of `used_ue_ambr`, OSCI of
 /// `old_security_context`.
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
+pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     /// Security Mode, of Table 8.38-1: 4 for this context.
     pub security_mode: SecurityMode,
     /// KSIASME, of 3 bits.
@@ -204,9 +204,9 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
     /// KASME.
     pub kasme: Key<32>,
     /// The authentication quadruplets, at most 7 by the 3 bits of their number.
-    pub quadruplets: Vec<Quadruplet>,
+    pub quadruplets: Vec<Quadruplet<'a>>,
     /// The authentication quintuplets, at most 7.
-    pub quintuplets: Vec<Quintuplet>,
+    pub quintuplets: Vec<Quintuplet<'a>>,
     /// DRX parameter (TS 24.008 clause 10.5.5.6): DRXI.
     pub drx_parameter: Option<[u8; 2]>,
     /// NH and NCC: NHI.
@@ -216,22 +216,22 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
     /// Uplink and downlink Used UE AMBR, in kbps: UAMBRI.
     pub used_ue_ambr: Option<(u32, u32)>,
     /// UE Network Capability, after its length (TS 24.301 clause 9.9.3.34).
-    pub ue_network_capability: Octets,
+    pub ue_network_capability: Octets<'a>,
     /// MS Network Capability, after its length (TS 24.008 clause 10.5.5.12).
-    pub ms_network_capability: Octets,
+    pub ms_network_capability: Octets<'a>,
     /// Mobile Equipment Identity, after its length, as §8.10 writes it.
-    pub mei: Octets,
+    pub mei: Octets<'a>,
     /// The access restriction data of octet r+1.
     pub access_restriction: AccessRestriction,
     /// The old EPS security context: OSCI.
     pub old_security_context: Option<OldSecurityContext>,
     /// The fields of later releases.
-    pub later: Later,
+    pub later: Later<'a>,
     /// The octets that a release after this one adds.
-    pub extra: Octets,
+    pub extra: Octets<'a>,
 }
 
-impl fmt::Debug for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
+impl fmt::Debug for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
     /// The context without its keys and vectors: their number alone.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MmContextEpsSecurityContextQuadrupletsAndQuintuplets")
@@ -250,6 +250,133 @@ impl fmt::Debug for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
 }
 
 /// The octets of a value, read in order.
+impl IntoOwned for Quadruplet<'_> {
+    type Owned = Quadruplet<'static>;
+    fn into_owned(self) -> Quadruplet<'static> {
+        Quadruplet {
+            rand: self.rand,
+            xres: IntoOwned::into_owned(self.xres),
+            autn: IntoOwned::into_owned(self.autn),
+            kasme: self.kasme,
+        }
+    }
+}
+
+impl Quadruplet<'_> {
+    /// The same quadruplet, which borrows nothing and is kept as long as it is needed: a
+    /// `Quadruplet<'static>`, which is the type to write in a struct. What the quadruplet borrowed
+    /// from the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> Quadruplet<'static> {
+        IntoOwned::into_owned(self)
+    }
+}
+
+/// `Quadruplet` that borrows nothing; see `into_owned`.
+pub type OwnedQuadruplet = Quadruplet<'static>;
+
+impl IntoOwned for Quintuplet<'_> {
+    type Owned = Quintuplet<'static>;
+    fn into_owned(self) -> Quintuplet<'static> {
+        Quintuplet {
+            rand: self.rand,
+            xres: IntoOwned::into_owned(self.xres),
+            ck: self.ck,
+            ik: self.ik,
+            autn: IntoOwned::into_owned(self.autn),
+        }
+    }
+}
+
+impl Quintuplet<'_> {
+    /// The same quintuplet, which borrows nothing and is kept as long as it is needed: a
+    /// `Quintuplet<'static>`, which is the type to write in a struct. What the quintuplet borrowed
+    /// from the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> Quintuplet<'static> {
+        IntoOwned::into_owned(self)
+    }
+}
+
+/// `Quintuplet` that borrows nothing; see `into_owned`.
+pub type OwnedQuintuplet = Quintuplet<'static>;
+
+impl IntoOwned for Later<'_> {
+    type Owned = Later<'static>;
+    fn into_owned(self) -> Later<'static> {
+        Later {
+            voice_domain_preference: IntoOwned::into_owned(self.voice_domain_preference),
+            ue_radio_capability_for_paging: IntoOwned::into_owned(
+                self.ue_radio_capability_for_paging,
+            ),
+            extended_access_restriction: IntoOwned::into_owned(self.extended_access_restriction),
+            ue_additional_security_capability: IntoOwned::into_owned(
+                self.ue_additional_security_capability,
+            ),
+            ue_nr_security_capability: IntoOwned::into_owned(self.ue_nr_security_capability),
+            apn_rate_control_statuses: IntoOwned::into_owned(self.apn_rate_control_statuses),
+            core_network_restrictions: IntoOwned::into_owned(self.core_network_restrictions),
+            ue_radio_capability_id: IntoOwned::into_owned(self.ue_radio_capability_id),
+            octet_a: self.octet_a,
+        }
+    }
+}
+
+impl Later<'_> {
+    /// The same fields, which borrows nothing and is kept as long as it is needed: a
+    /// `Later<'static>`, which is the type to write in a struct. What the fields borrowed
+    /// from the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> Later<'static> {
+        IntoOwned::into_owned(self)
+    }
+}
+
+/// `Later` that borrows nothing; see `into_owned`.
+pub type OwnedLater = Later<'static>;
+
+impl IntoOwned for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
+    type Owned = MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>;
+    fn into_owned(self) -> MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static> {
+        MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
+            security_mode: self.security_mode,
+            ksi_asme: self.ksi_asme,
+            used_nas_integrity: self.used_nas_integrity,
+            used_nas_cipher: self.used_nas_cipher,
+            nas_downlink_count: self.nas_downlink_count,
+            nas_uplink_count: self.nas_uplink_count,
+            kasme: self.kasme,
+            quadruplets: IntoOwned::into_owned(self.quadruplets),
+            quintuplets: IntoOwned::into_owned(self.quintuplets),
+            drx_parameter: self.drx_parameter,
+            nh: self.nh,
+            subscribed_ue_ambr: self.subscribed_ue_ambr,
+            used_ue_ambr: self.used_ue_ambr,
+            ue_network_capability: IntoOwned::into_owned(self.ue_network_capability),
+            ms_network_capability: IntoOwned::into_owned(self.ms_network_capability),
+            mei: IntoOwned::into_owned(self.mei),
+            access_restriction: self.access_restriction,
+            old_security_context: self.old_security_context,
+            later: IntoOwned::into_owned(self.later),
+            extra: IntoOwned::into_owned(self.extra),
+        }
+    }
+}
+
+impl MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
+    /// The same context, which borrows nothing and is kept as long as it is needed: a
+    /// `MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>`, which is the type to write in a struct. What the context borrowed
+    /// from the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static> {
+        IntoOwned::into_owned(self)
+    }
+}
+
+/// `MmContextEpsSecurityContextQuadrupletsAndQuintuplets` that borrows nothing; see `into_owned`.
+pub type OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets =
+    MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>;
+
 struct Reader<'a>(&'a [u8]);
 
 impl<'a> Reader<'a> {
@@ -271,13 +398,13 @@ impl<'a> Reader<'a> {
     fn u32(&mut self) -> Option<u32> {
         self.array::<4>().map(u32::from_be_bytes)
     }
-    fn lv8(&mut self) -> Option<Octets> {
+    fn lv8(&mut self) -> Option<Octets<'a>> {
         let length = self.octet()?;
-        self.take(usize::from(length)).map(Octets::copied)
+        self.take(usize::from(length)).map(Octets::borrowed)
     }
-    fn lv16(&mut self) -> Option<Octets> {
+    fn lv16(&mut self) -> Option<Octets<'a>> {
         let length = u16::from_be_bytes(self.array::<2>()?);
-        self.take(usize::from(length)).map(Octets::copied)
+        self.take(usize::from(length)).map(Octets::borrowed)
     }
     /// A field of a later release: none where the octets end before it.
     fn later<T>(&mut self, read: impl FnOnce(&mut Self) -> Option<T>) -> Option<Option<T>> {
@@ -304,8 +431,8 @@ fn lv16(octets: &Octets, out: &mut Vec<u8>) {
 
 const IE: &str = "MM Context (EPS Security Context, Quadruplets and Quintuplets)";
 
-impl Codec for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
-    fn decode(octets: &[u8]) -> Option<Self> {
+impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
+    fn decode(octets: &'a [u8]) -> Option<Self> {
         let mut r = Reader(octets);
         let [o5, o6, o7] = r.array::<3>()?;
         let (nhi, drxi) = (o5 & 0x10 != 0, o5 & 0x08 != 0);
@@ -387,7 +514,7 @@ impl Codec for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
         later.core_network_restrictions = r.later(Reader::lv8)?;
         later.ue_radio_capability_id = r.later(Reader::lv8)?;
         later.octet_a = r.later(Reader::octet)?;
-        value.extra = Octets::copied(r.0);
+        value.extra = Octets::borrowed(r.0);
         Some(value)
     }
 
@@ -504,12 +631,12 @@ impl Codec for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
     }
 }
 
-impl Later {
+impl<'a> Later<'a> {
     /// Write the fields that are there, in order, and those before the last of them that
     /// are not, as an empty field: a receiver reads the octets in order, and a field of a
     /// null length is one of no value (§8.38).
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        let fields: [(Option<&Octets>, bool); 8] = [
+        let fields: [(Option<&Octets<'a>>, bool); 8] = [
             (self.voice_domain_preference.as_ref(), false),
             (self.ue_radio_capability_for_paging.as_ref(), true),
             (self.extended_access_restriction.as_ref(), false),
@@ -547,7 +674,7 @@ impl Later {
     }
 }
 
-impl Rules for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
+impl Rules for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
     fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
         let rule = |what| Deviation::new(path, "8.38", DeviationKind::Rule(what));
         if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
@@ -566,7 +693,7 @@ impl Rules for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
     }
 }
 
-impl MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
+impl<'a> MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     /// The names of its fields, as its tree writes them.
     pub(crate) const FIELDS: &'static [&'static str] = &[
         "Security Mode",
@@ -634,7 +761,7 @@ mod tree_form {
         members.finish()
     }
 
-    impl Tree for MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
+    impl Tree for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
         const NAME: &'static str = IE;
 
         fn to_tree(&self) -> Value {

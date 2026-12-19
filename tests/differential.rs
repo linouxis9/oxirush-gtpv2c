@@ -199,7 +199,8 @@ fn an_instance_of_no_row_is_unexpected_whatever_its_spare_bits() {
 #[test]
 fn an_ie_of_a_null_length_shorter_than_its_fixed_octets_is_told() {
     let found = |octets: &str| -> Vec<(&'static str, DeviationKind)> {
-        let message = Message::decode(&hex::decode(octets).unwrap()).unwrap();
+        let encoded = hex::decode(octets).unwrap();
+        let message = Message::decode(&encoded).unwrap();
         message
             .check()
             .into_iter()

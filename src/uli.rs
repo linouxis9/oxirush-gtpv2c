@@ -73,7 +73,7 @@ pub struct Uli {
     /// The identities by their flag, bit 1 (CGI) to bit 8 (Extended Macro eNodeB ID).
     pub locations: [Option<Location>; 8],
     /// The octets that a release after this one adds.
-    pub extra: Octets,
+    pub extra: Octets<'static>,
 }
 
 impl Uli {
@@ -84,8 +84,8 @@ impl Uli {
     }
 }
 
-impl Codec for Uli {
-    fn decode(octets: &[u8]) -> Option<Self> {
+impl<'a> Codec<'a> for Uli {
+    fn decode(octets: &'a [u8]) -> Option<Self> {
         let (&flags, mut rest) = octets.split_first()?;
         let mut value = Self::default();
         for (at, (_, size, _, second, bits)) in KINDS.iter().enumerate() {
@@ -118,7 +118,7 @@ impl Codec for Uli {
             }
             value.locations[at] = Some(location);
         }
-        value.extra = Octets::copied(rest);
+        value.extra = Octets::owned(rest.to_vec());
         Some(value)
     }
 

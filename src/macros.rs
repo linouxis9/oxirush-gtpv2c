@@ -31,7 +31,7 @@ macro_rules! gtpv2c_ies {
 /// a later release adds, which the value keeps (§8.2.1, "Extendable").
 macro_rules! gtpv2c_layout {
     ($($value:tt)*) => {
-        oxirush_utils::layout! { [crate::ie::Codec, crate::check::Rules, crate::ie::IeType, crate::check::Deviation, crate::Error, crate::fields::field_error] $($value)* }
+        oxirush_utils::layout! { [crate::ie::Codec<'a>, crate::check::Rules, crate::ie::IeType, crate::check::Deviation, crate::Error, crate::fields::field_error] $($value)* }
     };
 }
 
@@ -41,7 +41,7 @@ macro_rules! gtpv2c_layout {
 #[allow(unused_macros)]
 macro_rules! gtpv2c_bits {
     ($($value:tt)*) => {
-        oxirush_utils::bits! { [crate::ie::Codec, crate::check::Rules, crate::ie::IeType, crate::check::Deviation, crate::Error, crate::fields::field_error] $($value)* }
+        oxirush_utils::bits! { [crate::ie::Codec<'a>, crate::check::Rules, crate::ie::IeType, crate::check::Deviation, crate::Error, crate::fields::field_error] $($value)* }
     };
 }
 

@@ -29,42 +29,115 @@ use oxirush_utils::fields::Octets;
 /// its identifier in bits 4 to 1), and, but in a deletion of packet filters (operation
 /// 5), its evaluation precedence and its contents after their length.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PacketFilter {
+pub struct PacketFilter<'a> {
     /// The octet of the identifier and the direction, its spare bits 8 and 7 included.
     pub identifier: u8,
     /// The evaluation precedence and the contents: none in a deletion of packet filters.
-    pub filter: Option<(u8, Octets)>,
+    pub filter: Option<(u8, Octets<'a>)>,
 }
+
+impl oxirush_utils::fields::IntoOwned for PacketFilter<'_> {
+    type Owned = PacketFilter<'static>;
+    fn into_owned(self) -> PacketFilter<'static> {
+        PacketFilter {
+            identifier: self.identifier,
+            filter: self
+                .filter
+                .map(|(precedence, contents)| (precedence, contents.into_owned())),
+        }
+    }
+}
+
+impl PacketFilter<'_> {
+    /// The same filter, which borrows nothing and is kept as long as it is needed: a
+    /// `PacketFilter<'static>`, which is the type to write in a struct. What the filter borrowed
+    /// from the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> PacketFilter<'static> {
+        oxirush_utils::fields::IntoOwned::into_owned(self)
+    }
+}
+
+/// `PacketFilter` that borrows nothing; see `into_owned`.
+pub type OwnedPacketFilter = PacketFilter<'static>;
 
 /// A parameter of a template, after the E bit: its identifier and its contents.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TftParameter {
+pub struct TftParameter<'a> {
     /// The parameter identifier: 1 authorization token, 2 flow identifier, 3 packet
     /// filter identifier.
     pub identifier: u8,
     /// Its contents, after their length.
-    pub contents: Octets,
+    pub contents: Octets<'a>,
 }
+
+impl oxirush_utils::fields::IntoOwned for TftParameter<'_> {
+    type Owned = TftParameter<'static>;
+    fn into_owned(self) -> TftParameter<'static> {
+        TftParameter {
+            identifier: self.identifier,
+            contents: self.contents.into_owned(),
+        }
+    }
+}
+
+impl TftParameter<'_> {
+    /// The same parameter, which borrows nothing and is kept as long as it is needed: a
+    /// `TftParameter<'static>`, which is the type to write in a struct. What the parameter borrowed
+    /// from the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> TftParameter<'static> {
+        oxirush_utils::fields::IntoOwned::into_owned(self)
+    }
+}
+
+/// `TftParameter` that borrows nothing; see `into_owned`.
+pub type OwnedTftParameter = TftParameter<'static>;
 
 macro_rules! template {
     ($($(#[$meta:meta])* $ty:ident $name:literal $clause:literal;)*) => {$(
         $(#[$meta])*
         #[derive(Debug, Clone, Default, PartialEq, Eq)]
-        pub struct $ty {
+        pub struct $ty<'a> {
             /// The TFT operation code: 1 create new TFT, 2 delete existing TFT, 3 add packet
             /// filters, 4 replace packet filters, 5 delete packet filters, 6 no TFT
             /// operation.
             pub operation: u8,
             /// The packet filters, at most 15.
-            pub filters: Vec<PacketFilter>,
+            pub filters: Vec<PacketFilter<'a>>,
             /// The parameters list, which the E bit announces.
-            pub parameters: Option<Vec<TftParameter>>,
+            pub parameters: Option<Vec<TftParameter<'a>>>,
             /// The octets after the packet filters of a template without parameters.
-            pub extra: Octets,
+            pub extra: Octets<'a>,
         }
 
-        impl Codec for $ty {
-            fn decode(octets: &[u8]) -> Option<Self> {
+        impl oxirush_utils::fields::IntoOwned for $ty<'_> {
+            type Owned = $ty<'static>;
+            fn into_owned(self) -> $ty<'static> {
+                $ty {
+                    operation: self.operation,
+                    filters: self.filters.into_owned(),
+                    parameters: self.parameters.into_owned(),
+                    extra: self.extra.into_owned(),
+                }
+            }
+        }
+
+        impl $ty<'_> {
+            #[doc = concat!("The same template, which borrows nothing and is kept as long as it is needed: a `", stringify!($ty), "<'static>`, which is the type to write in a struct. What the template borrowed from the octets that it was decoded from is copied.")]
+            #[doc(alias("to_owned", "owned", "keep"))]
+            pub fn into_owned(self) -> $ty<'static> {
+                oxirush_utils::fields::IntoOwned::into_owned(self)
+            }
+        }
+
+        oxirush_utils::fields::__pastey::paste! {
+            #[doc = concat!("`", stringify!($ty), "` that borrows nothing; see `into_owned`.")]
+            pub type [<Owned $ty>] = $ty<'static>;
+        }
+
+        impl<'a> Codec<'a> for $ty<'a> {
+            fn decode(octets: &'a [u8]) -> Option<Self> {
                 let (template, extra) = decode(octets)?;
                 Some(Self { operation: template.0, filters: template.1, parameters: template.2, extra })
             }
@@ -78,13 +151,13 @@ macro_rules! template {
             }
         }
 
-        impl Rules for $ty {
+        impl Rules for $ty<'_> {
             fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
                 check(self.operation, &self.filters, $clause, path, found);
             }
         }
 
-        impl $ty {
+        impl $ty<'_> {
             /// The names of its fields, as its tree writes them.
             pub(crate) const FIELDS: &'static [&'static str] = FIELDS;
             /// The members of its tree.
@@ -99,7 +172,7 @@ macro_rules! template {
         }
 
         #[cfg(feature = "tree")]
-        impl oxirush_utils::tree::Tree for $ty {
+        impl oxirush_utils::tree::Tree for $ty<'_> {
             const NAME: &'static str = $name;
             fn to_tree(&self) -> oxirush_utils::tree::Value {
                 to_tree(self.operation, &self.filters, self.parameters.as_deref(), &self.extra)
@@ -129,9 +202,9 @@ const FIELDS: &[&str] = &[
 /// The operation that lists the identifiers of packet filters alone.
 const DELETE_FILTERS: u8 = 5;
 
-type Template = (u8, Vec<PacketFilter>, Option<Vec<TftParameter>>);
+type Template<'a> = (u8, Vec<PacketFilter<'a>>, Option<Vec<TftParameter<'a>>>);
 
-fn decode(octets: &[u8]) -> Option<(Template, Octets)> {
+fn decode(octets: &[u8]) -> Option<(Template<'_>, Octets<'_>)> {
     let (&first, mut rest) = octets.split_first()?;
     let (operation, e, count) = (first >> 5, first & 0x10 != 0, first & 0x0f);
     let mut filters = Vec::new();
@@ -146,7 +219,7 @@ fn decode(octets: &[u8]) -> Option<(Template, Octets)> {
                 };
                 let (contents, after) = after.split_at_checked(usize::from(*length))?;
                 rest = after;
-                Some((*precedence, Octets::copied(contents)))
+                Some((*precedence, Octets::borrowed(contents)))
             }
         };
         filters.push(PacketFilter { identifier, filter });
@@ -158,7 +231,7 @@ fn decode(octets: &[u8]) -> Option<(Template, Octets)> {
                 let (contents, after) = after.split_at_checked(usize::from(*length))?;
                 parameters.push(TftParameter {
                     identifier: *identifier,
-                    contents: Octets::copied(contents),
+                    contents: Octets::borrowed(contents),
                 });
                 rest = after;
             }
@@ -169,15 +242,15 @@ fn decode(octets: &[u8]) -> Option<(Template, Octets)> {
         }
         false => None,
     };
-    Some(((operation, filters, parameters), Octets::copied(rest)))
+    Some(((operation, filters, parameters), Octets::borrowed(rest)))
 }
 
 fn encode(
     name: &'static str,
     operation: u8,
-    filters: &[PacketFilter],
-    parameters: Option<&[TftParameter]>,
-    extra: &Octets,
+    filters: &[PacketFilter<'_>],
+    parameters: Option<&[TftParameter<'_>]>,
+    extra: &[u8],
     out: &mut Vec<u8>,
 ) -> Result<(), Error> {
     let count = u8::try_from(filters.len()).ok().filter(|count| *count < 16);
@@ -229,7 +302,7 @@ fn encode(
 
 fn check(
     operation: u8,
-    filters: &[PacketFilter],
+    filters: &[PacketFilter<'_>],
     clause: &'static str,
     path: &Path<'_>,
     found: &mut Vec<Deviation>,
@@ -263,9 +336,9 @@ fn check(
 #[cfg(feature = "tree")]
 fn to_tree(
     operation: u8,
-    filters: &[PacketFilter],
-    parameters: Option<&[TftParameter]>,
-    extra: &Octets,
+    filters: &[PacketFilter<'_>],
+    parameters: Option<&[TftParameter<'_>]>,
+    extra: &[u8],
 ) -> oxirush_utils::tree::Value {
     use oxirush_utils::tree::{self, Members, Value};
     let mut m = Members::new();
@@ -325,8 +398,15 @@ fn to_tree(
 fn from_tree(
     value: &oxirush_utils::tree::Value,
     reading: &mut oxirush_utils::tree::Reading,
-) -> Result<(u8, Vec<PacketFilter>, Option<Vec<TftParameter>>, Octets), oxirush_utils::tree::Refused>
-{
+) -> Result<
+    (
+        u8,
+        Vec<PacketFilter<'static>>,
+        Option<Vec<TftParameter<'static>>>,
+        Octets<'static>,
+    ),
+    oxirush_utils::tree::Refused,
+> {
     let read = reading.members(value, FIELDS)?;
     let operation = reading.member(&read, "TFT operation code", |v, r| r.unsigned(v, 0, 7))? as u8;
     const FILTER: &[&str] = &[

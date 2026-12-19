@@ -38,7 +38,7 @@ include!("message_types.rs");
 /// };
 /// assert_eq!(echo.to_string(), "Echo Request (sequence 7)");
 /// ```
-impl core::fmt::Display for Message {
+impl core::fmt::Display for Message<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         match self.body.name() {
             Some(name) => f.write_str(name)?,
@@ -71,16 +71,34 @@ pub(crate) fn is_path(message_type: u8) -> bool {
 
 /// A GTPv2-C message.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Message {
+pub struct Message<'a> {
     /// Its header.
     pub header: Header,
     /// Its message type and its IEs.
-    pub body: Body,
+    pub body: Body<'a>,
 }
 
-impl Message {
+impl oxirush_utils::fields::IntoOwned for Message<'_> {
+    type Owned = Message<'static>;
+    fn into_owned(self) -> Message<'static> {
+        Message {
+            header: self.header,
+            body: self.body.into_owned(),
+        }
+    }
+}
+
+/// `Message` that borrows nothing; see `into_owned`.
+///
+/// ```
+/// fn kept<T: Send + 'static>() {}
+/// kept::<oxirush_gtpv2c::OwnedMessage>();
+/// ```
+pub type OwnedMessage = Message<'static>;
+
+impl<'a> Message<'a> {
     /// A message of path management of `body` and `sequence`, without a TEID.
-    pub fn path(sequence: u32, body: impl Into<Body>) -> Self {
+    pub fn path(sequence: u32, body: impl Into<Body<'a>>) -> Self {
         Self {
             header: Header::path(sequence),
             body: body.into(),
@@ -88,11 +106,19 @@ impl Message {
     }
 
     /// An EPC specific message of `body` and `sequence`, to the peer's TEID `teid`.
-    pub fn tunnel(teid: u32, sequence: u32, body: impl Into<Body>) -> Self {
+    pub fn tunnel(teid: u32, sequence: u32, body: impl Into<Body<'a>>) -> Self {
         Self {
             header: Header::tunnel(teid, sequence),
             body: body.into(),
         }
+    }
+
+    /// The same message, which borrows nothing and is kept as long as it is needed: a
+    /// `Message<'static>`, [`OwnedMessage`], which is the type to write in a struct. What
+    /// the message borrowed from the octets that it was decoded from is copied.
+    #[doc(alias("to_owned", "owned", "keep"))]
+    pub fn into_owned(self) -> OwnedMessage {
+        oxirush_utils::fields::IntoOwned::into_owned(self)
     }
 
     /// The Cause of the message at its level, of instance 0, whichever message it is.
@@ -113,7 +139,7 @@ impl Message {
     /// Octets shorter than a header, a Message Length that is not the length of the
     /// octets (§7.7.3), and IEs whose framing runs past the message (§7.7.7). The error
     /// has the header, which the answer of a receiver takes.
-    pub fn decode(octets: &[u8]) -> Result<Self, Error> {
+    pub fn decode(octets: &'a [u8]) -> Result<Self, Error> {
         let (message, used) = Self::decode_first(octets)?;
         if used != octets.len() {
             let (header, message_type, length) = Header::decode(octets).ok_or(Error::TooShort {
@@ -134,14 +160,14 @@ impl Message {
     /// is the error of [`decode`](Self::decode) in its place. The message without the P
     /// flag is the rest of the datagram, and so is one whose P flag says that another
     /// follows where the datagram ends.
-    pub fn decode_datagram(octets: &[u8]) -> Vec<Result<Self, Error>> {
+    pub fn decode_datagram(octets: &'a [u8]) -> Vec<Result<Self, Error>> {
         datagram_parts(octets)
             .into_iter()
             .map(Message::decode)
             .collect()
     }
 
-    fn decode_first(octets: &[u8]) -> Result<(Self, usize), Error> {
+    fn decode_first(octets: &'a [u8]) -> Result<(Self, usize), Error> {
         let (header, message_type, length) = Header::decode(octets).ok_or(Error::TooShort {
             octets: octets.len(),
         })?;
@@ -197,7 +223,7 @@ impl Message {
     /// # Errors
     ///
     /// Those of [`encode`](Self::encode).
-    pub fn encode_datagram(messages: &[Message], out: &mut Vec<u8>) -> Result<(), Error> {
+    pub fn encode_datagram(messages: &[Message<'_>], out: &mut Vec<u8>) -> Result<(), Error> {
         let start = out.len();
         for (at, message) in messages.iter().enumerate() {
             if let Err(error) = message.encode_with(at + 1 < messages.len(), out) {
@@ -421,7 +447,7 @@ pub(crate) mod forms {
 
     /// `{"message": NAME, "header": {"TEID": ..., "Sequence Number": ...}, "ies": {...}}`,
     /// with the other fields of the header where they are not what a sender writes.
-    impl Tree for Message {
+    impl Tree for Message<'_> {
         const NAME: &'static str = "GTPv2-C message";
 
         fn to_tree(&self) -> Value {
@@ -535,7 +561,7 @@ pub(crate) mod forms {
         })
     }
 
-    impl Message {
+    impl Message<'_> {
         /// The tree of the message.
         pub fn to_tree(&self) -> Value {
             Tree::to_tree(self)
@@ -547,7 +573,7 @@ pub(crate) mod forms {
         ///
         /// Where the tree is not a message, at the path of the place that it refuses,
         /// which [`paths::select`](crate::paths::select) takes, and why.
-        pub fn from_tree(value: &Value) -> Result<Message, tree::Error> {
+        pub fn from_tree(value: &Value) -> Result<crate::OwnedMessage, tree::Error> {
             tree::from_value(value).map_err(|error| {
                 let said = alloc::format!("this is not a value of {}: ", <Self as Tree>::NAME);
                 let why = error

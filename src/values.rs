@@ -61,7 +61,7 @@ gtpv2c_layout! {
     }
     /// Trace Information (§8.31): the trace reference (the PLMN and the Trace ID) and what
     /// TS 32.422 says to trace, and the address of the trace collection entity.
-    pub struct TraceInformation "8.31" {
+    pub struct TraceInformation<'a> "8.31" {
         fields {
             plmn "PLMN": Plmn,
             trace_id "Trace ID": U24,
@@ -69,7 +69,7 @@ gtpv2c_layout! {
             ne_types "List of NE Types": u16,
             session_trace_depth "Session Trace Depth": u8,
             interfaces "List of Interfaces": Octets12,
-            collection_entity "IP Address of Trace Collection Entity": Rest
+            collection_entity "IP Address of Trace Collection Entity": Rest<'a>
         }
     }
 }
@@ -269,11 +269,31 @@ macro_rules! named_octets {
     ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident;)*) => {$(
         $(#[$meta])*
         #[derive(Debug, Clone, Default, PartialEq, Eq)]
-        pub struct $ty(pub Octets);
+        pub struct $ty<'a>(pub Octets<'a>);
 
-        impl Codec for $ty {
-            fn decode(octets: &[u8]) -> Option<Self> {
-                Some(Self(Octets::copied(octets)))
+        impl oxirush_utils::fields::IntoOwned for $ty<'_> {
+            type Owned = $ty<'static>;
+            fn into_owned(self) -> $ty<'static> {
+                $ty(self.0.into_owned())
+            }
+        }
+
+        impl $ty<'_> {
+            #[doc = concat!("The same value, which borrows nothing and is kept as long as it is needed: a `", stringify!($ty), "<'static>`, which is the type to write in a struct. What the value borrowed from the octets that it was decoded from is copied.")]
+            #[doc(alias("to_owned", "owned", "keep"))]
+            pub fn into_owned(self) -> $ty<'static> {
+                $ty(self.0.into_owned())
+            }
+        }
+
+        oxirush_utils::fields::__pastey::paste! {
+            #[doc = concat!("`", stringify!($ty), "` that borrows nothing; see `into_owned`.")]
+            pub type [<Owned $ty>] = $ty<'static>;
+        }
+
+        impl<'a> Codec<'a> for $ty<'a> {
+            fn decode(octets: &'a [u8]) -> Option<Self> {
+                Some(Self(Octets::borrowed(octets)))
             }
             fn encode(&self, out: &mut alloc::vec::Vec<u8>) -> Result<(), crate::Error> {
                 out.extend_from_slice(&self.0);
@@ -284,13 +304,13 @@ macro_rules! named_octets {
             }
         }
 
-        impl crate::check::Rules for $ty {
+        impl crate::check::Rules for $ty<'_> {
             fn check(&self, path: &crate::check::Path<'_>, found: &mut alloc::vec::Vec<crate::check::Deviation>) {
                 named_octets!(@check $kind self path found $clause);
             }
         }
 
-        impl $ty {
+        impl $ty<'_> {
             /// The value of a text, its digits or its name: `"208930000000001"`,
             /// `"internet"`.
             ///
@@ -328,7 +348,7 @@ macro_rules! named_octets {
         }
 
         #[cfg(feature = "tree")]
-        impl oxirush_utils::tree::Tree for $ty {
+        impl oxirush_utils::tree::Tree for $ty<'_> {
             const NAME: &'static str = $field;
             fn to_tree(&self) -> oxirush_utils::tree::Value {
                 named_octets!(@to_tree $kind self $field)
@@ -342,20 +362,20 @@ macro_rules! named_octets {
         }
     )*};
     (@check name $self:ident $path:ident $found:ident $clause:literal) => {
-        oxirush_utils::fields::Field::check(&oxirush_utils::fields::Fqdn($self.0.clone()), $path, $clause, $found)
+        oxirush_utils::fields::Field::check(&oxirush_utils::fields::Fqdn(Octets::borrowed(&$self.0)), $path, $clause, $found)
     };
     (@check digits $self:ident $path:ident $found:ident $clause:literal) => {{
         let _ = ($self, $path, $found);
     }};
     (@new name $text:ident) => { oxirush_utils::fields::Fqdn::new($text).map(|labels| labels.0.to_vec()) };
     (@new digits $text:ident) => { oxirush_utils::identity::tbcd::encode($text).ok() };
-    (@text name $self:ident) => { oxirush_utils::fields::Fqdn($self.0.clone()).name() };
-    (@text digits $self:ident) => { oxirush_utils::fields::Digits($self.0.clone()).digits() };
+    (@text name $self:ident) => { oxirush_utils::fields::Fqdn(Octets::borrowed(&$self.0)).name() };
+    (@text digits $self:ident) => { oxirush_utils::fields::Digits(Octets::borrowed(&$self.0)).digits() };
     (@takes name) => { &oxirush_utils::tree::Takes::Name };
     (@takes digits) => { &oxirush_utils::tree::Takes::Digits };
     (@to_tree name $self:ident $field:literal) => { oxirush_utils::fields::name_tree(&$self.0, &[$field]) };
     (@to_tree digits $self:ident $field:literal) => {
-        match oxirush_utils::fields::Digits($self.0.clone()).digits() {
+        match oxirush_utils::fields::Digits(Octets::borrowed(&$self.0)).digits() {
             Some(digits) => oxirush_utils::tree::text(digits),
             None => oxirush_utils::tree::alternative($field, oxirush_utils::tree::octets(&$self.0)),
         }
@@ -387,6 +407,9 @@ named_octets! {
     /// Fully Qualified Domain Name (FQDN) (§8.66): its labels, each after its length.
     Fqdn "FQDN" "8.66" name;
 }
+
+// The values of octets read as themselves: the accessor of their row gives the value.
+oxirush_utils::reads_itself!(Imsi<'a>, Apn<'a>, Mei<'a>, Msisdn<'a>, Fqdn<'a>);
 
 impl FTeid {
     /// The F-TEID of a TEID or a GRE key of an interface at an IPv4 address: V4 set.

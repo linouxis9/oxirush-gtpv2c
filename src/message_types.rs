@@ -4,7 +4,7 @@ pub fn is_initial(message_type: u8) -> bool {
     matches!(message_type, 1 | 32 | 34 | 36 | 38 | 40 | 64 | 66 | 68 | 70 | 71 | 72 | 73 | 95 | 97 | 99 | 101 | 103 | 128 | 130 | 133 | 135 | 137 | 139 | 141 | 149 | 151 | 152 | 153 | 155 | 157 | 158 | 160 | 162 | 164 | 166 | 168 | 170 | 176 | 179 | 200 | 211 | 231 | 233 | 235)
 }
 
-impl Body {
+impl<'a> Body<'a> {
     /// The Cause of the message at its level, of instance 0.
     pub fn cause(&self) -> Option<CauseValue> {
         let cause = match self {
@@ -57,7 +57,7 @@ impl Body {
     }
 }
 
-impl Body {
+impl<'a> Body<'a> {
     /// The restart counter of the Recovery of the message, of instance 0 (§8.5).
     pub fn recovery(&self) -> Option<u8> {
         let recovery = match self {
@@ -96,7 +96,7 @@ impl Body {
     }
 }
 
-impl Body {
+impl<'a> Body<'a> {
     /// Whether the message lacks its mandatory MM Context, of whichever type (§8.38).
     pub(crate) fn lacks_mm_context(&self) -> bool {
         match self {
@@ -106,7 +106,7 @@ impl Body {
     }
 }
 
-impl crate::registry::CreateSessionResponse {
+impl crate::registry::CreateSessionResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -114,7 +114,7 @@ impl crate::registry::CreateSessionResponse {
     }
 }
 
-impl crate::registry::CreateBearerResponse {
+impl crate::registry::CreateBearerResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -122,7 +122,7 @@ impl crate::registry::CreateBearerResponse {
     }
 }
 
-impl crate::registry::BearerResourceFailureIndication {
+impl crate::registry::BearerResourceFailureIndication<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -130,7 +130,7 @@ impl crate::registry::BearerResourceFailureIndication {
     }
 }
 
-impl crate::registry::ModifyBearerResponse {
+impl crate::registry::ModifyBearerResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -138,7 +138,7 @@ impl crate::registry::ModifyBearerResponse {
     }
 }
 
-impl crate::registry::DeleteSessionResponse {
+impl crate::registry::DeleteSessionResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -146,7 +146,7 @@ impl crate::registry::DeleteSessionResponse {
     }
 }
 
-impl crate::registry::DeleteBearerResponse {
+impl crate::registry::DeleteBearerResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -154,7 +154,7 @@ impl crate::registry::DeleteBearerResponse {
     }
 }
 
-impl crate::registry::DownlinkDataNotificationAcknowledge {
+impl crate::registry::DownlinkDataNotificationAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -162,7 +162,7 @@ impl crate::registry::DownlinkDataNotificationAcknowledge {
     }
 }
 
-impl crate::registry::DeleteIndirectDataForwardingTunnelResponse {
+impl crate::registry::DeleteIndirectDataForwardingTunnelResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -170,7 +170,7 @@ impl crate::registry::DeleteIndirectDataForwardingTunnelResponse {
     }
 }
 
-impl crate::registry::ModifyBearerFailureIndication {
+impl crate::registry::ModifyBearerFailureIndication<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -178,7 +178,7 @@ impl crate::registry::ModifyBearerFailureIndication {
     }
 }
 
-impl crate::registry::UpdateBearerResponse {
+impl crate::registry::UpdateBearerResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -186,7 +186,7 @@ impl crate::registry::UpdateBearerResponse {
     }
 }
 
-impl crate::registry::DeleteBearerFailureIndication {
+impl crate::registry::DeleteBearerFailureIndication<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -194,7 +194,7 @@ impl crate::registry::DeleteBearerFailureIndication {
     }
 }
 
-impl crate::registry::CreateIndirectDataForwardingTunnelResponse {
+impl crate::registry::CreateIndirectDataForwardingTunnelResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -202,7 +202,7 @@ impl crate::registry::CreateIndirectDataForwardingTunnelResponse {
     }
 }
 
-impl crate::registry::ReleaseAccessBearersResponse {
+impl crate::registry::ReleaseAccessBearersResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -210,7 +210,7 @@ impl crate::registry::ReleaseAccessBearersResponse {
     }
 }
 
-impl crate::registry::ModifyAccessBearersResponse {
+impl crate::registry::ModifyAccessBearersResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -218,7 +218,7 @@ impl crate::registry::ModifyAccessBearersResponse {
     }
 }
 
-impl crate::registry::RemoteUeReportAcknowledge {
+impl crate::registry::RemoteUeReportAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -226,7 +226,7 @@ impl crate::registry::RemoteUeReportAcknowledge {
     }
 }
 
-impl crate::registry::ForwardRelocationResponse {
+impl crate::registry::ForwardRelocationResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -234,7 +234,7 @@ impl crate::registry::ForwardRelocationResponse {
     }
 }
 
-impl crate::registry::ForwardRelocationCompleteAcknowledge {
+impl crate::registry::ForwardRelocationCompleteAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -242,7 +242,7 @@ impl crate::registry::ForwardRelocationCompleteAcknowledge {
     }
 }
 
-impl crate::registry::ContextResponse {
+impl crate::registry::ContextResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -250,7 +250,7 @@ impl crate::registry::ContextResponse {
     }
 }
 
-impl crate::registry::ContextAcknowledge {
+impl crate::registry::ContextAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -258,7 +258,7 @@ impl crate::registry::ContextAcknowledge {
     }
 }
 
-impl crate::registry::IdentificationResponse {
+impl crate::registry::IdentificationResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -266,7 +266,7 @@ impl crate::registry::IdentificationResponse {
     }
 }
 
-impl crate::registry::ForwardAccessContextAcknowledge {
+impl crate::registry::ForwardAccessContextAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -274,7 +274,7 @@ impl crate::registry::ForwardAccessContextAcknowledge {
     }
 }
 
-impl crate::registry::DetachAcknowledge {
+impl crate::registry::DetachAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -282,7 +282,7 @@ impl crate::registry::DetachAcknowledge {
     }
 }
 
-impl crate::registry::ChangeNotificationResponse {
+impl crate::registry::ChangeNotificationResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -290,7 +290,7 @@ impl crate::registry::ChangeNotificationResponse {
     }
 }
 
-impl crate::registry::RelocationCancelResponse {
+impl crate::registry::RelocationCancelResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -298,7 +298,7 @@ impl crate::registry::RelocationCancelResponse {
     }
 }
 
-impl crate::registry::UeRegistrationQueryResponse {
+impl crate::registry::UeRegistrationQueryResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -306,7 +306,7 @@ impl crate::registry::UeRegistrationQueryResponse {
     }
 }
 
-impl crate::registry::SuspendAcknowledge {
+impl crate::registry::SuspendAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -314,7 +314,7 @@ impl crate::registry::SuspendAcknowledge {
     }
 }
 
-impl crate::registry::ResumeAcknowledge {
+impl crate::registry::ResumeAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -322,7 +322,7 @@ impl crate::registry::ResumeAcknowledge {
     }
 }
 
-impl crate::registry::AlertMmeAcknowledge {
+impl crate::registry::AlertMmeAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -330,7 +330,7 @@ impl crate::registry::AlertMmeAcknowledge {
     }
 }
 
-impl crate::registry::UeActivityAcknowledge {
+impl crate::registry::UeActivityAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -338,7 +338,7 @@ impl crate::registry::UeActivityAcknowledge {
     }
 }
 
-impl crate::registry::CreateForwardingTunnelResponse {
+impl crate::registry::CreateForwardingTunnelResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -346,7 +346,7 @@ impl crate::registry::CreateForwardingTunnelResponse {
     }
 }
 
-impl crate::registry::DeletePdnConnectionSetResponse {
+impl crate::registry::DeletePdnConnectionSetResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -354,7 +354,7 @@ impl crate::registry::DeletePdnConnectionSetResponse {
     }
 }
 
-impl crate::registry::UpdatePdnConnectionSetResponse {
+impl crate::registry::UpdatePdnConnectionSetResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -362,7 +362,7 @@ impl crate::registry::UpdatePdnConnectionSetResponse {
     }
 }
 
-impl crate::registry::PgwRestartNotificationAcknowledge {
+impl crate::registry::PgwRestartNotificationAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -370,7 +370,7 @@ impl crate::registry::PgwRestartNotificationAcknowledge {
     }
 }
 
-impl crate::registry::PgwDownlinkTriggeringAcknowledge {
+impl crate::registry::PgwDownlinkTriggeringAcknowledge<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -378,7 +378,7 @@ impl crate::registry::PgwDownlinkTriggeringAcknowledge {
     }
 }
 
-impl crate::registry::MbmsSessionStartResponse {
+impl crate::registry::MbmsSessionStartResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -386,7 +386,7 @@ impl crate::registry::MbmsSessionStartResponse {
     }
 }
 
-impl crate::registry::MbmsSessionUpdateResponse {
+impl crate::registry::MbmsSessionUpdateResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
@@ -394,7 +394,7 @@ impl crate::registry::MbmsSessionUpdateResponse {
     }
 }
 
-impl crate::registry::MbmsSessionStopResponse {
+impl crate::registry::MbmsSessionStopResponse<'_> {
     /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
     /// rejection may carry are added with their `with_` builders.
     pub fn rejected(cause: CauseValue) -> Self {
