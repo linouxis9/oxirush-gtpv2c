@@ -107,7 +107,7 @@ macro_rules! gtpv2c_field {
         impl $ty {
             /// The value.
             pub fn new(value: $t) -> Self {
-                Self { value, extra: Octets::default() }
+                Self { value, extra: crate::fields::Extra::EMPTY }
             }
         }
     )*};

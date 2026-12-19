@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 use crate::Error;
 use crate::check::{Deviation, DeviationKind, Path, Rules};
 use crate::ie::Codec;
-use oxirush_utils::fields::{Octets, PlmnId};
+use oxirush_utils::fields::{Extra, PlmnId};
 
 /// An identity of a ULI: its PLMN, and its codes of the octets after it, as its figure
 /// (Figures 8.21-2 to 8.21-9) has them: an LAC and a CI, a TAC, an ECI of 28 bits.
@@ -73,7 +73,7 @@ pub struct Uli {
     /// The identities by their flag, bit 1 (CGI) to bit 8 (Extended Macro eNodeB ID).
     pub locations: [Option<Location>; 8],
     /// The octets that a release after this one adds.
-    pub extra: Octets<'static>,
+    pub extra: Extra,
 }
 
 impl Uli {
@@ -118,7 +118,7 @@ impl<'a> Codec<'a> for Uli {
             }
             value.locations[at] = Some(location);
         }
-        value.extra = Octets::owned(rest.to_vec());
+        value.extra = Extra::from(rest);
         Some(value)
     }
 
