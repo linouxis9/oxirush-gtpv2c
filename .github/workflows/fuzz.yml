@@ -54,4 +54,5 @@ jobs:
       targets: >-
         [{"target": "decode", "seeds": "fuzz/seeds"},
          {"target": "tree", "seeds": "fuzz/seeds"},
-         {"target": "paths", "seeds": "fuzz/seeds"}]
+         {"target": "paths", "seeds": "fuzz/seeds"},
+         {"target": "owned", "seeds": "fuzz/seeds"}]
