@@ -280,10 +280,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Medians of ten rounds, the two in turns, on one core of an Intel Xeon E5-2680 v4 (a KVM
 guest, Linux 7.0, Rust 1.100.0, Go 1.27.4), at 86d46d2 on 2026-12-19. The go-gtp cell
 says how much slower go-gtp is than this crate: the medians differ by more than 10 %
-and the ten times of the two do not overlap. `decode` of an Echo Request is slower than
-before the borrowed decode: 78 ns in place of 70 ns.
-[`benches/README.md`](benches/README.md) has the other messages, the allocations, and
-the commands that reproduce each figure.
+and the ten times of the two do not overlap. An Echo Request is slower than before the
+borrowed decode: `decode` takes 78 ns and `decode` then read 80 ns, in place of 70 ns
+and 72 ns. [`benches/README.md`](benches/README.md) has their ranges, the other
+messages, the allocations, and the commands that reproduce each figure.
 
 ## Tests and fuzzing
 

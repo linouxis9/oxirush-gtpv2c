@@ -87,9 +87,20 @@ for a message without a deviation.
 Against b790b92, the last commit before the borrowed decode, in other rounds on the same
 core: `decode` of csr takes 0.77 µs in place of 0.95 µs, with 2 allocations and
 3,200 octets in place of 2 and 4,240, and the captures take 672 µs in place of 730 µs,
-with 2,816 allocations in place of 2,823. `decode` of echo is slower: 78 ns (77–80 ns)
-in place of 70 ns (69–86 ns), the two ranges overlapping, and `decode_owned` takes 72 ns;
-`decode` of mbr takes 238 ns (235–260 ns) in place of 229 ns (228–245 ns). An inference,
-not measured: echo holds no octets, so its borrowed and its owned decode do the same
-work, and the gap between them and against b790b92 is likely the layout and inlining of
-the code, not work that the decode adds.
+with 2,816 allocations in place of 2,823. b790b92 ran in two sets of rounds, other than
+those of 86d46d2. At 86d46d2 echo is slower, and mbr as fast within the spread:
+
+| Workload | 86d46d2 | b790b92, first rounds | b790b92, second rounds |
+|---|---|---|---|
+| `decode`, echo | 78 ns (77–80 ns) | 71 ns (69–73 ns) | 70 ns (69–86 ns) |
+| `decode`, then read, echo | 80 ns (77–91 ns) | 71 ns (68–74 ns) | 72 ns (69–82 ns) |
+| `decode`, mbr | 238 ns (235–260 ns) | 232 ns (228–248 ns) | 229 ns (228–245 ns) |
+| `decode`, then read, mbr | 242 ns (240–253 ns) | 238 ns (237–248 ns) | 238 ns (237–241 ns) |
+
+For echo, each figure of 86d46d2 is apart from the first range and overlaps the second;
+for mbr, each overlaps both. `decode_owned` of echo takes 72 ns (70–92 ns). An
+inference, not measured: echo holds no octets, so its borrowed and its owned decode do
+the same work, and the gap between them and against b790b92 is likely the layout and
+inlining of the code, not work that the decode adds. In three runs of `perf stat` each
+on the same core, echo at 86d46d2 takes fewer instructions than at b790b92: 559 against
+563 for `decode`, and 577 against 580 for `decode` then read.
