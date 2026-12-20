@@ -31,6 +31,8 @@ V19.6.0 (2026-03):
   from, and copies none of them: `Message<'a>`. `into_owned()` gives the message of
   `'static`, and each type with a lifetime has an alias of its owned form,
   `OwnedMessage`, `OwnedBody`, `OwnedCreateSessionRequest`, which is `Send + 'static`.
+  The crate names `OwnedOctets`, `OwnedRest`, `OwnedSecretRest`, `IntoOwned`, `List` and
+  `Extra`, so that a program keeps a part of a message without naming oxirush-utils.
 - A list of values that borrow nothing holds its first value in place, the extra octets
   of a value take one pointer, and owned octets of up to 22 are kept in place, as
   oxirush-utils 0.6 has them.

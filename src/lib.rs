@@ -116,7 +116,7 @@ pub use mm_context::{
     OldSecurityContext, OwnedLater, OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets,
     OwnedQuadruplet, OwnedQuintuplet, Quadruplet, Quintuplet,
 };
-pub use oxirush_utils::fields::Octets;
+pub use oxirush_utils::fields::{Octets, OwnedOctets};
 pub use oxirush_utils::tables::{Missing, WrongMessage};
 pub use registry::*;
 pub use table::{Interfaces, On, Presence, Repeat, Role, Row, Table};

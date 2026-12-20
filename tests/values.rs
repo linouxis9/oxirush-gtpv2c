@@ -163,3 +163,35 @@ fn every_value_that_decodes_encodes_back() {
         problems.join("\n")
     );
 }
+
+/// The owned forms of the octet kinds, `OwnedOctets` and the trait that makes them are
+/// named by the crate: a program keeps parts of a message without oxirush-utils.
+#[test]
+fn a_kept_part_is_named_by_the_crate() {
+    struct Kept {
+        address: OwnedIpAddress,
+        octets: OwnedOctets,
+        rest: OwnedRest,
+        extra: Extra,
+        ebis: List<Ebi>,
+    }
+    fn keep<T: IntoOwned>(value: T) -> T::Owned {
+        value.into_owned()
+    }
+    let received = vec![10, 0, 0, 1];
+    let kept = Kept {
+        address: keep(IpAddress::decode(&received).unwrap()),
+        octets: keep(Octets::from(&received[..])),
+        rest: keep(Rest(Octets::from(&received[..]))),
+        extra: Extra::from(&received[..]),
+        ebis: [Ebi::new(5)].into(),
+    };
+    drop(received);
+    assert_eq!(kept.address.octets.0, [10, 0, 0, 1]);
+    assert_eq!(
+        (kept.octets.len(), kept.rest.0.len(), kept.extra.len()),
+        (4, 4, 4)
+    );
+    assert_eq!(kept.ebis.len(), 1);
+    let _: Option<OwnedSecretRest> = None;
+}
