@@ -164,6 +164,18 @@ fn every_value_that_decodes_encodes_back() {
     );
 }
 
+/// A list of values that borrow nothing holds its first value in place, so it is as large
+/// as its value and a tag, where a `Vec` takes 24 octets. The largest is that of the
+/// PGW-C/SMF FQ-CSID, 32 octets more than a `Vec`, in three messages, each of which its
+/// `Body` boxes.
+#[test]
+#[cfg(target_pointer_width = "64")]
+fn a_list_in_place_is_at_most_56_octets() {
+    use core::mem::size_of;
+    assert_eq!(size_of::<List<FqCsid>>(), 56);
+    assert_eq!(size_of::<List<Ebi>>(), 32);
+}
+
 /// The owned forms of the octet kinds, `OwnedOctets` and the trait that makes them are
 /// named by the crate: a program keeps parts of a message without oxirush-utils.
 #[test]
