@@ -63,6 +63,8 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --check
+      - run: cargo fmt --check --manifest-path benches/Cargo.toml
+      - run: cargo fmt --check --manifest-path fuzz/Cargo.toml
 
   lint:
     name: Clippy and documentation
