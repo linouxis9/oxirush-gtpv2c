@@ -21,6 +21,10 @@ fuzz_target!(|octets: &[u8]| {
             assert_eq!(b.check(), o.check(), "check");
         }
         (Err(eb), Err(eo)) => assert_eq!(format!("{eb:?}"), format!("{eo:?}")),
-        _ => panic!("decode {:?} and decode_owned {:?} disagree", borrowed.is_ok(), owned.is_ok()),
+        _ => panic!(
+            "decode {:?} and decode_owned {:?} disagree",
+            borrowed.is_ok(),
+            owned.is_ok()
+        ),
     }
 });
