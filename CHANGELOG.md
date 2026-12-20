@@ -45,8 +45,10 @@ V19.6.0 (2026-03):
 - The package `benches` measures the crate beside go-gtp v0.8.12. Against b790b92, the
   last commit before the borrowed decode, medians of ten rounds on one core
   (`benches/README.md`): `decode` of a Create Session Request of a lab takes 0.77 µs in
-  place of 0.95 µs. `decode` of an Echo Request is slower: 78 ns in place of 70 ns
-  (ranges 77–80 ns and 69–86 ns, which overlap); its `decode_owned` takes 72 ns. An
+  place of 0.95 µs. An Echo Request is slower: `decode` takes 78 ns in place of 70 ns,
+  and `decode` then read 80 ns in place of 72 ns; its `decode_owned` takes 72 ns. b790b92
+  ran in two sets of rounds: each figure is apart from the range of the first and
+  overlaps that of the second (`benches/README.md` has the ranges). An
   inference, not measured: an Echo Request holds no octets, so its borrowed and its
   owned decode do the same work, and the gap is likely the layout and inlining of the
   code, not work that the decode adds.
