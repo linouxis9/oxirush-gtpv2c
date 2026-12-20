@@ -22,13 +22,18 @@ use alloc::vec::Vec;
 
 use crate::Error;
 
+/// A PLMN of three octets, the MCC and the MNC in the order of TS 24.008 clause 10.5.1.3:
+/// the type of the Serving Network, of the PLMN of a location of the ULI and of the Trace
+/// Information. [`PlmnId`](crate::PlmnId) is the PLMN ID IE of clause 8.50.
+pub use oxirush_utils::fields::PlmnId as Plmn;
 #[allow(unused_imports)]
 pub(crate) use oxirush_utils::fields::*;
 #[cfg(feature = "spec")]
 #[doc(hidden)]
 pub use oxirush_utils::fields::{Bits, Layout, Member, NarrowCell};
 pub use oxirush_utils::fields::{
-    Extra, IntoOwned, List, OwnedRest, OwnedSecretRest, Rest, SecretRest, U24, U40,
+    Borrowing, Copying, Extra, IntoOwned, List, MakeOctets, OwnedRest, OwnedSecretRest, Rest,
+    SecretRest, U24, U40,
 };
 
 /// Write `field`, named `name`, of a value of the IE `ie`: refused where its length, its
