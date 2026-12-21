@@ -207,3 +207,36 @@ fn a_kept_part_is_named_by_the_crate() {
     assert_eq!(kept.ebis.len(), 1);
     let _: Option<OwnedSecretRest> = None;
 }
+
+/// `Debug` prints no octet of an IE that can hold a key or a password: decoded, kept as it
+/// came, or inside a message. The octets here are those of PAP: "user" and "s3cret".
+#[test]
+fn the_debug_of_an_ie_hides_a_password_and_a_key() {
+    macro_rules! shown {
+        ($ty:ty, $octets:expr) => {
+            format!("{:?}", <$ty>::decode($octets).unwrap())
+        };
+    }
+    let pap = hex::decode("80c0230110010100100475736572067333637265740000").unwrap();
+    let marked = format!("{:?}", &b"s3cret"[..]);
+    let marked = marked.trim_matches(['[', ']']);
+    assert!(format!("{pap:?}").contains(marked));
+
+    let values = [
+        (78, shown!(Pco, &pap)),
+        (116, shown!(CompleteRequestMessage, &pap)),
+        (118, shown!(FContainer, &pap)),
+        (163, shown!(Apco, &pap)),
+        (197, shown!(ExtendedProtocolConfigurationOptions, &pap)),
+        (103, shown!(MmContextGsmKeyAndTriplets, &pap)),
+        (104, shown!(MmContextUmtsKeyUsedCipherAndQuintuplets, &pap)),
+        (105, shown!(MmContextGsmKeyUsedCipherAndQuintuplets, &pap)),
+        (106, shown!(MmContextUmtsKeyAndQuintuplets, &pap)),
+        (108, shown!(MmContextUmtsKeyQuadrupletsAndQuintuplets, &pap)),
+    ];
+    for (ie_type, value) in values {
+        assert!(value.contains("(23 octets)"), "IE type {ie_type}: {value}");
+        let kept = format!("{:?}", RawIe::new(ie_type, 0, &pap[..]));
+        assert!(!kept.contains(marked), "IE type {ie_type}: {kept}");
+    }
+}

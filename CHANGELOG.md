@@ -24,6 +24,9 @@ V19.6.0 (2026-03):
   the wire, and reads and edits by path.
 - The MM Context of N26 (EPS security context) is laid out field by field, and
   `Debug` prints none of its keys.
+- `Debug` prints no octet of an F-Container, which can hold keys, nor of a PCO, an APCO,
+  an ePCO and a Complete Request Message, which can hold the password of PAP: it gives
+  their length.
 - The tests compare the crate with Wireshark 4.6.4's dissector of GTPv2-C, field by
   field, on go-gtp's vectors, the lab captures and the corpora of the fuzz targets, each
   week.

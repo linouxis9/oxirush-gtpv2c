@@ -6,7 +6,7 @@ gtpv2c_layout! {
     /// IP Address (§8.9): its octets, which the crate does not split.
     pub struct IpAddress<'a> "8.9" { fields { octets "IP Address": Rest<'a> } }
     /// Protocol Configuration Options (PCO) (§8.13): its octets, which the crate does not split.
-    pub struct Pco<'a> "8.13" { fields { octets "Protocol Configuration Options (PCO)": Rest<'a> } }
+    pub struct Pco<'a> "8.13" { fields { octets "Protocol Configuration Options (PCO)": SecretRest<'a> } }
     /// Flow Quality of Service (Flow QoS) (§8.16): its octets, which the crate does not split.
     pub struct FlowQualityOfService<'a> "8.16" { fields { octets "Flow Quality of Service (Flow QoS)": Rest<'a> } }
     /// TMSI (§8.23): its octets, which the crate does not split.
@@ -40,11 +40,11 @@ gtpv2c_layout! {
     /// Trace Reference (§8.45): its octets, which the crate does not split.
     pub struct TraceReference<'a> "8.45" { fields { octets "Trace Reference": Rest<'a> } }
     /// Complete Request Message (§8.46): its octets, which the crate does not split.
-    pub struct CompleteRequestMessage<'a> "8.46" { fields { octets "Complete Request Message": Rest<'a> } }
+    pub struct CompleteRequestMessage<'a> "8.46" { fields { octets "Complete Request Message": SecretRest<'a> } }
     /// GUTI (§8.47): its octets, which the crate does not split.
     pub struct Guti<'a> "8.47" { fields { octets "GUTI": Rest<'a> } }
     /// F-Container (§8.48): its octets, which the crate does not split.
-    pub struct FContainer<'a> "8.48" { fields { octets "F-Container": Rest<'a> } }
+    pub struct FContainer<'a> "8.48" { fields { octets "F-Container": SecretRest<'a> } }
     /// F-Cause (§8.49): its octets, which the crate does not split.
     pub struct FCause<'a> "8.49" { fields { octets "F-Cause": Rest<'a> } }
     /// PLMN ID (§8.50): its octets, which the crate does not split.
@@ -108,7 +108,7 @@ gtpv2c_layout! {
     /// MDT Configuration (§8.93): its octets, which the crate does not split.
     pub struct MdtConfiguration<'a> "8.93" { fields { octets "MDT Configuration": Rest<'a> } }
     /// Additional Protocol Configuration Options (APCO) (§8.94): its octets, which the crate does not split.
-    pub struct Apco<'a> "8.94" { fields { octets "Additional Protocol Configuration Options (APCO)": Rest<'a> } }
+    pub struct Apco<'a> "8.94" { fields { octets "Additional Protocol Configuration Options (APCO)": SecretRest<'a> } }
     /// Absolute Time of MBMS Data Transfer (§8.95): its octets, which the crate does not split.
     pub struct AbsoluteTimeOfMbmsDataTransfer<'a> "8.95" { fields { octets "Absolute Time of MBMS Data Transfer": Rest<'a> } }
     /// H(e)NB Information Reporting (§8.96): its octets, which the crate does not split.
@@ -168,7 +168,7 @@ gtpv2c_layout! {
     /// Header Compression Configuration (§8.127): its octets, which the crate does not split.
     pub struct HeaderCompressionConfiguration<'a> "8.127" { fields { octets "Header Compression Configuration": Rest<'a> } }
     /// Extended Protocol Configuration Options (ePCO) (§8.128): its octets, which the crate does not split.
-    pub struct ExtendedProtocolConfigurationOptions<'a> "8.128" { fields { octets "Extended Protocol Configuration Options (ePCO)": Rest<'a> } }
+    pub struct ExtendedProtocolConfigurationOptions<'a> "8.128" { fields { octets "Extended Protocol Configuration Options (ePCO)": SecretRest<'a> } }
     /// Serving PLMN Rate Control (§8.129): its octets, which the crate does not split.
     pub struct ServingPlmnRateControl<'a> "8.129" { fields { octets "Serving PLMN Rate Control": Rest<'a> } }
     /// Counter (§8.130): its octets, which the crate does not split.
