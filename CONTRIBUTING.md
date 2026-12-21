@@ -6,17 +6,18 @@
 cargo test --all-features
 ```
 
-[`tests/README.md`](tests/README.md) says what each test checks. The
-fixtures are written by scripts that sit beside them:
+[`tests/README.md`](tests/README.md) says what each test checks. Scripts write
+the fixtures:
 
 | Fixtures | Written by | From |
 |----------|------------|------|
-| `tests/spec/*.tsv` | `tests/spec/extract.py` | TS 29.274 V19.6.0 in .docx, with the reader of oxirush-utils (`tools/docx_tables.py`); `errata.tsv` says what the crate reads otherwise, and why |
-| `tests/captures/messages.tsv` | `tests/captures/extract.py` | A capture of the GTPv2-C of a lab run of Open5GS v2.8.0 |
+| `tests/spec/*.tsv` | `tests/spec/extract.py` | TS 29.274 V19.6.0 as .docx, read with `tools/docx_tables.py` of oxirush-utils |
+| `tests/captures/messages.tsv` | `tests/captures/extract.py` | A capture of a lab run of Open5GS v2.8.0 |
 | `tests/vectors/go-gtp.tsv` | `tests/vectors/extract.py` | The tests of go-gtp v0.8.12 |
 
-`tests/spec/draft.py` drafts the registry of the crate from the fixtures of
-the specification, for a new release of it.
+`tests/spec/errata.tsv` lists where the crate differs from the text of the
+specification, and why. For a new release of the specification,
+`tests/spec/draft.py` drafts `src/registry_tables.rs`.
 
 ## Fuzzing
 
@@ -25,18 +26,21 @@ python3 fuzz/seeds.py
 cargo +nightly fuzz run decode -- -max_total_time=60
 ```
 
-`fuzz/` has three [cargo-fuzz](https://crates.io/crates/cargo-fuzz) targets:
-`decode` reads any octets, `tree` reads the tree of a decoded message back
-to the same octets and checks it as the message is, and `paths` selects and
-sets any path in the tree of a decoded message.
-`seeds.py` writes their seeds: the three longest messages of each type of the
-captures and the vectors. CI runs each
-for a minute at a push, an hour each day but Sunday, and four hours on
-Sunday.
+The targets of [cargo-fuzz](https://crates.io/crates/cargo-fuzz):
+
+| Target | Tests |
+|--------|-------|
+| `decode` | Any octets decode or fail. A decoded message encodes to the same octets |
+| `owned` | `decode_owned` gives the same message as `decode` |
+| `tree` | A message converted to a tree and back encodes to the same octets |
+| `paths` | Any path and any value, on the tree of a message |
+
+`seeds.py` writes the first inputs of the targets, from the fixtures. CI runs
+each target for a minute at each push, and for longer each day.
 
 ## Pull requests
 
-A pull request comes with a test for what it changes. Sign off your commits
-(`git commit -s`): by contributing you agree to the [Developer Certificate
-of Origin](https://developercertificate.org/). [SECURITY.md](SECURITY.md)
-says how to report a vulnerability.
+Add a test for what you change, and sign off your commits
+(`git commit -s`). By contributing you agree to the
+[Developer Certificate of Origin](https://developercertificate.org/). To report
+a vulnerability, see [SECURITY.md](SECURITY.md).

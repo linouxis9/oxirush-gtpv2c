@@ -15,8 +15,7 @@
    limitations under the License.
 */
 
-//! A GTPv2-C message: its header and its typed body, and the datagram that carries one
-//! with a piggybacked one (§5.5.1).
+//! A GTPv2-C message, and the datagram that carries one or more of them (§5.5.1).
 
 use alloc::vec::Vec;
 
@@ -30,7 +29,9 @@ use oxirush_utils::fields::{Borrowing, Copying, MakeOctets};
 
 include!("message_types.rs");
 
-/// The name of the message, its TEID and its sequence number:
+/// Writes the name of the message, its TEID and its sequence number.
+///
+/// # Examples
 ///
 /// ```
 /// # use oxirush_gtpv2c::*;
@@ -53,30 +54,30 @@ impl core::fmt::Display for Message<'_> {
     }
 }
 
-/// A message type as Table 6.1-1 has it, with the table of its IEs; `name()` is the name
-/// that the table gives it.
+/// A message type: its number, its name and the table of its IEs.
 pub type MessageTypeInfo = oxirush_utils::tables::MessageTypeInfo<crate::Gtpv2c>;
 
-/// The message type of `message_type`.
+/// Returns the message type with this number, or `None` if TS 29.274 has none.
 pub fn message_type_info(message_type: u8) -> Option<&'static MessageTypeInfo> {
     MESSAGE_TYPES
         .iter()
         .find(|info| info.message_type == message_type)
 }
 
-/// Whether a message type is one of path management or of Version Not Supported
-/// Indication, whose header has no TEID (§5.4): Echo Request, Echo Response and Version
-/// Not Supported Indication.
+/// Whether the header of a message type has no TEID (§5.4).
 pub(crate) fn is_path(message_type: u8) -> bool {
     matches!(message_type, 1..=3)
 }
 
 /// A GTPv2-C message.
+///
+/// A decoded message borrows its octet values from the buffer.
+/// [`into_owned`](Message::into_owned) copies them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message<'a> {
-    /// Its header.
+    /// The header.
     pub header: Header,
-    /// Its message type and its IEs.
+    /// The message type and the IEs.
     pub body: Body<'a>,
 }
 
@@ -90,7 +91,9 @@ impl oxirush_utils::fields::IntoOwned for Message<'_> {
     }
 }
 
-/// `Message` that borrows nothing; see `into_owned`.
+/// A [`Message`] that owns its octets, for a struct that keeps it.
+///
+/// # Examples
 ///
 /// ```
 /// fn kept<T: Send + 'static>() {}
@@ -99,11 +102,16 @@ impl oxirush_utils::fields::IntoOwned for Message<'_> {
 pub type OwnedMessage = Message<'static>;
 
 impl Message<'static> {
-    /// Decode one message to keep, which borrows nothing: each octet value is copied as it
-    /// is read, in place up to 22 octets. It is the message that
-    /// [`decode`](Message::decode) then [`into_owned`](Message::into_owned) give, in one
-    /// pass and without allocating its box twice: decode a message to keep so, and one to
-    /// read in place with `decode`.
+    /// Decodes one message and copies its octets, so that it does not borrow the buffer.
+    ///
+    /// Use it for a message that you keep. It is faster than [`decode`](Message::decode)
+    /// followed by [`into_owned`](Message::into_owned).
+    ///
+    /// # Errors
+    ///
+    /// The same as for [`decode`](Message::decode).
+    ///
+    /// # Examples
     ///
     /// ```
     /// use oxirush_gtpv2c::*;
@@ -114,17 +122,14 @@ impl Message<'static> {
     /// assert_eq!(kept.recovery(), Some(7));
     /// # Ok::<(), oxirush_gtpv2c::Error>(())
     /// ```
-    ///
-    /// # Errors
-    ///
-    /// Those of [`decode`](Message::decode).
     pub fn decode_owned(octets: &[u8]) -> Result<Self, Error> {
         Self::decode_with::<Copying>(octets)
     }
 }
 
 impl<'a> Message<'a> {
-    /// A message of path management of `body` and `sequence`, without a TEID.
+    /// Creates a message without a TEID: an Echo Request, an Echo Response or a Version Not
+    /// Supported Indication.
     pub fn path(sequence: u32, body: impl Into<Body<'a>>) -> Self {
         Self {
             header: Header::path(sequence),
@@ -132,7 +137,9 @@ impl<'a> Message<'a> {
         }
     }
 
-    /// An EPC specific message of `body` and `sequence`, to the peer's TEID `teid`.
+    /// Creates a message for the TEID of the peer.
+    ///
+    /// Use a TEID of 0 for a first request, when you do not know the TEID of the peer yet.
     pub fn tunnel(teid: u32, sequence: u32, body: impl Into<Body<'a>>) -> Self {
         Self {
             header: Header::tunnel(teid, sequence),
@@ -140,32 +147,37 @@ impl<'a> Message<'a> {
         }
     }
 
-    /// The same message, which borrows nothing and is kept as long as it is needed: a
-    /// `Message<'static>`, [`OwnedMessage`], which is the type to write in a struct. What
-    /// the message borrowed from the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns an [`OwnedMessage`].
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> OwnedMessage {
         oxirush_utils::fields::IntoOwned::into_owned(self)
     }
 
-    /// The Cause of the message at its level, of instance 0, whichever message it is.
+    /// Returns the Cause of the message, if it has one.
     pub fn cause(&self) -> Option<CauseValue> {
         self.body.cause()
     }
 
-    /// The restart counter of the Recovery of the message, of instance 0, whichever
-    /// message it is (§8.5).
+    /// Returns the Restart Counter of the message, if it has a Recovery.
     pub fn recovery(&self) -> Option<u8> {
         self.body.recovery()
     }
 
-    /// Decode one message, which `octets` are whole.
+    /// Decodes one message.
+    ///
+    /// `octets` must be exactly one message. For a datagram that can have several, use
+    /// [`decode_datagram`](Self::decode_datagram).
+    ///
+    /// An IE that is unknown, repeated, or does not decode is not an error: it is kept as
+    /// octets, and [`check`](Self::check) reports it.
     ///
     /// # Errors
     ///
-    /// Octets shorter than a header, a Message Length that is not the length of the
-    /// octets (§7.7.3), and IEs whose framing runs past the message (§7.7.7). The error
-    /// has the header, which the answer of a receiver takes.
+    /// - [`Error::TooShort`]: there are fewer octets than a header.
+    /// - [`Error::MessageLength`]: the Message Length is not the length of the octets.
+    /// - [`Error::Ies`]: an IE is longer than the rest of the message.
+    ///
+    /// The last two contain the header, so that you can answer the message.
     pub fn decode(octets: &'a [u8]) -> Result<Self, Error> {
         Self::decode_with::<Borrowing>(octets)
     }
@@ -186,11 +198,10 @@ impl<'a> Message<'a> {
         Ok(message)
     }
 
-    /// Decode each message of a datagram: the message, and the one that its P flag says
-    /// is piggybacked after it (§5.5.1), each on its own. A message that does not decode
-    /// is the error of [`decode`](Self::decode) in its place. The message without the P
-    /// flag is the rest of the datagram, and so is one whose P flag says that another
-    /// follows where the datagram ends.
+    /// Decodes every message of a datagram.
+    ///
+    /// A message with the P flag is followed by another one (§5.5.1). Each message is decoded
+    /// on its own: if one does not decode, its error is in its place.
     pub fn decode_datagram(octets: &'a [u8]) -> Vec<Result<Self, Error>> {
         datagram_parts(octets)
             .into_iter()
@@ -221,39 +232,39 @@ impl<'a> Message<'a> {
 
     /// Encodes the message.
     ///
-    /// `encode()` is permissive on purpose, so that a test tool can send malformed
-    /// messages: it writes spare bits, reserved values, IEs that the table of the message
-    /// does not have, and a false IE Length ([`RawIe::length`](crate::RawIe::length)) or
-    /// Message Length ([`Header::length`]) as they are. [`check`](Self::check) reports
-    /// each of them.
+    /// It also encodes a message that breaks the specification, for tests: spare bits,
+    /// reserved values, unexpected IEs and a false Length are written as they are.
+    /// [`check`](Self::check) reports them.
     ///
     /// # Errors
     ///
-    /// Only a value that it cannot write so that it decodes back to the same value:
-    /// [`Error::Inconsistent`], [`Error::FieldLength`], [`Error::HeaderField`],
-    /// [`Error::TooLong`] and [`Error::MessageTooLong`].
+    /// Returns an error if a value cannot be written so that it decodes back to the same
+    /// value: [`Error::Inconsistent`], [`Error::FieldLength`], [`Error::HeaderField`],
+    /// [`Error::TooLong`] or [`Error::MessageTooLong`].
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
         let mut out = Vec::new();
         self.encode_into(&mut out)?;
         Ok(out)
     }
 
-    /// Appends the message to `out`, as [`encode`](Self::encode) writes it, with one
-    /// reservation of its length. After an error, `out` is as it was.
+    /// Appends the encoded message to `out`.
+    ///
+    /// If there is an error, `out` does not change.
     ///
     /// # Errors
     ///
-    /// Those of [`encode`](Self::encode).
+    /// The same as for [`encode`](Self::encode).
     pub fn encode_into(&self, out: &mut Vec<u8>) -> Result<(), Error> {
         self.encode_with(false, out)
     }
 
-    /// Appends a datagram of `messages` to `out`: each but the last with its P flag set,
-    /// so that the next is piggybacked on it (§5.5.1).
+    /// Appends several messages to `out`, as one datagram.
+    ///
+    /// It sets the P flag of each message except the last.
     ///
     /// # Errors
     ///
-    /// Those of [`encode`](Self::encode).
+    /// The same as for [`encode`](Self::encode).
     pub fn encode_datagram(messages: &[Message<'_>], out: &mut Vec<u8>) -> Result<(), Error> {
         let start = out.len();
         for (at, message) in messages.iter().enumerate() {
@@ -290,34 +301,23 @@ impl<'a> Message<'a> {
         written
     }
 
-    /// Validates the message against TS 29.274 V19.6.0 and returns every deviation that
-    /// it finds. Each [`Deviation`] has the path of the IE in the tree of the message, the
-    /// clause that is broken, the kind of deviation and, for an initial message, the Cause
-    /// with which its receiver answers it (§7.7).
+    /// Checks the message against TS 29.274 V19.6.0, and returns every deviation.
     ///
-    /// The message is checked as its receiver reads it. An IE that is stored as raw
-    /// octets is checked as the value of its row, so `check()` returns the same result
-    /// before and after `Message::decode(m.encode())`.
+    /// It checks:
     ///
-    /// # What is checked
+    /// - the header, with its Message Length;
+    /// - the IEs of the message and of each grouped IE: missing, unexpected and repeated IEs,
+    ///   their Length, and values that do not decode;
+    /// - the IEs that a rejection can have;
+    /// - the values: spare bits, and reserved and spare values.
     ///
-    /// - **Header** (§5.5.1): the version, the T flag of the message type, the MP flag
-    ///   without a TEID, the spare bits and the Message Length (§7.7.3).
-    /// - **IE tables of clause 7**, by IE type and instance, for the message and every
-    ///   grouped IE: missing mandatory IEs (§7.7.6), IEs of an instance or a type that
-    ///   the table does not have (§7.7.9), repeated IEs (§7.7.10), the Length of each IE
-    ///   (§7.7.7), the fixed lengths of Table 8.1-1, IEs that do not decode (§7.7.8), the
-    ///   IEs that a rejection may carry (§6.1.1), and IE types and message types that
-    ///   Release 19 does not define.
-    /// - **Values of clause 8** that the crate lays out: spare bits, reserved and spare
-    ///   values.
+    /// It does not check:
     ///
-    /// # What is not checked
+    /// - a condition for an IE that depends on more than the message itself;
+    /// - the content of an IE that this crate keeps as octets;
+    /// - the TEIDs, the sequence numbers and the procedures.
     ///
-    /// A message without deviations is not proven conformant: the conditions of the C
-    /// rows, which are in words; the content of the values that the crate keeps as
-    /// octets; the state of the peer, its TEIDs and its sequence numbers; and the
-    /// procedures of clause 7 (retransmission, the timers and the error indications).
+    /// So a message without deviations can still be wrong.
     pub fn check(&self) -> Vec<Deviation> {
         let message_type = self.body.message_type();
         let mut found = Vec::new();
@@ -333,11 +333,9 @@ impl<'a> Message<'a> {
         found
     }
 
-    /// The check of a message as it is.
     fn check_read(&self) -> Vec<Deviation> {
         let message_type = self.body.message_type();
-        // A Failure Indication has a rejection Cause alone, and its other IEs follow their
-        // rows (§6.1.1).
+        // The rules for the IEs of a rejection are not for a Failure Indication (§6.1.1).
         let failure = matches!(message_type, 65 | 67 | 69 | 70);
         let rejection = self
             .body
@@ -349,8 +347,8 @@ impl<'a> Message<'a> {
             ..Context::message()
         };
         let mut found = self.header_deviations(context);
-        // A mandatory row of "MM Context" is one row per type (errata.tsv): one of them is
-        // there. The answer names the EPS one, of N26 and S10.
+        // "MM Context" is mandatory, and has one row for each type (errata.tsv). The answer
+        // names the EPS type.
         if self.body.lacks_mm_context() {
             let mut deviation = Deviation::new(
                 "/gtpv2c",
@@ -364,8 +362,7 @@ impl<'a> Message<'a> {
         found
     }
 
-    /// The deviations of the header (§5.5.1), each a rule: whether it is broken, where,
-    /// the clause and what.
+    /// The deviations of the header (§5.5.1).
     fn header_deviations(&self, context: Context) -> Vec<Deviation> {
         use DeviationKind::Rule;
         let header = &self.header;
@@ -407,8 +404,7 @@ impl<'a> Message<'a> {
         let mut found: Vec<Deviation> = broken
             .map(|(_, path, clause, kind)| Deviation::new(path, clause, kind))
             .collect();
-        // A Message Length that is not the length of the octets after the first four: the
-        // receiver discards the message, or answers "Invalid Length" (§7.7.3).
+        // The Message Length counts the octets after the first four (§7.7.3).
         let after = header.encoded_len() - 4 + self.body.encoded_len();
         if header
             .length
@@ -423,14 +419,13 @@ impl<'a> Message<'a> {
     }
 }
 
-/// Whether the receiver of a message type answers its deviations with a Cause: an initial
-/// message but an Echo Request, which has none (§7.1.1).
+/// Whether the receiver answers a wrong message of this type with a Cause: an initial
+/// message, except an Echo Request (§7.1.1).
 fn answered(message_type: u8) -> bool {
     is_initial(message_type) && message_type != 1
 }
 
-/// The octets of each message of a datagram, as [`Message::decode_datagram`] frames
-/// them, before they are decoded.
+/// The octets of each message of a datagram.
 pub(crate) fn datagram_parts(mut octets: &[u8]) -> Vec<&[u8]> {
     let mut messages = Vec::new();
     loop {
@@ -459,8 +454,8 @@ pub(crate) mod forms {
     /// The members that the tree of a message may have.
     pub(crate) const NAMES: &[&str] = &["message", "header", "ies"];
 
-    /// The members that the header of the tree of a message may have: the fields of the
-    /// header (§5.5.1), and the Message Length to write in place of the message's.
+    /// The members that the header of the tree of a message may have. A Message Length is
+    /// written in place of the true one.
     pub(crate) const HEADER: &[&str] = &[
         "Version",
         "P",
@@ -518,8 +513,7 @@ pub(crate) mod forms {
         }
     }
 
-    /// The tree of a header: the TEID that it has and its sequence number, and its other
-    /// fields where they are not what a sender writes.
+    /// The tree of a header. Fields with their usual value are left out.
     fn header_tree(header: &Header) -> Value {
         let mut members = Members::new();
         if header.version != 2 {
@@ -589,17 +583,16 @@ pub(crate) mod forms {
     }
 
     impl Message<'_> {
-        /// The tree of the message.
+        /// Returns the message as a JSON tree.
         pub fn to_tree(&self) -> Value {
             Tree::to_tree(self)
         }
 
-        /// The message that a tree writes.
+        /// Creates a message from a JSON tree.
         ///
         /// # Errors
         ///
-        /// Where the tree is not a message, at the path of the place that it refuses,
-        /// which [`paths::select`](crate::paths::select) takes, and why.
+        /// Returns an error with the path of the part of the tree that is wrong.
         pub fn from_tree(value: &Value) -> Result<crate::OwnedMessage, tree::Error> {
             tree::from_value(value).map_err(|error| crate::paths::located(value, error))
         }

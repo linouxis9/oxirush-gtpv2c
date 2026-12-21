@@ -180,6 +180,11 @@ def message_of(table):
     return caption, message_numbers.get(norm(caption))
 
 
+def named(caption):
+    """The name of a message or a grouped IE from the caption of its table."""
+    return re.sub(r'^Information Elements in (an? |the )?', '', caption)
+
+
 def words(text):
     return set(re.findall(r'[a-z0-9]+', text.lower().replace('contexts', 'context'))) - {
         'within', 'the', 'a', 'an', 'in', 'of', 'ie', 'information', 'elements', 'element', 'with'}
@@ -235,7 +240,7 @@ for number in order:
             sys.exit(f'no message type of Table {number}: {table["caption"]}')
         messages.append((code, rust_names[number]))
         head = f'    message {rust_names[number]} = {code}, "{message}", "{number}" {{'
-    lines = ['gtpv2c_table! {', f'    /// {table["caption"]} (Table {number}).', head]
+    lines = ['gtpv2c_table! {', f'    /// {named(table["caption"])} (TS 29.274, Table {number}).', head]
     fields = set()
     for row in table['rows']:
         field = row.get('field') or snake(re.sub(r'\s*\([^)]*\)', '', row['name']))
@@ -277,7 +282,7 @@ for kind, clause, _, code, _ in tsv('errata.tsv'):
         name = re.sub(r'\s*\(.*$', '', name)
         rust = pascal(name)
         messages.append((int(code), rust))
-        blocks.append('\n'.join(['gtpv2c_table! {', f'    /// {name} (§{clause}): the header alone.',
+        blocks.append('\n'.join(['gtpv2c_table! {', f'    /// {name} (§{clause}). It has no IE.',
                                   f'    message {rust} = {code}, "{name}", "{clause}" {{', '    }', '}', '']))
 
 unplaced = [n for n in order if tables[n]['prelude'].isdigit() and n not in placed]
@@ -300,8 +305,7 @@ out += ['}', '']
 out += blocks
 open(f'{crate}/src/registry_tables.rs', 'w').write('\n'.join(out) + '\n')
 initial = sorted(int(n) for n, name, first, *_ in tsv('message-types.tsv') if first.strip() == 'X' and n.isdigit())
-listed = ['/// Whether a message type is an initial message of Table 6.1-1, which its receiver answers:',
-          '/// a request, a command or a notification. A type that the table does not have is none.',
+listed = ['/// Returns whether the type is an initial message: a request, a command or a notification.',
           'pub fn is_initial(message_type: u8) -> bool {',
           '    matches!(message_type, ' + ' | '.join(map(str, initial)) + ')', '}', '']
 with_cause = []
@@ -312,7 +316,7 @@ for number in order:
     for row in table['rows']:
         if row['type'] == 2 and row['instance'] == '0' and not row['several']:
             with_cause.append((rust_names[number], snake(re.sub(r'\s*\([^)]*\)', '', row['name']))))
-listed += ['impl Body {', '    /// The Cause of the message at its level, of instance 0.',
+listed += ['impl Body {', '    /// Returns the Cause of the message, if it has one.',
            '    pub fn cause(&self) -> Option<CauseValue> {', '        let cause = match self {']
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_cause]
 listed += ['            _ => return None,', '        };', '        cause.as_ref().map(|cause| cause.value)', '    }', '}', '']
@@ -324,11 +328,11 @@ for number in order:
     for row in table['rows']:
         if row['type'] == 3 and row['instance'] == '0' and not row['several']:
             with_recovery.append((rust_names[number], snake(re.sub(r'\s*\([^)]*\)', '', row['name']))))
-listed += ['impl Body {', '    /// The restart counter of the Recovery of the message, of instance 0 (§8.5).',
+listed += ['impl Body {', '    /// Returns the Restart Counter of the message, if it has a Recovery.',
            '    pub fn recovery(&self) -> Option<u8> {', '        let recovery = match self {']
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_recovery]
 listed += ['            _ => return None,', '        };', '        recovery.as_ref().map(|recovery| recovery.value)', '    }', '}', '']
-listed += ['impl Body {', '    /// Whether the message lacks its mandatory MM Context, of whichever type (§8.38).',
+listed += ['impl Body {', '    /// Whether the message lacks its mandatory MM Context, of any type (§8.38).',
            '    pub(crate) fn lacks_mm_context(&self) -> bool {', '        match self {']
 for number, fields in one_of.items():
     listed.append(f'            Self::{rust_names[number]}(body) => ' + ' && '.join(f'body.{f}.is_none()' for f in fields) + ',')
@@ -339,8 +343,7 @@ for ty, field in with_cause:
     if codes.get(ty) in initial:
         continue
     listed += [f'impl crate::registry::{ty} {{',
-               '    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a',
-               '    /// rejection may carry are added with their `with_` builders.',
+               '    /// Creates a response that rejects the request. It has only the Cause.',
                '    pub fn rejected(cause: CauseValue) -> Self {',
                f'        Self {{ {field}: Some(crate::Cause::new(cause)), ..Self::default() }}',
                '    }', '}', '']
@@ -351,7 +354,8 @@ vals = ['gtpv2c_layout! {']
 for number, info in types.items():
     if number in grouped_types or number in laid_out:
         continue
-    vals.append(f'    /// {info["name"]} (§{info["clause"]}): its octets, which the crate does not split.')
+    clause = info["clause"] if info["clause"].startswith("TS") else f'§{info["clause"]}'
+    vals.append(f'    /// {info["name"]} ({clause}), as octets.')
     # `Debug` does not print these octets: the PCO, the APCO, the ePCO and a Complete Request
     # Message can hold a password, an MM Context and an F-Container hold keys
     kind = 'SecretRest' if number in {78, *range(103, 109), 116, 118, 163, 197} else 'Rest'

@@ -15,8 +15,8 @@
    limitations under the License.
 */
 
-//! The traffic flow templates of TS 24.008 clause 10.5.6.12 from its octet 3: the Bearer
-//! TFT (§8.19, IE type 84) and the Traffic Aggregate Description (§8.20, IE type 85).
+//! Traffic flow templates (TS 24.008, 10.5.6.12): the Bearer TFT (§8.19) and the TAD
+//! (§8.20).
 
 use alloc::vec::Vec;
 
@@ -25,14 +25,14 @@ use crate::check::{Deviation, DeviationKind, Path};
 use crate::ie::Codec;
 use oxirush_utils::fields::Octets;
 
-/// A packet filter of a template: its identifier octet (its direction in bits 6 and 5,
-/// its identifier in bits 4 to 1), and, but in a deletion of packet filters (operation
-/// 5), its evaluation precedence and its contents after their length.
+/// A packet filter of a traffic flow template.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PacketFilter<'a> {
-    /// The octet of the identifier and the direction, its spare bits 8 and 7 included.
+    /// The octet with the identifier (bits 4 to 1), the direction (bits 6 and 5) and spare
+    /// bits.
     pub identifier: u8,
-    /// The evaluation precedence and the contents: none in a deletion of packet filters.
+    /// The evaluation precedence and the contents. `None` when the template deletes packet
+    /// filters.
     pub filter: Option<(u8, Octets<'a>)>,
 }
 
@@ -49,25 +49,23 @@ impl oxirush_utils::fields::IntoOwned for PacketFilter<'_> {
 }
 
 impl PacketFilter<'_> {
-    /// The same filter, which borrows nothing and is kept as long as it is needed: a
-    /// `PacketFilter<'static>`, which is the type to write in a struct. What the filter borrowed
-    /// from the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns a `PacketFilter<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> PacketFilter<'static> {
         oxirush_utils::fields::IntoOwned::into_owned(self)
     }
 }
 
-/// `PacketFilter` that borrows nothing; see `into_owned`.
+/// A [`PacketFilter`] that owns its octets, for a struct that keeps it.
 pub type OwnedPacketFilter = PacketFilter<'static>;
 
-/// A parameter of a template, after the E bit: its identifier and its contents.
+/// A parameter of a traffic flow template.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TftParameter<'a> {
-    /// The parameter identifier: 1 authorization token, 2 flow identifier, 3 packet
-    /// filter identifier.
+    /// The type of the parameter: 1 is an authorization token, 2 a flow identifier, 3 a
+    /// packet filter identifier.
     pub identifier: u8,
-    /// Its contents, after their length.
+    /// The contents.
     pub contents: Octets<'a>,
 }
 
@@ -82,16 +80,14 @@ impl oxirush_utils::fields::IntoOwned for TftParameter<'_> {
 }
 
 impl TftParameter<'_> {
-    /// The same parameter, which borrows nothing and is kept as long as it is needed: a
-    /// `TftParameter<'static>`, which is the type to write in a struct. What the parameter borrowed
-    /// from the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns a `TftParameter<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> TftParameter<'static> {
         oxirush_utils::fields::IntoOwned::into_owned(self)
     }
 }
 
-/// `TftParameter` that borrows nothing; see `into_owned`.
+/// A [`TftParameter`] that owns its octets, for a struct that keeps it.
 pub type OwnedTftParameter = TftParameter<'static>;
 
 macro_rules! template {
@@ -99,15 +95,14 @@ macro_rules! template {
         $(#[$meta])*
         #[derive(Debug, Clone, Default, PartialEq, Eq)]
         pub struct $ty<'a> {
-            /// The TFT operation code: 1 create new TFT, 2 delete existing TFT, 3 add packet
-            /// filters, 4 replace packet filters, 5 delete packet filters, 6 no TFT
-            /// operation.
+            /// The operation: 1 creates a TFT, 2 deletes it, 3 adds packet filters, 4 replaces
+            /// them, 5 deletes them, 6 does nothing.
             pub operation: u8,
             /// The packet filters, at most 15.
             pub filters: Vec<PacketFilter<'a>>,
-            /// The parameters list, which the E bit announces.
+            /// The parameters. `Some` sets the E bit.
             pub parameters: Option<Vec<TftParameter<'a>>>,
-            /// The octets after the packet filters of a template without parameters.
+            /// The octets that follow.
             pub extra: Octets<'a>,
         }
 
@@ -124,7 +119,7 @@ macro_rules! template {
         }
 
         impl $ty<'_> {
-            #[doc = concat!("The same template, which borrows nothing and is kept as long as it is needed: a `", stringify!($ty), "<'static>`, which is the type to write in a struct. What the template borrowed from the octets that it was decoded from is copied.")]
+            #[doc = concat!("Copies the borrowed octets and returns a `", stringify!($ty), "<'static>`.")]
             #[doc(alias("to_owned", "owned", "keep"))]
             pub fn into_owned(self) -> $ty<'static> {
                 oxirush_utils::fields::IntoOwned::into_owned(self)
@@ -132,7 +127,7 @@ macro_rules! template {
         }
 
         oxirush_utils::fields::__pastey::paste! {
-            #[doc = concat!("`", stringify!($ty), "` that borrows nothing; see `into_owned`.")]
+            #[doc = concat!("A [`", stringify!($ty), "`] that owns its octets, for a struct that keeps it.")]
             pub type [<Owned $ty>] = $ty<'static>;
         }
 
@@ -158,14 +153,14 @@ macro_rules! template {
         }
 
         impl $ty<'_> {
-            /// The names of its fields, as its tree writes them.
+            /// The names of its fields in its tree.
             pub(crate) const FIELDS: &'static [&'static str] = FIELDS;
             /// The members of its tree.
             pub(crate) const MEMBERS: &'static [&'static str] = FIELDS;
             /// What its tree takes.
             #[cfg(feature = "tree")]
             pub(crate) const TAKES: &'static oxirush_utils::tree::Takes = &oxirush_utils::tree::Takes::Members(None, &[]);
-            /// Its layout, which the test spec does not compare yet.
+            /// Not compared with the specification by `tests/spec.rs`.
             #[doc(hidden)]
             #[cfg(feature = "spec")]
             pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;
@@ -188,7 +183,7 @@ macro_rules! template {
 template! {
     /// EPS Bearer Level Traffic Flow Template (Bearer TFT) (§8.19).
     EpsBearerLevelTrafficFlowTemplate "EPS Bearer Level Traffic Flow Template (Bearer TFT)" "8.19";
-    /// Traffic Aggregation Description (TAD) (§8.20).
+    /// Traffic Aggregate Description (TAD) (§8.20).
     Tad "Traffic Aggregation Description (TAD)" "8.20";
 }
 
@@ -199,7 +194,7 @@ const FIELDS: &[&str] = &[
     "unknown octets",
 ];
 
-/// The operation that lists the identifiers of packet filters alone.
+/// This operation has only the identifiers of the packet filters.
 const DELETE_FILTERS: u8 = 5;
 
 type Template<'a> = (u8, Vec<PacketFilter<'a>>, Option<Vec<TftParameter<'a>>>);
@@ -319,8 +314,7 @@ fn check(
             },
         ));
     }
-    // "delete existing TFT" and "no TFT operation" have no packet filters; the others one
-    // at least (TS 24.008 10.5.6.12)
+    // Operations 2 and 6 have no packet filters. The others have at least one.
     match (operation, filters.is_empty()) {
         (2 | 6, false) => found.push(rule("packet filters of an operation that has none")),
         (1 | 3 | 4 | 5, true) => found.push(rule("no packet filter of an operation that has some")),

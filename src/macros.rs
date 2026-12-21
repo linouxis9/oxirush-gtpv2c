@@ -15,29 +15,26 @@
    limitations under the License.
 */
 
-//! The macros of the crate: those of oxirush-utils, of the modules of GTPv2-C.
+//! The macros of oxirush-utils, for the types of GTPv2-C.
 
-/// The IE types of Table 8.1-1, one line each: its number, its name, its form (`fixed`,
-/// `variable`, `extendable`, `grouped`), the number of its fixed octets, its clause and its
-/// type of the crate, or each table of a grouped IE.
+/// The IE types of Table 8.1-1. A line has the number, the name, the form, the fixed length,
+/// the clause and the type of the crate.
 macro_rules! gtpv2c_ies {
     ($($ies:tt)*) => {
         oxirush_utils::ies! { protocol: crate::Gtpv2c, tree: "tree"; $($ies)* }
     };
 }
 
-/// A value of a layout of clause 8: fields that are always there, then an octet of flags
-/// and fields each present when its condition over the flags holds, then the octets that
-/// a later release adds, which the value keeps (§8.2.1, "Extendable").
+/// A value of clause 8, from its fields: those that are always present, then flags and the
+/// fields that depend on them. Octets of a later release are kept.
 macro_rules! gtpv2c_layout {
     ($($value:tt)*) => {
         oxirush_utils::layout! { protocol: crate::Gtpv2c, tree: "tree"; $($value)* }
     };
 }
 
-/// A value of octets of bits: flags of one bit and fields of a few, each at its octet
-/// (from 0), its lowest bit (from 1) and its width, in at most `N` octets of which the
-/// first `MIN` are always there.
+/// A value of flags and small fields. Each has its octet (from 0), its lowest bit (from 1)
+/// and its width.
 #[allow(unused_macros)]
 macro_rules! gtpv2c_bits {
     ($($value:tt)*) => {
@@ -45,8 +42,7 @@ macro_rules! gtpv2c_bits {
     };
 }
 
-/// The messages of Table 6.1-1 that have a table of clause 7, one each: their type and
-/// the struct of their table.
+/// The messages of Table 6.1-1: the type and the struct of each.
 macro_rules! gtpv2c_messages {
     ($($messages:tt)*) => {
         oxirush_utils::messages! {
@@ -56,10 +52,8 @@ macro_rules! gtpv2c_messages {
     };
 }
 
-/// A message or the content of a grouped IE in one place, from its table of clause 7: a
-/// struct with a field for each row, `new()` with the mandatory IEs, a `with_` builder for
-/// each row, the codec, the check and the tree. A row is `field: "Name" P TYPE INSTANCE
-/// []`, where `P` is `M`, `C`, `CO` or `O`, followed by `*` for a list.
+/// The struct of a message or a grouped IE, from its table of clause 7. A row is `field:
+/// "Name" P TYPE INSTANCE []`. `P` is `M`, `C`, `CO` or `O`, with a `*` for a list.
 macro_rules! gtpv2c_table {
     ($($table:tt)*) => {
         oxirush_utils::table! {

@@ -15,19 +15,22 @@
    limitations under the License.
 */
 
-//! The paths of the tree of a message, which [`select`] reads and [`set`] edits.
+//! Reads and edits the JSON tree of a message by path.
 //!
-//! The tree of a message is on the engine of oxirush-utils ([`tree`](mod@crate::tree)): a
-//! scope is an object whose members are its IEs by the names of its table, in the order of
-//! the table; a row that is a list is a list, in the order of the wire. A path writes a
-//! `/` of a name `~1`, as a JSON pointer does. An IE that the scope keeps as octets is
-//! `{"octets": ..., "Instance": ...}` under the name of its row, of its type, or its
-//! number; several of one type are a list.
+//! A path starts with `/gtpv2c` for the IEs or `/header` for the header, for example
+//! `/gtpv2c/Bearer Contexts to be created/0/EPS Bearer ID`. The names are those of the
+//! tables of TS 29.274. Write a `/` in a name as `~1`.
 //!
-//! A tree writes the IEs of a scope in the order of the wire, each row where its first IE
-//! is, and a message read from a tree keeps the order that the tree writes: decoding a
-//! message, writing its tree and reading it back encodes the same octets, but where the
-//! IEs of one row are apart on the wire, which a tree writes together.
+//! An IE that appears more than once is a list. An IE that the crate keeps as octets is
+//! `{"octets": "...", "Instance": 0}`. Its name is the one of its type, or the number if
+//! the type is unknown.
+//!
+//! A value with spare bits is an object, such as `{"value": 5, "Spare": 1}` instead of `5`.
+//! A path can name these members in both cases.
+//!
+//! The IEs of a tree are in the order of the message. If a message has IEs of one list in
+//! different places, the tree puts them together, and the message changes when you encode
+//! it again.
 
 use alloc::vec::Vec;
 
@@ -38,8 +41,7 @@ use crate::ie::RawIe;
 use crate::registry::IeTypeInfo;
 use crate::table::Row;
 
-/// The octets form of a raw IE: its content, its instance, the spare bits of its octet 4
-/// where they are set, and a false Length.
+/// The tree of an IE that is kept as octets.
 fn raw_tree(ie: &RawIe) -> Value {
     let mut members = Members::new();
     members.put("octets", tree::octets(&ie.octets));
@@ -74,7 +76,7 @@ fn read_raw<'a>(ie_type: u16, value: &Value, reading: &mut Reading) -> Result<Ra
     })
 }
 
-/// What an IE that a scope keeps as its octets takes, and each entry of a list of them.
+/// The members of the tree of an IE that is kept as octets.
 const KEPT: Takes = Takes::Members(
     None,
     &[
@@ -85,14 +87,11 @@ const KEPT: Takes = Takes::Members(
     ],
 );
 
-/// The trees and the paths of GTPv2-C: `/gtpv2c` for the IEs of a message, an IE kept as
-/// octets with its `Instance`.
 impl oxirush_utils::tables::TreeProtocol for Gtpv2c {
     const MESSAGE_MEMBERS: &'static [&'static str] = crate::message::forms::NAMES;
     const HEADER_MEMBERS: &'static [&'static str] = crate::message::forms::HEADER;
     const KEPT: &'static Takes = &KEPT;
-    // Senders write the IEs of a scope in orders of their own (Open5GS the Cause of a
-    // Bearer Context after its F-TEID): a tree keeps the order of the wire.
+    // Senders do not all use the order of the tables. A tree keeps the order of the message.
     const WIRE_ORDER: bool = true;
 
     fn raw_tree(ie: &RawIe) -> Value {
@@ -108,34 +107,33 @@ impl oxirush_utils::tables::TreeProtocol for Gtpv2c {
     }
 }
 
-/// The error of `from_value` of a message in `tree`, at the path of the place that it
-/// refuses, which [`select`] takes, and `/gtpv2c` for the IEs of the message.
+/// Gives the error of a tree a path that [`select`] accepts.
 pub(crate) fn located(tree: &Value, error: tree::Error) -> tree::Error {
     oxirush_utils::tables::located::<Gtpv2c>(tree, error)
 }
 
-/// The values at `path` in the tree of a message. A row of a table that a message or a
-/// grouped IE lacks, an IE of no row by its number or the name of its type, as
-/// [`Message::from_tree`](crate::Message::from_tree) reads it, and a member that a value
-/// or the header lacks of those that its tree may have, select nothing; a name that is
-/// none of them is an error. Below what is not there, and below an entry past the end of
-/// a list, nothing is selected, whatever the path names: a misspelt name there is not
-/// told. A value or a field whose tree is a scalar or an object takes the same names in
-/// either form.
+/// Returns the values at `path` in the tree of a message.
+///
+/// The result is empty if the message does not have the IE.
 ///
 /// # Errors
 ///
-/// Those of `oxirush_utils::tree::select_in`: `NoSuchMember` for a name that the value at
-/// its place does not have and that its table or the members of its tree do not name
-/// either.
+/// `NoSuchMember`: the path has a name that this part of the message cannot have. A wrong
+/// name below an IE that is missing is not an error.
 pub fn select<'v>(tree: &'v Value, path: &str) -> Result<Vec<&'v Value>, tree::Error> {
     oxirush_utils::tables::select::<Gtpv2c>(tree, path)
 }
 
-/// The row of a table and the IE type of the IE at `path` in the tree of a message, or of
-/// the list of them that a row is: the row that the tables of the message name at the
-/// path, which the message may lack, as may the grouped IEs above it. `None` for a path of
-/// the header, of a member of a value, or of an IE of no row.
+/// Returns the table row and the IE type of the IE at `path`.
+///
+/// The message can lack the IE. The result is `None` if the path is not that of an IE in
+/// a table, for example in the header or inside a value.
+///
+/// # Errors
+///
+/// The same as for [`select`].
+///
+/// # Examples
 ///
 /// ```
 /// use oxirush_gtpv2c::{paths, tree};
@@ -146,10 +144,6 @@ pub fn select<'v>(tree: &'v Value, path: &str) -> Result<Vec<&'v Value>, tree::E
 /// assert!(paths::row_at(&tree, "/header/Sequence Number")?.is_none());
 /// # Ok::<(), tree::Error>(())
 /// ```
-///
-/// # Errors
-///
-/// Those of [`select`].
 pub fn row_at(
     tree: &Value,
     path: &str,
@@ -157,23 +151,20 @@ pub fn row_at(
     oxirush_utils::tables::row_at::<Gtpv2c>(tree, path)
 }
 
-/// Give the place at `path` the value `value`: a path that [`select`] takes, with the rows
-/// of grouped IEs and the lists that it lacks on the way added, an entry of a list at the
-/// position of its length too. A member of the object of a value or a field that the tree
-/// writes as a scalar writes the object, with the scalar as its member if it is one:
-/// `{"value": 5, "Spare": 1}` from `5`. The tree is left as it was when the
-/// edit fails.
+/// Sets the value at `path` in the tree of a message.
 ///
-/// A value that a message lacks is written whole: a path below it is refused
-/// (`set(&mut tree, ".../Bearer Level QoS", tree!({...}))`). `set`
-/// checks the names of the path, and not the value, which
-/// [`Message::from_tree`](crate::Message::from_tree) reads.
+/// It adds the IE if the message does not have it, with the grouped IEs around it. To add
+/// an entry to a list, use its length as the position.
+///
+/// It does not check the value. [`Message::from_tree`](crate::Message::from_tree) does.
 ///
 /// # Errors
 ///
-/// Those of `oxirush_utils::tree::set_in`: `NoSuchMember` for a name that [`select`]
-/// refuses, the last of the path too, and `NothingSelected` for a path below what the tree
-/// does not have.
+/// The tree does not change if there is an error.
+///
+/// - `NoSuchMember`: the path has a name that this part of the message cannot have.
+/// - `NothingSelected`: the path is inside a value that the message does not have. Set
+///   the whole value instead.
 pub fn set(tree: &mut Value, path: &str, value: impl Into<Value>) -> Result<(), tree::Error> {
     oxirush_utils::tables::set::<Gtpv2c>(tree, path, value)
 }

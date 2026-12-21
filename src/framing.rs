@@ -15,9 +15,12 @@
    limitations under the License.
 */
 
-//! Framing-only scans: the IEs of a message or of a grouped IE as slices of its octets,
-//! with nothing decoded and nothing copied. The codec frames its scopes with the same
-//! iterator.
+//! Splits a message into its IEs, without decoding them.
+//!
+//! It copies nothing. Use it to find one IE quickly, or to read a message that breaks the
+//! specification.
+//!
+//! # Examples
 //!
 //! ```
 //! use oxirush_gtpv2c::framing;
@@ -35,47 +38,47 @@ use crate::Error;
 use crate::header::Header;
 use crate::ie::IeFault;
 
-/// One IE, as a slice of the octets that hold it (§8.2.1).
+/// An IE as a slice of the message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IeSlice<'a> {
     /// The IE type.
     pub ie_type: u16,
-    /// The Length of the IE header: the octets after its first four.
+    /// The Length of the IE.
     pub length: u16,
-    /// The instance, bits 4 to 1 of octet 4.
+    /// The instance.
     pub instance: u8,
-    /// Bits 8 to 5 of octet 4, which are spare.
+    /// The spare bits of octet 4.
     pub spare: u8,
-    /// The value: the octets after the first four.
+    /// The content of the IE.
     pub value: &'a [u8],
 }
 
 impl<'a> IeSlice<'a> {
-    /// The IEs of a grouped IE, as slices too.
+    /// Returns the IEs of a grouped IE.
     pub fn ies(&self) -> Ies<'a> {
         ies(self.value)
     }
 }
 
-/// The IEs of a scope, in the order of the wire. After a fault, it ends.
+/// An iterator over the IEs of a message or a grouped IE. It ends after the first error.
 #[derive(Debug, Clone)]
 pub struct Ies<'a> {
     rest: &'a [u8],
 }
 
-/// The IEs of `octets`: the IEs of a message after its header, or the content of a
-/// grouped IE.
+/// Returns the IEs of `octets`: a message without its header, or the content of a grouped
+/// IE.
 pub fn ies(octets: &[u8]) -> Ies<'_> {
     Ies { rest: octets }
 }
 
-/// The header, the message type and the IEs of the first message of `octets`, whose
-/// Message Length is checked against the octets that it has.
+/// Returns the header, the message type and the IEs of the first message of `octets`.
 ///
 /// # Errors
 ///
-/// Octets shorter than a header, and a Message Length that runs past the octets or ends
-/// before the header does (§7.7.3).
+/// - [`Error::TooShort`]: there are fewer octets than a header.
+/// - [`Error::MessageLength`]: the Message Length is longer than `octets`, or shorter
+///   than the header.
 pub fn message_ies(octets: &[u8]) -> Result<(Header, u8, Ies<'_>), Error> {
     let (header, message_type, length) = Header::decode(octets).ok_or(Error::TooShort {
         octets: octets.len(),
@@ -92,8 +95,7 @@ pub fn message_ies(octets: &[u8]) -> Result<(Header, u8, Ies<'_>), Error> {
     }
 }
 
-/// Take the first IE off `octets`, which have some: its type and its octet 4, and its
-/// content.
+/// Takes the first IE off `octets`, which are not empty.
 #[inline]
 pub(crate) fn next_ie<'a>(octets: &mut &'a [u8]) -> Result<((u16, u8), &'a [u8]), IeFault> {
     let Some((&[ie_type, l0, l1, octet4], rest)) = octets.split_first_chunk::<4>() else {

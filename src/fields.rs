@@ -15,16 +15,16 @@
    limitations under the License.
 */
 
-//! The fields of the values of clause 8, read in network order: those of oxirush-utils,
-//! and how a value writes them ([`put`]).
+//! The fields of the values of clause 8, from oxirush-utils.
 
 use alloc::vec::Vec;
 
 use crate::Error;
 
-/// A PLMN of three octets, the MCC and the MNC in the order of TS 24.008 clause 10.5.1.3:
-/// the type of the Serving Network, of the PLMN of a location of the ULI and of the Trace
-/// Information. [`PlmnId`](crate::PlmnId) is the PLMN ID IE of clause 8.50.
+/// A PLMN: a country code (MCC) and a network code (MNC).
+///
+/// Values such as [`ServingNetwork`](crate::ServingNetwork) use it. The PLMN ID IE is
+/// [`PlmnId`](crate::PlmnId).
 pub use oxirush_utils::fields::PlmnId as Plmn;
 #[allow(unused_imports)]
 pub(crate) use oxirush_utils::fields::*;
@@ -36,8 +36,7 @@ pub use oxirush_utils::fields::{
     SecretRest, U24, U40,
 };
 
-/// Write `field`, named `name`, of a value of the IE `ie`: refused where its length, its
-/// number or its type do not fit the bits that say them.
+/// Writes a field of an IE. An error if its length, its number or its type does not fit.
 #[allow(dead_code)]
 pub(crate) fn put<'a, F: Field<'a>>(
     field: &F,

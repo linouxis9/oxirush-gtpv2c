@@ -15,60 +15,59 @@
    limitations under the License.
 */
 
-//! Decode, build, check and encode GTPv2-C, the control protocol between the MME, the SGW
-//! and the PGW of 4G cores and of N26 between an MME and an AMF (3GPP TS 29.274 V19.6.0):
-//! every message and IE of S11, S5/S8, S3, S10, S16 and N26, byte for byte, and their
-//! trees as JSON.
+//! Encodes, decodes and checks GTPv2-C messages (3GPP TS 29.274 V19.6.0).
+//!
+//! GTPv2-C is the control protocol between the MME, the SGW and the PGW of a 4G core. An
+//! MME and an AMF also use it on N26, when a phone moves between 4G and 5G. A message has
+//! a header and information elements (IEs). An IE has a type, an instance and a value.
+//!
+//! # Examples
 //!
 //! ```rust
 //! use oxirush_gtpv2c::*;
 //!
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
-//!     // An MME asks its SGW whether it is alive: an Echo Request with its Restart Counter
+//!     // An MME asks an SGW whether it is alive
 //!     let octets = Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?;
 //!     assert_eq!(hex::encode(&octets), "40010009000001000300010005");
 //!
-//!     // The SGW decodes it and reads its IEs as typed fields
+//!     // The SGW decodes the message and reads its IE
 //!     let message = Message::decode(&octets)?;
 //!     assert_eq!(message.to_string(), "Echo Request (sequence 1)");
-//!     let Body::EchoRequest(echo) = &message.body else { unreachable!() };
-//!     assert_eq!(echo.recovery.as_ref().map(|recovery| recovery.value), Some(5));
+//!     assert_eq!(message.as_echo_request()?.recovery()?, 5);
 //!     Ok(())
 //! }
 //! ```
 //!
-//! # Tasks
+//! The [README](https://github.com/linouxis9/oxirush-gtpv2c#readme) has more examples.
 //!
-//! The examples of the [README](https://github.com/linouxis9/oxirush-gtpv2c#readme) show
-//! these tasks.
+//! # Where to start
 //!
-//! | Task | Items |
-//! |------|-------|
-//! | Decode a message and read its IEs | [`Message::decode`], [`Body`], [`Message::path`], [`Message::tunnel`] |
-//! | Build a message, and check it | [`CreateSessionRequest::new`], [`FTeid`], [`BearerContextToBeCreatedInCreateSessionRequest`], [`Message::check`], [`Deviation`], [`Cause`] |
-//! | Edit a message as JSON | [`Message::to_tree`], [`Message::from_tree`], [`paths`] |
-//! | Carry an MM Context on N26 | [`ForwardRelocationRequest`], [`MmContextEpsSecurityContextQuadrupletsAndQuintuplets`] |
+//! | To | Use |
+//! |----|-----|
+//! | Decode a message | [`Message::decode`], or [`Message::decode_owned`] to keep it |
+//! | Read its IEs | `message.as_create_session_request()?.imsi()?`, and the same for every message and IE |
+//! | Build a message | [`CreateSessionRequest::new`] and `with_` methods, then [`Message::tunnel`] or [`Message::path`] |
+//! | Find what is wrong with a message | [`Message::check`] |
+//! | Edit a message as JSON | [`Message::to_tree`], [`paths::set`], [`Message::from_tree`] |
+//! | Read the IEs without decoding | [`framing`] |
 //!
-//! The facts of the specification are tables of macros: one line per IE type (Table
-//! 8.1-1), one row per IE of a table of clause 7, one layout per value. The codec, the
-//! check, the trees and the paths are written from them by oxirush-utils.
+//! # Unknown IEs
 //!
-//! A message decodes and encodes byte-exact: an IE that its table does not have, of an
-//! instance that it does not have, with spare bits set, or that does not decode as its
-//! type, is kept as its octets in its place.
+//! A decoded message encodes back to the same octets. An IE that is not in the table of
+//! its message, or that does not decode, is kept as octets ([`RawIe`]).
+//! [`Message::check`] reports it.
 //!
 //! # The OxiRush family
-//!
-//! - [oxirush-utils](https://docs.rs/oxirush-utils): the 3GPP identities, the JSON tree with its paths, and the fields and tables that the codecs are laid out on.
-//! - [oxirush-aper](https://docs.rs/oxirush-aper): aligned PER, the runtime of the NGAP and S1AP codecs.
-//! - [oxirush-nas](https://docs.rs/oxirush-nas): the NAS messages of 5GS and EPS.
-//! - [oxirush-security](https://docs.rs/oxirush-security): NAS security, AKA and the derivation of keys.
+//! - [oxirush-utils](https://docs.rs/oxirush-utils): 3GPP identities and JSON trees.
+//! - [oxirush-aper](https://docs.rs/oxirush-aper): the aligned PER codec of NGAP and S1AP.
+//! - [oxirush-nas](https://docs.rs/oxirush-nas): the NAS messages of 5G and 4G.
+//! - [oxirush-security](https://docs.rs/oxirush-security): NAS security, AKA and key derivation.
 //! - [oxirush-ngap](https://docs.rs/oxirush-ngap): NGAP, between a gNB and an AMF.
 //! - [oxirush-s1ap](https://docs.rs/oxirush-s1ap): S1AP, between an eNB and an MME.
-//! - [oxirush-gtp-u](https://docs.rs/oxirush-gtp-u): GTP-U tunnels, with a user-plane test peer.
-//! - [oxirush-gtpv2c](https://github.com/linouxis9/oxirush-gtpv2c): GTPv2-C, between the MME, the SGW and the PGW, and on N26.
-//! - [oxirush-pfcp](https://docs.rs/oxirush-pfcp): PFCP, between the control plane and the user plane.
-//! - [oxirush-sctp](https://docs.rs/oxirush-sctp): SCTP sockets, which carry NGAP and S1AP.
+//! - [oxirush-gtp-u](https://docs.rs/oxirush-gtp-u): GTP-U tunnels and a test UPF.
+//! - [oxirush-pfcp](https://docs.rs/oxirush-pfcp): PFCP, between an SMF and a UPF.
+//! - [oxirush-sctp](https://docs.rs/oxirush-sctp): SCTP sockets for NGAP and S1AP.
 
 #![no_std]
 #![deny(unsafe_code)]
@@ -129,23 +128,20 @@ pub use values::*;
 pub use values::{Fqdn, OwnedFqdn};
 pub use values_hand::{Cause, FqCsid, NodeId, OffendingIe, Paa};
 
-/// The trees of oxirush-utils, of the version that this crate is built with: a message
-/// and each IE as JSON whose members keep the order of the specification,
-/// [`tree::Value`], and `tree!`, which writes one in the code as `serde_json::json!` does.
-/// [`paths`] reads and edits them by path.
+/// JSON trees, from oxirush-utils: [`tree::Value`], and the macro `tree!` that creates
+/// one.
+///
+/// [`paths`] reads and edits the tree of a message.
 #[cfg(feature = "tree")]
 #[cfg_attr(docsrs, doc(cfg(feature = "tree")))]
 pub use oxirush_utils::tree;
 
-/// The examples of the README, which the documentation tests compile and run: each
-/// checks what it gives with `assert_eq!`.
+/// The examples of the README, as documentation tests.
 #[cfg(all(doctest, feature = "tree"))]
 #[doc = include_str!("../README.md")]
 struct Readme;
 
-/// GTPv2-C as the tables of oxirush-utils take it: an IE is keyed by its IE type and its
-/// octet 4, the instance with the spare bits, framed as §8.2.1 has it. One whose spare
-/// bits are set, of a null length, or a Private Extension is kept as octets.
+/// The protocol, for the traits of oxirush-utils.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Gtpv2c;
 
@@ -178,18 +174,19 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
     }
 }
 
-/// Why a message does not decode or encode.
+/// Why a message does not decode or encode, or does not have what you ask for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    /// Fewer octets than the header that their T flag says (§5.5.1).
+    /// The octets are fewer than a header.
     TooShort {
-        /// How many there are.
+        /// The number of octets.
         octets: usize,
     },
-    /// A Message Length that is not the length of the octets after the first four
-    /// (§7.7.3): a receiver discards the message, and answers a request of a Message
-    /// Length shorter than its octets with the Cause "Invalid Length".
+    /// The Message Length is not the length of the octets.
+    ///
+    /// A receiver discards the message. If the Message Length of a request is too small, it
+    /// answers with the Cause "Invalid Length" (§7.7.3).
     MessageLength {
         /// The header.
         header: Header,
@@ -197,63 +194,62 @@ pub enum Error {
         message_type: u8,
         /// The Message Length.
         length: u16,
-        /// The octets after the first four.
+        /// The number of octets after the first four.
         available: usize,
     },
-    /// IEs whose framing does not fit the message (§7.7.7).
+    /// An IE is longer than the rest of the message.
     Ies {
         /// The header.
         header: Header,
         /// The message type.
         message_type: u8,
-        /// Where and how.
+        /// The IE and what is wrong with it.
         fault: IeFault,
     },
-    /// The content of an IE longer than its Length can say.
+    /// The content of an IE is too long to encode.
     TooLong {
         /// The IE type.
         ie_type: u16,
         /// The length of the content.
         length: usize,
     },
-    /// A message longer than its Message Length can say (§5.5.1).
+    /// The message is too long to encode.
     MessageTooLong {
-        /// Its message type.
+        /// The message type.
         message_type: u8,
-        /// Its octets after the first 4, which the Message Length counts.
+        /// The number of octets after the first four.
         length: usize,
     },
-    /// A field of the header, or an IE type, whose value its bits cannot hold (§5.5.1,
-    /// §8.2.1).
+    /// The value of a header field is too large to encode.
     HeaderField {
         /// The field.
         field: &'static str,
-        /// Its value.
+        /// The value.
         value: u64,
     },
-    /// An IE that a message lacks, which its accessor requires (`rat_type()`).
+    /// The message does not have the IE that you read, for example with `rat_type()`.
     Missing(oxirush_utils::tables::Missing),
-    /// A message of another type than the one that its accessor asks for
-    /// (`message.as_create_session_response()`).
+    /// The message has another type than the one that you ask for, for example with
+    /// `as_create_session_response()`.
     WrongMessage(oxirush_utils::tables::WrongMessage),
-    /// A text that is no value of its field: digits of an IMSI that TBCD does not have, a
-    /// name of an APN of an empty label or of a label of more than 63 octets.
+    /// The text is not valid for the field, for example an IMSI with a letter or an APN with
+    /// an empty label.
     FieldValue {
         /// The IE type.
         ie: &'static str,
         /// The field.
         field: &'static str,
     },
-    /// A field longer than its length, its number or its type can say.
+    /// The value of a field is too long to encode.
     FieldLength {
         /// The IE type.
         ie: &'static str,
         /// The field.
         field: &'static str,
     },
-    /// A value that [`Message::encode`] cannot write so that it decodes back to the same
-    /// value: a field present without its flag, or missing with it, or missing before a
-    /// later field, or octets after a field that runs to the end of the IE.
+    /// The value would decode as another value.
+    ///
+    /// For example, a field is present and the flag that announces it is not set.
     Inconsistent {
         /// The IE type.
         ie: &'static str,
