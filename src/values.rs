@@ -439,8 +439,10 @@ impl FTeid {
 impl BearerLevelQualityOfService {
     /// Creates the QoS of a non-GBR bearer, from its QCI and the priority level of its ARP.
     ///
-    /// The bit rates are 0 and the pre-emption flags are clear. For a GBR bearer, add
-    /// [`with_bitrates`](Self::with_bitrates).
+    /// The bit rates are 0. For a GBR bearer, add [`with_bitrates`](Self::with_bitrates).
+    ///
+    /// The flags `pci` and `pvi` are `false`: the bearer can pre-empt other bearers, and
+    /// others can pre-empt it. Set a flag to `true` to disable this.
     pub fn new(qci: u8, priority_level: u8) -> Self {
         Self {
             qci,
