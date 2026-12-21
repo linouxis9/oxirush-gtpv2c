@@ -242,7 +242,7 @@ crate::macros::gtpv2c_bits! {
 }
 
 crate::macros::gtpv2c_bits! {
-    /// EPC Timer (§8.87): a number and its unit (Table 8.87-1).
+    /// EPC Timer (§8.87): a number and its unit (Table 8.87.1).
     pub struct EpcTimer "8.87" octets 1 min 1 {
         timer_unit "Timer unit": 0 6 3, timer_value "Timer value": 0 1 5,
     }

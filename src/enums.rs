@@ -20,8 +20,8 @@
 oxirush_utils::named_values! {
     /// The value of a Cause (Table 8.4-1).
     ///
-    /// A receiver reads a value that must not be used, or a spare value, as "Request rejected
-    /// (reason not specified)".
+    /// A receiver reads 71, 79, 99, 118, and 132 to 239 as 94, "Request rejected (reason not
+    /// specified)".
     pub enum CauseValue "Table 8.4-1" bits 8 reserved [0] read [71 ..= 71 as 94, 79 ..= 79 as 94, 99 ..= 99 as 94, 118 ..= 118 as 94, 132 ..= 239 as 94] {
         2 LocalDetach "Local Detach",
         3 CompleteDetach "Complete Detach",
@@ -186,7 +186,7 @@ oxirush_utils::named_values! {
         40 N26AmfGtpC "N26 AMF GTP-C interface",
         41 N19mbUpfGtpU "N19mb UPF GTP-U interface",
     }
-    /// The type of a PDN connection (§8.34, Table 8.14-1).
+    /// The type of a PDN connection (Table 8.34-1).
     pub enum PdnTypeValue "8.34" bits 3 {
         1 Ipv4 "IPv4",
         2 Ipv6 "IPv6",

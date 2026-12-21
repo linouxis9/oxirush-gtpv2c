@@ -182,8 +182,8 @@ pub struct Later<'a> {
 /// MM Context with an EPS security context (§8.38): the keys, the NAS COUNTs and the
 /// capabilities of a UE.
 ///
-/// An MME sends it to another MME or to an AMF when the UE moves. `Debug` prints no key
-/// and no authentication vector.
+/// When the UE moves, its MME or AMF sends it to the next one. `Debug` prints no key and no
+/// authentication vector.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     /// The security mode. For this context, it is
