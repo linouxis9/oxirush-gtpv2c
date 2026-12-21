@@ -29,20 +29,14 @@
 //! message, writing its tree and reading it back encodes the same octets, but where the
 //! IEs of one row are apart on the wire, which a tree writes together.
 
-use alloc::string::String;
 use alloc::vec::Vec;
 
 use oxirush_utils::tree::{self, Members, Reading, Refused, Takes, Value};
 
 use crate::Gtpv2c;
 use crate::ie::RawIe;
-use crate::message::{MESSAGE_TYPES, MessageTypeInfo};
-use crate::registry::{IE_TYPES, IeTypeInfo};
-use crate::table::{Row, Table};
-
-pub(crate) use oxirush_utils::tables::{
-    TreeScope, field_tree, read_field, scope_from_tree, scope_to_tree,
-};
+use crate::registry::IeTypeInfo;
+use crate::table::Row;
 
 /// The octets form of a raw IE: its content, its instance, the spare bits of its octet 4
 /// where they are set, and a false Length.
@@ -94,40 +88,12 @@ const KEPT: Takes = Takes::Members(
 /// The trees and the paths of GTPv2-C: `/gtpv2c` for the IEs of a message, an IE kept as
 /// octets with its `Instance`.
 impl oxirush_utils::tables::TreeProtocol for Gtpv2c {
-    const ROOT: &'static str = "gtpv2c";
     const MESSAGE_MEMBERS: &'static [&'static str] = crate::message::forms::NAMES;
     const HEADER_MEMBERS: &'static [&'static str] = crate::message::forms::HEADER;
     const KEPT: &'static Takes = &KEPT;
-    // An IE goes by its type and its instance: one of a row's type and another
-    // instance is kept under the name of its type.
-    const BY_TYPE: bool = false;
     // Senders write the IEs of a scope in orders of their own (Open5GS the Cause of a
     // Bearer Context after its F-TEID): a tree keeps the order of the wire.
     const WIRE_ORDER: bool = true;
-
-    fn ie_types() -> &'static [IeTypeInfo] {
-        IE_TYPES
-    }
-
-    fn message_types() -> &'static [MessageTypeInfo] {
-        MESSAGE_TYPES
-    }
-
-    fn ie_type(key: (u16, u8)) -> u16 {
-        key.0
-    }
-
-    fn key_of(ie_type: u16) -> (u16, u8) {
-        (ie_type, 0)
-    }
-
-    fn holds_secret(ie_type: u16) -> bool {
-        crate::ie::holds_secret(ie_type)
-    }
-
-    fn tree_name(key: (u16, u8), table: Option<&Table>) -> String {
-        crate::tree_name(key, table)
-    }
 
     fn raw_tree(ie: &RawIe) -> Value {
         raw_tree(ie)

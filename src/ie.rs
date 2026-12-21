@@ -21,107 +21,9 @@
 use alloc::vec::Vec;
 
 use crate::Error;
-use oxirush_utils::fields::{Borrowing, MakeOctets, Octets};
+use oxirush_utils::fields::{MakeOctets, Octets};
 
-/// What a type of the crate is as an IE: its IE type and its name in Table 8.1-1.
-/// The registry writes it for each type.
-pub trait IeType {
-    /// The IE type.
-    const IE_TYPE: u16;
-    /// Its name in Table 8.1-1.
-    const TYPE_NAME: &'static str;
-    /// Its length, when Table 8.1-1 fixes it.
-    const FIXED: Option<u16> = None;
-}
-
-/// How a value is read from the octets of its IE, after the Length, and written back.
-pub trait Codec<'a>: Sized {
-    /// The value of the octets, whose octets `M` makes: borrowed, or copied. `None` for
-    /// octets that are not one: the scope keeps them as they are.
-    fn decode_with<'i, M: MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Self>;
-
-    /// The value of the octets, which it borrows, or `None` for octets that are not one.
-    #[inline]
-    fn decode(octets: &'a [u8]) -> Option<Self> {
-        Self::decode_with::<Borrowing>(octets)
-    }
-
-    /// Write the value.
-    ///
-    /// # Errors
-    ///
-    /// A value whose fields disagree with what its flags say, as its clause has them.
-    fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error>;
-
-    /// How many octets [`encode`](Self::encode) writes.
-    fn encoded_len(&self) -> usize;
-}
-
-/// The value of a row of a table, as the scope holds and checks it: what a grouped IE
-/// does as such, and a value that is not one by default.
-pub(crate) trait Listed<'a>: Codec<'a> + crate::check::Rules {
-    /// Decode into the field of a row that is there once: `false`, and the field left
-    /// empty, for octets that are no value. A grouped IE decodes in its place.
-    #[inline]
-    fn decode_into<'i, M: MakeOctets<'i, 'a>>(slot: &mut Option<Self>, octets: &'i [u8]) -> bool {
-        *slot = Self::decode_with::<M>(octets);
-        slot.is_some()
-    }
-
-    /// Decode at the end of the field of a row that is a list.
-    fn decode_push<'i, M: MakeOctets<'i, 'a>>(
-        list: &mut impl oxirush_utils::tables::Entries<Self>,
-        octets: &'i [u8],
-    ) -> bool;
-
-    /// The octets that a value takes beyond its own size: those of the boxes, the lists
-    /// and the kept IEs of a grouped IE, which a few octets of the wire make, and not the
-    /// octets of its values, which are those of the wire.
-    #[cfg(feature = "endpoint")]
-    fn held(&self) -> usize {
-        0
-    }
-
-    /// The check of a value in its scope, of the context of its row: a grouped IE checks
-    /// its table there.
-    fn check_in(
-        &self,
-        path: &crate::check::Path<'_>,
-        context: crate::check::Context,
-        found: &mut Vec<crate::check::Deviation>,
-    ) {
-        let _ = context;
-        self.check(path, found);
-    }
-
-    /// Whether its octets read as the value: of a value that writes some, and of a
-    /// grouped IE as [`Scope::plain`](oxirush_utils::tables::Scope::plain) has it.
-    fn plain(&self) -> bool {
-        self.encoded_len() > 0
-    }
-}
-
-/// What a value that is not a grouped IE writes as its [`Listed`].
-macro_rules! listed_value {
-    ($($ty:ident $(<$lt:lifetime>)?),* $(,)?) => {$(
-        impl<'a> crate::ie::Listed<'a> for $ty $(<$lt>)? {
-            #[inline]
-            fn decode_push<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
-                list: &mut impl oxirush_utils::tables::Entries<Self>,
-                octets: &'i [u8],
-            ) -> bool {
-                match <Self as crate::ie::Codec<'a>>::decode_with::<M>(octets) {
-                    Some(value) => {
-                        list.push(value);
-                        true
-                    }
-                    None => false,
-                }
-            }
-        }
-    )*};
-}
-pub(crate) use listed_value;
+pub use oxirush_utils::tables::{Codec, IeFault, IeType};
 
 /// An IE that a scope keeps as its octets, in its place: one whose type and instance the
 /// table of the scope does not have (§7.7.9), or that no release has, one whose octet 4 has
@@ -209,20 +111,6 @@ impl<'a> RawIe<'a> {
     pub fn is_null(&self) -> bool {
         self.octets.is_empty()
     }
-
-    /// Whether its Length is that of its content: one that is not does not frame, nor do
-    /// the IEs after it (§7.7.7).
-    pub(crate) fn frames(&self) -> bool {
-        self.length
-            .is_none_or(|length| usize::from(length) == self.octets.len())
-    }
-
-    /// Write the IE.
-    pub(crate) fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        let at = begin((self.ie_type, self.instance), out)?;
-        out.extend_from_slice(&self.octets);
-        finish(self.ie_type, at, self.length, out)
-    }
 }
 
 /// An entry of the `order` of a scope, the order of the wire, which a decoded message keeps
@@ -230,12 +118,22 @@ impl<'a> RawIe<'a> {
 /// byte: the next value of a field of an IE type, or the next IE of the scope's `raw`.
 pub type Placed = oxirush_utils::tables::Placed<(u16, u8)>;
 
-pub(crate) use oxirush_utils::tables::Placing;
-
 /// What the tables of oxirush-utils keep of an IE as octets.
-impl oxirush_utils::tables::Raw for RawIe<'_> {
+impl<'a> oxirush_utils::tables::Raw<'a> for RawIe<'a> {
     type Key = (u16, u8);
     type Error = Error;
+
+    fn new_with<'i, M: MakeOctets<'i, 'a>>(
+        (ie_type, instance): (u16, u8),
+        content: &'i [u8],
+    ) -> Self {
+        Self {
+            ie_type,
+            instance,
+            length: None,
+            octets: M::octets(content),
+        }
+    }
 
     #[inline]
     fn key(&self) -> (u16, u8) {
@@ -243,8 +141,23 @@ impl oxirush_utils::tables::Raw for RawIe<'_> {
     }
 
     #[inline]
+    fn content(&self) -> &[u8] {
+        &self.octets
+    }
+
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        RawIe::encode(self, out)
+        let start = out.len();
+        out.resize(start + 4, 0);
+        out.extend_from_slice(&self.octets);
+        let ie = &mut out[start..];
+        match self.length {
+            Some(length) => {
+                ie[1..3].copy_from_slice(&length.to_be_bytes());
+                (ie[0], ie[3]) = (octet_of(self.ie_type)?, self.instance);
+                Ok(())
+            }
+            None => write_header(self.key(), ie),
+        }
     }
 
     #[inline]
@@ -252,105 +165,39 @@ impl oxirush_utils::tables::Raw for RawIe<'_> {
         4 + self.octets.len()
     }
 
+    /// Whether its Length is that of its content: one that is not does not frame, nor do
+    /// the IEs after it (§7.7.7).
     #[inline]
-    fn content(&self) -> &[u8] {
-        &self.octets
+    fn has_true_length(&self) -> bool {
+        self.length
+            .is_none_or(|length| usize::from(length) == self.octets.len())
+    }
+
+    #[inline]
+    fn correct_length(&mut self) {
+        self.length = None;
     }
 }
 
-/// Why the IEs of a scope do not decode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum IeFault {
-    /// Fewer octets than the four of an IE header are left (§7.6.7).
-    HeaderCut {
-        /// How many there are.
-        octets: usize,
-    },
-    /// The Length of an IE runs past its scope (§7.6.7).
-    Length {
-        /// The IE type.
-        ie_type: u16,
-        /// Its Length.
-        length: u16,
-        /// The octets that the scope has after the IE header.
-        available: usize,
-    },
+/// A type that octet 1 cannot say is refused: one of 256 and more goes after type 254
+/// (§8.2.1A), which a scope keeps as octets.
+fn octet_of(ie_type: u16) -> Result<u8, Error> {
+    u8::try_from(ie_type).map_err(|_| Error::HeaderField {
+        field: "IE Type",
+        value: ie_type.into(),
+    })
 }
 
-impl core::fmt::Display for IeFault {
-    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
-        match self {
-            Self::HeaderCut { octets } => write!(
-                f,
-                "{octets} octets are left, fewer than the four of an IE header"
-            ),
-            Self::Length {
-                ie_type,
-                length,
-                available,
-            } => {
-                write!(
-                    f,
-                    "IE type {ie_type} has the Length {length}, and {available} octets follow its header"
-                )
-            }
-        }
-    }
-}
-
-/// The raw IE of a key, its type and its octet 4, and its content.
-pub(crate) fn raw<'i, 'o, M: MakeOctets<'i, 'o>>(
-    (ie_type, instance): (u16, u8),
-    body: &'i [u8],
-) -> RawIe<'o> {
-    RawIe {
+/// Write the type, the Length and the octet 4 of an IE into its first four octets.
+#[inline]
+pub(crate) fn write_header((ie_type, instance): (u16, u8), ie: &mut [u8]) -> Result<(), Error> {
+    let content = ie.len() - 4;
+    ie[0] = octet_of(ie_type)?;
+    let length = u16::try_from(content).map_err(|_| Error::TooLong {
         ie_type,
-        instance,
-        length: None,
-        octets: M::octets(body),
-    }
-}
-
-/// Start an IE of a key, its type and its octet 4: where its Length goes. A type that
-/// octet 1 cannot say is refused: one of 256 and more goes after type 254 (§8.2.1A),
-/// which a scope keeps as octets.
-pub(crate) fn begin((ie_type, instance): (u16, u8), out: &mut Vec<u8>) -> Result<usize, Error> {
-    let Ok(octet) = u8::try_from(ie_type) else {
-        return Err(Error::HeaderField {
-            field: "IE Type",
-            value: ie_type.into(),
-        });
-    };
-    out.extend_from_slice(&[octet, 0, 0, instance]);
-    Ok(out.len() - 3)
-}
-
-/// Write the Length of the IE that starts at `at`: `length`, or that of its content.
-pub(crate) fn finish(
-    ie_type: u16,
-    at: usize,
-    length: Option<u16>,
-    out: &mut [u8],
-) -> Result<(), Error> {
-    let written = out.len() - at - 3;
-    let length = match length {
-        Some(length) => length,
-        None => u16::try_from(written).map_err(|_| Error::TooLong {
-            ie_type,
-            length: written,
-        })?,
-    };
-    out[at..at + 2].copy_from_slice(&length.to_be_bytes());
+        length: content,
+    })?;
+    ie[1..3].copy_from_slice(&length.to_be_bytes());
+    ie[3] = instance;
     Ok(())
-}
-
-/// Write the IE of a value, of the key of its row.
-pub(crate) fn encode_value<'a, T: IeType + Codec<'a>>(
-    key: (u16, u8),
-    value: &T,
-    out: &mut Vec<u8>,
-) -> Result<(), Error> {
-    let at = begin(key, out)?;
-    value.encode(out)?;
-    finish(key.0, at, None, out)
 }

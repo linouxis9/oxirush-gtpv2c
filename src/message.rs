@@ -25,6 +25,7 @@ use crate::check::{Context, Deviation, DeviationKind};
 use crate::enums::CauseValue;
 use crate::header::Header;
 use crate::macros::gtpv2c_messages;
+use crate::registry::*;
 use oxirush_utils::fields::{Borrowing, Copying, MakeOctets};
 
 include!("message_types.rs");
@@ -359,11 +360,7 @@ impl<'a> Message<'a> {
             deviation.cause = context.cause(true);
             found.push(deviation);
         }
-        self.body.check(
-            &crate::check::Path::Root(crate::check::ROOT),
-            context,
-            &mut found,
-        );
+        self.body.check_read(context, &mut found);
         found
     }
 
@@ -604,15 +601,7 @@ pub(crate) mod forms {
         /// Where the tree is not a message, at the path of the place that it refuses,
         /// which [`paths::select`](crate::paths::select) takes, and why.
         pub fn from_tree(value: &Value) -> Result<crate::OwnedMessage, tree::Error> {
-            tree::from_value(value).map_err(|error| {
-                let said = alloc::format!("this is not a value of {}: ", <Self as Tree>::NAME);
-                let why = error
-                    .reason()
-                    .strip_prefix(&said[..])
-                    .unwrap_or(error.reason());
-                let error = tree::Error::new(error.kind(), error.at(), why);
-                crate::paths::located(value, error)
-            })
+            tree::from_value(value).map_err(|error| crate::paths::located(value, error))
         }
     }
 }

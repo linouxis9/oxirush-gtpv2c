@@ -92,35 +92,45 @@ pub fn message_ies(octets: &[u8]) -> Result<(Header, u8, Ies<'_>), Error> {
     }
 }
 
+/// Take the first IE off `octets`, which have some: its type and its octet 4, and its
+/// content.
+#[inline]
+pub(crate) fn next_ie<'a>(octets: &mut &'a [u8]) -> Result<((u16, u8), &'a [u8]), IeFault> {
+    let Some((&[ie_type, l0, l1, octet4], rest)) = octets.split_first_chunk::<4>() else {
+        return Err(IeFault::HeaderCut {
+            octets: octets.len(),
+        });
+    };
+    let length = u16::from_be_bytes([l0, l1]);
+    let Some((content, rest)) = rest.split_at_checked(length.into()) else {
+        return Err(IeFault::Length {
+            ie_type: u16::from(ie_type),
+            length,
+            available: rest.len(),
+        });
+    };
+    *octets = rest;
+    Ok(((u16::from(ie_type), octet4), content))
+}
+
 impl<'a> Iterator for Ies<'a> {
     type Item = Result<IeSlice<'a>, IeFault>;
 
     #[inline]
     fn next(&mut self) -> Option<Self::Item> {
-        let octets = self.rest;
-        if octets.is_empty() {
+        if self.rest.is_empty() {
             return None;
         }
-        let Some(&[ie_type, l0, l1, octet4]) = octets.first_chunk::<4>() else {
-            self.rest = &[];
-            return Some(Err(IeFault::HeaderCut {
-                octets: octets.len(),
-            }));
+        let ((ie_type, octet4), value) = match next_ie(&mut self.rest) {
+            Ok(ie) => ie,
+            Err(fault) => {
+                self.rest = &[];
+                return Some(Err(fault));
+            }
         };
-        let length = u16::from_be_bytes([l0, l1]);
-        let end = 4 + usize::from(length);
-        let Some(value) = octets.get(4..end) else {
-            self.rest = &[];
-            return Some(Err(IeFault::Length {
-                ie_type: u16::from(ie_type),
-                length,
-                available: octets.len() - 4,
-            }));
-        };
-        self.rest = &octets[end..];
         Some(Ok(IeSlice {
-            ie_type: u16::from(ie_type),
-            length,
+            ie_type,
+            length: value.len() as u16,
             instance: octet4 & 0x0f,
             spare: octet4 >> 4,
             value,
