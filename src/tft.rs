@@ -21,7 +21,7 @@
 use alloc::vec::Vec;
 
 use crate::Error;
-use crate::check::{Deviation, DeviationKind, Path, Rules};
+use crate::check::{Deviation, DeviationKind, Path};
 use crate::ie::Codec;
 use oxirush_utils::fields::Octets;
 
@@ -137,6 +137,8 @@ macro_rules! template {
         }
 
         impl<'a> Codec<'a> for $ty<'a> {
+            type P = crate::Gtpv2c;
+
             fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Self> {
                 let (template, extra) = decode::<M>(octets)?;
                 Some(Self { operation: template.0, filters: template.1, parameters: template.2, extra })
@@ -149,9 +151,7 @@ macro_rules! template {
                 let parameters: usize = self.parameters.iter().flatten().map(|p| 2 + p.contents.len()).sum();
                 1 + filters + parameters + self.extra.len()
             }
-        }
 
-        impl Rules for $ty<'_> {
             fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
                 check(self.operation, &self.filters, $clause, path, found);
             }

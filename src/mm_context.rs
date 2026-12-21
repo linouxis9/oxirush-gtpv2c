@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use crate::Error;
-use crate::check::{Deviation, DeviationKind, Path, Rules};
+use crate::check::{Deviation, DeviationKind, Path};
 use crate::enums::{NasCipher, NasIntegrity, SecurityMode};
 use crate::ie::Codec;
 use oxirush_utils::fields::{IntoOwned, Octets};
@@ -432,6 +432,8 @@ fn lv16(octets: &Octets, out: &mut Vec<u8>) {
 const IE: &str = "MM Context (EPS Security Context, Quadruplets and Quintuplets)";
 
 impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
+    type P = crate::Gtpv2c;
+
     fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
         octets: &'i [u8],
     ) -> Option<Self> {
@@ -631,6 +633,23 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         let _ = self.encode(&mut out);
         out.len()
     }
+
+    fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
+        let rule = |what| Deviation::new(path, "8.38", DeviationKind::Rule(what));
+        if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
+            found.push(rule(
+                "the Security Mode of an EPS security context is not 4 (Table 8.38-1)",
+            ));
+        }
+        if self.quadruplets.len() > 5 || self.quintuplets.len() > 5 {
+            found.push(rule("more than 5 authentication vectors of a kind"));
+        }
+        let spare_nh = self.nh.is_some_and(|next| next.spare != 0);
+        let spare_a = self.later.octet_a.is_some_and(|octet| octet > 0x07);
+        if spare_nh || spare_a {
+            found.push(Deviation::new(path, "8.38", DeviationKind::SpareBits));
+        }
+    }
 }
 
 impl<'a> Later<'a> {
@@ -673,25 +692,6 @@ impl<'a> Later<'a> {
             out.push(octet);
         }
         Ok(())
-    }
-}
-
-impl Rules for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
-    fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
-        let rule = |what| Deviation::new(path, "8.38", DeviationKind::Rule(what));
-        if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
-            found.push(rule(
-                "the Security Mode of an EPS security context is not 4 (Table 8.38-1)",
-            ));
-        }
-        if self.quadruplets.len() > 5 || self.quintuplets.len() > 5 {
-            found.push(rule("more than 5 authentication vectors of a kind"));
-        }
-        let spare_nh = self.nh.is_some_and(|next| next.spare != 0);
-        let spare_a = self.later.octet_a.is_some_and(|octet| octet > 0x07);
-        if spare_nh || spare_a {
-            found.push(Deviation::new(path, "8.38", DeviationKind::SpareBits));
-        }
     }
 }
 

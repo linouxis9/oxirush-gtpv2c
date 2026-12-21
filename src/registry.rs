@@ -20,6 +20,7 @@
 //! crate. A grouped IE has a type of the crate for each place, of its table there.
 
 use crate::enums::CauseValue;
+use crate::ie::RawIe;
 use crate::macros::{gtpv2c_ies, gtpv2c_table};
 use crate::mm_context::*;
 use crate::tft::{EpsBearerLevelTrafficFlowTemplate, Tad};

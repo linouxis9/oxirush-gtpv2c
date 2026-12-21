@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 use core::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::Error;
-use crate::check::{Deviation, DeviationKind, Path, Rules};
+use crate::check::{Deviation, DeviationKind, Path};
 use crate::enums::{CauseValue, PdnTypeValue};
 use crate::ie::Codec;
 use oxirush_utils::fields::Extra;
@@ -71,6 +71,8 @@ impl Cause {
 }
 
 impl<'a> Codec<'a> for Cause {
+    type P = crate::Gtpv2c;
+
     fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
         octets: &'i [u8],
     ) -> Option<Self> {
@@ -132,9 +134,7 @@ impl<'a> Codec<'a> for Cause {
     fn encoded_len(&self) -> usize {
         2 + 4 * usize::from(self.offending_ie.is_some()) + self.extra.len()
     }
-}
 
-impl Rules for Cause {
     fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
         oxirush_utils::fields::Field::check(&self.value, path, "8.4", found);
         let spare = self.spare != 0 || self.offending_ie.is_some_and(|ie| ie.instance > 0x0f);
@@ -176,6 +176,8 @@ pub struct Paa {
 }
 
 impl<'a> Codec<'a> for Paa {
+    type P = crate::Gtpv2c;
+
     fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
         octets: &'i [u8],
     ) -> Option<Self> {
@@ -233,9 +235,7 @@ impl<'a> Codec<'a> for Paa {
     fn encoded_len(&self) -> usize {
         1 + self.ipv6.map_or(0, |_| 17) + self.ipv4.map_or(0, |_| 4) + self.extra.len()
     }
-}
 
-impl Rules for Paa {
     fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
         if self.spare != 0 {
             found.push(Deviation::new(path, "8.14", DeviationKind::SpareBits));
@@ -281,6 +281,8 @@ pub struct FqCsid {
 }
 
 impl<'a> Codec<'a> for FqCsid {
+    type P = crate::Gtpv2c;
+
     fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
         octets: &'i [u8],
     ) -> Option<Self> {
@@ -346,8 +348,6 @@ impl<'a> Codec<'a> for FqCsid {
         1 + node + 2 * self.csids.len() + self.extra.len()
     }
 }
-
-impl Rules for FqCsid {}
 
 macro_rules! consts {
     ($($ty:ident [$($name:literal),*];)*) => {$(

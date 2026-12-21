@@ -28,12 +28,8 @@ use crate::fields::{Rest, SecretRest, U24, U40};
 type Octets9 = [u8; 9];
 /// Twelve octets of a field.
 type Octets12 = [u8; 12];
-use crate::ie::{Codec, listed_value};
+use crate::ie::Codec;
 use crate::macros::gtpv2c_layout;
-use crate::mm_context::MmContextEpsSecurityContextQuadrupletsAndQuintuplets;
-use crate::tft::{EpsBearerLevelTrafficFlowTemplate, Tad};
-use crate::uli::Uli;
-use crate::values_hand::{Cause, FqCsid, Paa};
 use oxirush_utils::fields::PlmnId as Plmn;
 
 gtpv2c_layout! {
@@ -292,6 +288,8 @@ macro_rules! named_octets {
         }
 
         impl<'a> Codec<'a> for $ty<'a> {
+            type P = crate::Gtpv2c;
+
             fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Self> {
                 Some(Self(M::octets(octets)))
             }
@@ -302,9 +300,7 @@ macro_rules! named_octets {
             fn encoded_len(&self) -> usize {
                 self.0.len()
             }
-        }
 
-        impl crate::check::Rules for $ty<'_> {
             fn check(&self, path: &crate::check::Path<'_>, found: &mut alloc::vec::Vec<crate::check::Deviation>) {
                 named_octets!(@check $kind self path found $clause);
             }

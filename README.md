@@ -140,7 +140,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let response = message.as_create_session_response_mut()?;
     response.clear_cause();
     let missing = response.cause().unwrap_err().to_string();
-    assert_eq!(missing, "the mandatory Cause of the Create Session Response (Table 7.2.2-1) is missing");
+    assert_eq!(missing, "missing mandatory Cause in Create Session Response (Table 7.2.2-1)");
     Ok(())
 }
 ```

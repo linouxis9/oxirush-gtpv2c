@@ -99,10 +99,9 @@ mod uli;
 mod values;
 mod values_hand;
 
-use alloc::string::{String, ToString};
 use core::fmt;
 
-pub use check::{Check, Deviation, DeviationKind};
+pub use check::{Deviation, DeviationKind};
 pub use enums::*;
 pub use fields::*;
 pub use header::Header;
@@ -154,14 +153,19 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
     type Key = (u16, u8);
     type Raw<'a> = RawIe<'a>;
     type Error = Error;
-    type Fault = IeFault;
-    type Presence = Presence;
     type Interfaces = Interfaces;
 
+    const HEADER: usize = 4;
+    const ROOT: &'static str = "/gtpv2c";
+
     #[inline]
-    fn ies(octets: &[u8]) -> impl Iterator<Item = Result<((u16, u8), &[u8]), IeFault>> {
-        framing::ies(octets)
-            .map(|ie| ie.map(|ie| ((ie.ie_type, ie.spare << 4 | ie.instance), ie.value)))
+    fn next_ie<'a>(octets: &mut &'a [u8]) -> Result<((u16, u8), &'a [u8]), IeFault> {
+        framing::next_ie(octets)
+    }
+
+    #[inline]
+    fn write_header(key: (u16, u8), ie: &mut [u8]) -> Result<(), Error> {
+        ie::write_header(key, ie)
     }
 
     #[inline]
@@ -169,12 +173,8 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
         !content.is_empty() && octet <= 0x0f && ie_type != 255
     }
 
-    #[inline]
-    fn raw<'i, 'o, M: oxirush_utils::fields::MakeOctets<'i, 'o>>(
-        key: (u16, u8),
-        content: &'i [u8],
-    ) -> RawIe<'o> {
-        ie::raw::<M>(key, content)
+    fn holds_secret(ie_type: u16) -> bool {
+        ie::holds_secret(ie_type)
     }
 }
 
@@ -327,31 +327,8 @@ impl From<oxirush_utils::tables::Missing> for Error {
     }
 }
 
-/// The name of an IE in the tree of a scope of `table`: the name of its row, of its type,
-/// or its number. An IE of a known type whose name is that of a row of another type goes
-/// by its number.
-pub(crate) fn tree_name(key: (u16, u8), table: Option<&Table>) -> String {
-    if let Some(row) = table.and_then(|table| table.row_of(key)) {
-        return row.name.to_string();
-    }
-    let letters = |name: &str| {
-        name.chars()
-            .filter(char::is_ascii_alphanumeric)
-            .map(|c| c.to_ascii_lowercase())
-            .collect::<String>()
-    };
-    let ie_type = key.0;
-    match registry::ie_type_info(ie_type).map(|info| info.name) {
-        Some(name)
-            if !table.is_some_and(|table| {
-                table
-                    .rows
-                    .iter()
-                    .any(|row| letters(row.name) == letters(name))
-            }) =>
-        {
-            name.to_string()
-        }
-        _ => ie_type.to_string(),
+impl From<fields::FieldError> for Error {
+    fn from(error: fields::FieldError) -> Self {
+        fields::field_error(error)
     }
 }

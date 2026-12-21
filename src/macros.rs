@@ -22,7 +22,7 @@
 /// type of the crate, or each table of a grouped IE.
 macro_rules! gtpv2c_ies {
     ($($ies:tt)*) => {
-        oxirush_utils::ies! { {proto: crate::Gtpv2c, table: table, ie: ie} $($ies)* }
+        oxirush_utils::ies! { protocol: crate::Gtpv2c, tree: "tree"; $($ies)* }
     };
 }
 
@@ -31,7 +31,7 @@ macro_rules! gtpv2c_ies {
 /// a later release adds, which the value keeps (§8.2.1, "Extendable").
 macro_rules! gtpv2c_layout {
     ($($value:tt)*) => {
-        oxirush_utils::layout! { [crate::ie::Codec<'a>, crate::check::Rules, crate::ie::IeType, crate::check::Deviation, crate::Error, crate::fields::field_error] $($value)* }
+        oxirush_utils::layout! { protocol: crate::Gtpv2c, tree: "tree"; $($value)* }
     };
 }
 
@@ -41,7 +41,7 @@ macro_rules! gtpv2c_layout {
 #[allow(unused_macros)]
 macro_rules! gtpv2c_bits {
     ($($value:tt)*) => {
-        oxirush_utils::bits! { [crate::ie::Codec<'a>, crate::check::Rules, crate::ie::IeType, crate::check::Deviation, crate::Error, crate::fields::field_error] $($value)* }
+        oxirush_utils::bits! { protocol: crate::Gtpv2c, tree: "tree"; $($value)* }
     };
 }
 
@@ -50,7 +50,7 @@ macro_rules! gtpv2c_bits {
 macro_rules! gtpv2c_messages {
     ($($messages:tt)*) => {
         oxirush_utils::messages! {
-            {proto: crate::Gtpv2c, table: table, ie: ie, check: check, paths: paths, message: message, registry: registry, error: crate::Error}
+            protocol: crate::Gtpv2c, tree: "tree";
             $($messages)*
         }
     };
@@ -63,21 +63,12 @@ macro_rules! gtpv2c_messages {
 macro_rules! gtpv2c_table {
     ($($table:tt)*) => {
         oxirush_utils::table! {
-            {proto: crate::Gtpv2c, table: table, ie: ie, check: check, paths: paths, error: crate::Error, ctors: gtpv2c_ctors}
+            protocol: crate::Gtpv2c, raw: RawIe, tree: "tree";
             $($table)*
         }
     };
 }
 
-/// The constructors by interface, which GTPv2-C does not have: its tables have no columns
-/// of interfaces, and the table macro calls it for none.
-#[allow(unused_macros)]
-macro_rules! gtpv2c_ctors {
-    (@ctors $fam:tt [$($by:ident)*] $ty:ident $rows:tt) => {};
-}
-
 #[allow(unused_imports)]
 pub(crate) use gtpv2c_bits;
-#[allow(unused_imports)]
-pub(crate) use gtpv2c_ctors;
 pub(crate) use {gtpv2c_ies, gtpv2c_layout, gtpv2c_messages, gtpv2c_table};

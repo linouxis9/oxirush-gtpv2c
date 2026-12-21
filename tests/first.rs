@@ -188,6 +188,7 @@ fn ies_kept_as_octets_keep_their_order_through_a_tree() {
         "4842002e11223644000001005d000fffffffffffffffff01000a5c000100025d000f0049000100065c000100005d000f0049",
     )
     .unwrap();
+    #[cfg_attr(not(feature = "tree"), allow(unused_variables))]
     let message = round_trip(&octets);
     #[cfg(feature = "tree")]
     {
@@ -344,12 +345,12 @@ fn a_mandatory_ie_of_a_received_message_is_required_by_name() {
     let missing = request.rat_type().unwrap_err();
     assert_eq!(
         missing.to_string(),
-        "the mandatory RAT Type of the Create Session Request (Table 7.2.1-1) is missing"
+        "missing mandatory RAT Type in Create Session Request (Table 7.2.1-1)"
     );
     let error: Error = missing.into();
     assert_eq!(
         error.to_string(),
-        "the mandatory RAT Type of the Create Session Request (Table 7.2.1-1) is missing"
+        "missing mandatory RAT Type in Create Session Request (Table 7.2.1-1)"
     );
 }
 
@@ -387,7 +388,7 @@ fn the_ies_of_a_received_message_are_read_by_their_rows() -> Result<(), Error> {
     let request = message.as_create_session_request()?;
     let echo = Message::path(1, EchoRequest::new(Recovery::new(5)));
     let wrong = echo.as_create_session_request().unwrap_err();
-    let named = "the message is the Echo Request, not the Create Session Request";
+    let named = "expected Create Session Request, found Echo Request";
     assert_eq!(wrong.to_string(), named);
     assert_eq!(Error::from(wrong).to_string(), named);
 
@@ -409,7 +410,7 @@ fn the_ies_of_a_received_message_are_read_by_their_rows() -> Result<(), Error> {
     let missing = request.imsi().unwrap_err().to_string();
     assert_eq!(
         missing,
-        "the IMSI of the Create Session Request (Table 7.2.1-1) is missing"
+        "missing IMSI in Create Session Request (Table 7.2.1-1)"
     );
     Ok(())
 }
