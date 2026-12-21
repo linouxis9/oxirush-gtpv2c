@@ -15,16 +15,14 @@
    limitations under the License.
 */
 
-//! The tables of clause 7: for a message or a grouped IE, the IEs that it can have, each
-//! by its IE type and instance, with its presence and how many times it may be there;
-//! and what a typed scope does with them, which oxirush-utils writes for every table.
+//! The tables of clause 7: the IEs that a message or a grouped IE can have.
 
 pub use oxirush_utils::tables::{AnyInterface as Interfaces, On, Presence, Repeat};
 
-/// One row of a table of clause 7: an IE that the scope can have, by its IE type and
-/// instance, a field of the scope.
+/// A row of a table: an IE that the message can have, with its type, its instance and its
+/// presence.
 pub type Row = oxirush_utils::tables::Row<crate::Gtpv2c>;
-/// A row of a table, as the field of a scope has it.
+/// What a row is in the struct of its message.
 pub type Role = oxirush_utils::tables::Role<crate::Gtpv2c>;
-/// A table of clause 7: of a message, or of the content of a grouped IE in one place.
+/// The table of the IEs of a message or a grouped IE.
 pub type Table = oxirush_utils::tables::Table<crate::Gtpv2c>;

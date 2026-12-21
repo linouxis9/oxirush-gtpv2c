@@ -15,41 +15,36 @@
    limitations under the License.
 */
 
-//! The GTPv2-C header (TS 29.274 clause 5): its flags, the TEID of an EPC message, the
-//! sequence number and the message priority.
+//! The header of a message (TS 29.274, clause 5).
 
-/// The header of a message, without its message type, which is the message's.
+/// The header of a message, without the message type.
 ///
-/// What a sender sets to zero and a receiver ignores is kept as it is received, so that a
-/// message encodes back to its octets: `spare` holds the spare bits of octet 1, and
-/// `spare_last` the bits of the last octet that the priority does not have.
+/// [`Header::path`] and [`Header::tunnel`] create one. The other fields are for tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Header {
-    /// The version, bits 8 to 6 of octet 1: 2 (§5.5.1).
+    /// The version, which is 2.
     pub version: u8,
-    /// The P flag: a piggybacked message follows this one in the datagram (§5.5.1).
-    /// [`Message::encode_datagram`](crate::Message::encode_datagram) sets it on each
-    /// message but the last.
+    /// The P flag: another message follows in the datagram.
+    /// [`Message::encode_datagram`](crate::Message::encode_datagram) sets it.
     pub piggybacked: bool,
-    /// The TEID, after the T flag: an EPC specific message has one, Echo and Version Not
-    /// Supported Indication none (§5.3, §5.4).
+    /// The TEID of the receiver. Echo messages and the Version Not Supported Indication have
+    /// none.
     pub teid: Option<u32>,
-    /// The sequence number, of 24 bits.
+    /// The sequence number, of 24 bits. A response has the number of its request.
     pub sequence: u32,
-    /// The message priority, after the MP flag of a header with a TEID: 0, the highest, to
-    /// 15 (§5.5.1).
+    /// The message priority, from 0 (the highest) to 15. Only a header with a TEID can have
+    /// it.
     pub priority: Option<u8>,
-    /// The spare bits of octet 1: bits 2 and 1 with a TEID, bits 3 to 1 without one.
+    /// The spare bits of octet 1.
     pub spare: u8,
-    /// The bits of the last octet of the header that the priority does not have.
+    /// The spare bits of the last octet.
     pub spare_last: u8,
-    /// A Message Length to write in place of the one of the message: a false length,
-    /// which a test sends on purpose. A decoded message never has one.
+    /// A false Message Length to encode, for tests. A decoded message has `None`.
     pub length: Option<u16>,
 }
 
 impl Header {
-    /// The header of a message of path management, without a TEID.
+    /// Creates a header without a TEID.
     pub const fn path(sequence: u32) -> Self {
         Self {
             version: 2,
@@ -63,8 +58,7 @@ impl Header {
         }
     }
 
-    /// The header of an EPC specific message, to the peer's TEID (0 where the sender
-    /// does not have it, §5.5.2).
+    /// Creates a header with the TEID of the peer. Use 0 if you do not know it yet.
     pub const fn tunnel(teid: u32, sequence: u32) -> Self {
         Self {
             teid: Some(teid),
@@ -72,7 +66,7 @@ impl Header {
         }
     }
 
-    /// How many octets the header has on the wire: 8, or 12 with a TEID.
+    /// Returns the length of the header in octets: 8, or 12 with a TEID.
     pub fn encoded_len(&self) -> usize {
         match self.teid {
             Some(_) => 12,
@@ -80,7 +74,7 @@ impl Header {
         }
     }
 
-    /// The field of the header whose value its bits cannot hold, and the value.
+    /// The first field whose value is too large, and the value.
     pub(crate) fn overflow(&self) -> Option<(&'static str, u64)> {
         let fields = [
             ("Version", u64::from(self.version), 7),
@@ -103,8 +97,7 @@ impl Header {
             .map(|(field, value, _)| (field, value))
     }
 
-    /// Write the header of a message of `message_type` whose IEs have `body` octets, with
-    /// its P flag `piggybacked`, at the start of `out`, which has room for it.
+    /// Writes the header of a message whose IEs have `body` octets at the start of `out`.
     pub(crate) fn encode_into(
         &self,
         message_type: u8,
@@ -145,8 +138,8 @@ impl Header {
         Ok(())
     }
 
-    /// The header, the message type and the Message Length of the first octets of a
-    /// message: `None` for fewer octets than its header.
+    /// Decodes a header. Returns the header, the message type and the Message Length, or
+    /// `None` if there are too few octets.
     pub fn decode(octets: &[u8]) -> Option<(Self, u8, u16)> {
         let (&flags, rest) = octets.split_first()?;
         let teid = flags & 0x08 != 0;

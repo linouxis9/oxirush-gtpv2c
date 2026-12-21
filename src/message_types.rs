@@ -1,11 +1,11 @@
-/// Whether a message type is an initial message of Table 6.1-1, which its receiver answers:
-/// a request, a command or a notification. A type that the table does not have is none.
+/// Returns whether the type is an initial message: a request, a command or a
+/// notification.
 pub fn is_initial(message_type: u8) -> bool {
     matches!(message_type, 1 | 32 | 34 | 36 | 38 | 40 | 64 | 66 | 68 | 70 | 71 | 72 | 73 | 95 | 97 | 99 | 101 | 103 | 128 | 130 | 133 | 135 | 137 | 139 | 141 | 149 | 151 | 152 | 153 | 155 | 157 | 158 | 160 | 162 | 164 | 166 | 168 | 170 | 176 | 179 | 200 | 211 | 231 | 233 | 235)
 }
 
 impl<'a> Body<'a> {
-    /// The Cause of the message at its level, of instance 0.
+    /// Returns the Cause of the message, if it has one.
     pub fn cause(&self) -> Option<CauseValue> {
         let cause = match self {
             Self::CreateSessionResponse(body) => &body.cause,
@@ -58,7 +58,7 @@ impl<'a> Body<'a> {
 }
 
 impl<'a> Body<'a> {
-    /// The restart counter of the Recovery of the message, of instance 0 (§8.5).
+    /// Returns the Restart Counter of the message, if it has a Recovery.
     pub fn recovery(&self) -> Option<u8> {
         let recovery = match self {
             Self::EchoRequest(body) => &body.recovery,
@@ -97,7 +97,7 @@ impl<'a> Body<'a> {
 }
 
 impl<'a> Body<'a> {
-    /// Whether the message lacks its mandatory MM Context, of whichever type (§8.38).
+    /// Whether the message lacks its mandatory MM Context, of any type (§8.38).
     pub(crate) fn lacks_mm_context(&self) -> bool {
         match self {
             Self::ForwardRelocationRequest(body) => body.mme_sgsn_amf_ue_mm_context_gsm_triplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_gsm_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_eps.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quadruplets_quintuplets.is_none(),
@@ -107,296 +107,259 @@ impl<'a> Body<'a> {
 }
 
 impl crate::registry::CreateSessionResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::CreateBearerResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::BearerResourceFailureIndication<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ModifyBearerResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteSessionResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteBearerResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::DownlinkDataNotificationAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteIndirectDataForwardingTunnelResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ModifyBearerFailureIndication<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::UpdateBearerResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteBearerFailureIndication<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::CreateIndirectDataForwardingTunnelResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ReleaseAccessBearersResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ModifyAccessBearersResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::RemoteUeReportAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ForwardRelocationResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ForwardRelocationCompleteAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ContextResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ContextAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::IdentificationResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ForwardAccessContextAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::DetachAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ChangeNotificationResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::RelocationCancelResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::UeRegistrationQueryResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::SuspendAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::ResumeAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::AlertMmeAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::UeActivityAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::CreateForwardingTunnelResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::DeletePdnConnectionSetResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::UpdatePdnConnectionSetResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::PgwRestartNotificationAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::PgwDownlinkTriggeringAcknowledge<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::MbmsSessionStartResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::MbmsSessionUpdateResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }
 }
 
 impl crate::registry::MbmsSessionStopResponse<'_> {
-    /// The response of its Cause alone, as a rejection is (§6.1.1): the other IEs that a
-    /// rejection may carry are added with their `with_` builders.
+    /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: CauseValue) -> Self {
         Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
     }

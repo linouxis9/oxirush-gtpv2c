@@ -15,9 +15,7 @@
    limitations under the License.
 */
 
-//! What `check()` finds: each way in which a message breaks TS 29.274, with its path in
-//! the tree of the message, the clause that it breaks and the Cause with which a receiver
-//! answers a request for it, its offending IE by its type and instance.
+//! What `check()` finds: [`Deviation`] and its kinds, and the rules of GTPv2-C.
 
 use alloc::format;
 use alloc::string::String;
@@ -32,143 +30,136 @@ use oxirush_utils::tables::{Raw as _, TableFinding};
 
 pub(crate) use oxirush_utils::fields::Path;
 
-/// One deviation: where, which clause, what, and the Cause of the answer.
+/// A way in which a message breaks TS 29.274.
+///
+/// [`Message::check`](crate::Message::check) returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Deviation {
-    /// Where the deviation is, as a path of the tree of the message, which `paths::select`
-    /// takes: the IE, at its position in the list of its row (`/gtpv2c/Bearer Contexts to
-    /// be created/0/EPS Bearer ID`); the row, for what the row has as a whole; a field of
-    /// the header (`/header/TEID`); `/message` for the message type; and `/gtpv2c` for the
-    /// IEs together. A name with a `/` has it written `~1`.
+    /// The path of the wrong part in the tree of the message.
+    ///
+    /// For example, `/gtpv2c/Bearer Contexts to be created/0/EPS Bearer ID` is an IE, and
+    /// `/header/TEID` is a field of the header. `paths::select` accepts it. A `/` in a name
+    /// is written `~1`.
     pub path: String,
-    /// The clause or the table that the message breaks.
+    /// The clause or the table of TS 29.274 that the message breaks.
     pub clause: &'static str,
     /// What is wrong.
     pub kind: DeviationKind,
-    /// The Cause with which the receiver of a request answers it (§7.7, Table 8.4-1):
-    /// `None` for a deviation that the receiver ignores, and in a response.
+    /// The Cause that the receiver answers with, if the message is a request that it must
+    /// reject. `None` if the receiver ignores the problem, and in a response.
     pub cause: Option<CauseValue>,
     /// The IE type and instance of the IE at `path`, when the deviation is in its value.
     pub(crate) ie: Option<(u16, u8)>,
 }
 
-/// What a deviation is. An IE goes by its type and instance, as the Cause of an answer
-/// names it (§8.4).
+/// What is wrong with a message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DeviationKind {
-    /// A mandatory IE is not there (§7.7.6).
+    /// A mandatory IE is missing.
     MandatoryMissing {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// A mandatory IE is there, and its value does not decode as its type (§7.7.8).
+    /// The value of a mandatory IE does not decode.
     MandatoryIncorrect {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// A conditional IE is not there where the scope shows that its condition holds
-    /// (§7.7.6).
+    /// A conditional IE is missing, and the message shows that it is required.
     ConditionalMissing {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// A mandatory IE, or a conditional one where the scope shows that its condition
-    /// holds, of a null length.
+    /// A required IE has a length of 0.
     NullLength {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// A conditional IE that is there, and whose value does not decode as its type: a
-    /// verifiable conditional IE of a semantically invalid value (§7.7.8).
+    /// The value of a conditional IE does not decode.
     ConditionalIncorrect {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An optional or conditional-optional IE whose value does not decode as its type:
-    /// the receiver takes it as absent (§7.7.8).
+    /// The value of an optional or conditional-optional IE does not decode. The receiver
+    /// ignores the IE.
     Incorrect {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE that is there more times than its table allows: the receiver handles the
-    /// first (§7.7.10).
+    /// An IE appears more often than its table allows. The receiver uses the first one.
     Repeated {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE of a known type whose instance its table does not have, or whose type it does
-    /// not have: the receiver discards it (§7.7.9).
+    /// An IE has a type or an instance that is not in the table of the message. The receiver
+    /// discards it.
     Unexpected {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE that is there where the condition beside it, which the scope shows, has it
-    /// absent.
+    /// An IE is present, and another IE of the message says that it must not be.
     Excluded {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE in a response with a rejection Cause, which only the Cause and the IEs that
-    /// §6.1.1 lists may accompany.
+    /// A response that rejects the request has an IE that is not allowed there (§6.1.1).
     WithRejection {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE whose Length is not the length of its content (§7.7.7).
+    /// The Length of an IE is not the length of its content.
     InvalidLength {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE of a fixed length (Table 8.1-1) that has fewer octets (§7.7.7).
+    /// An IE is shorter than its fixed length.
     FixedLength {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
-        /// Its length.
+        /// The length of the IE, in octets.
         length: usize,
     },
-    /// An IE type that Table 8.1-1 does not have, which the receiver discards (§7.7.9).
+    /// The IE type is not in Table 8.1-1. The receiver discards the IE.
     UnknownType {
-        /// Its IE type and instance.
+        /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// A message type that Table 6.1-1 does not have, which the receiver discards
-    /// (§7.7.4).
+    /// The message type is not in Table 6.1-1. The receiver discards the message.
     UnknownMessage {
         /// The message type.
         message_type: u8,
     },
-    /// Spare bits that are not zero, which the receiver ignores (§8.2.1).
+    /// Spare bits are not zero. The receiver ignores them.
     SpareBits,
-    /// A value that its table has as spare, or does not have: the receiver ignores it.
+    /// The value is spare or unknown. The receiver ignores it.
     SpareValue {
         /// The value.
         value: u32,
     },
-    /// A value that its table reserves: the receiver takes the IE as incorrect (§7.7.8).
+    /// The value is reserved. The receiver treats the IE as incorrect.
     ReservedValue {
         /// The value.
         value: u32,
     },
-    /// A value that its table has the sender not send, and the receiver read as another.
+    /// A sender must not use this value. The receiver reads it as another one.
     ReadAs {
         /// The value.
         value: u32,
-        /// The value that the receiver takes.
+        /// The value that the receiver reads.
         read: u32,
     },
-    /// A field that is there where the flags of its IE do not have it, or the reverse, or
-    /// whose octets would read as another value.
+    /// A field disagrees with the flags of its IE, or would decode as another value.
     Inconsistent {
         /// The field.
         field: &'static str,
     },
-    /// A rule of the clause, in words.
+    /// Another rule, in words.
     Rule(&'static str),
 }
 
 impl Deviation {
-    /// A deviation at `path`, that the receiver ignores.
+    /// Creates a deviation that the receiver ignores.
     pub fn new(path: impl fmt::Display, clause: &'static str, kind: DeviationKind) -> Self {
         Self {
             path: format!("{path}"),
@@ -179,8 +170,9 @@ impl Deviation {
         }
     }
 
-    /// The IE type and instance that the Cause of the answer names as its offending IE
-    /// (§8.4): the IE that is missing, or whose value is incorrect.
+    /// Returns the type and the instance of the IE that is missing or wrong.
+    ///
+    /// A receiver puts them in the Cause of its answer, as the offending IE.
     pub fn offending_ie(&self) -> Option<(u16, u8)> {
         let ie = match self.kind {
             DeviationKind::MandatoryMissing { ie }
@@ -282,11 +274,9 @@ impl fmt::Display for Deviation {
     }
 }
 
-/// Where a check is: how the receiver takes the mandatory IEs of the scope (§6.1.1: those
-/// of a conditional grouped IE as conditional, those of a conditional-optional or
-/// optional one as optional), whether the receiver answers it, and the Cause of a
-/// response that rejects. The checks of the tables of oxirush-utils take it through
-/// Gtpv2c's `Checking`; it is no part of the crate's interface.
+/// What the check of an IE depends on: the presence of the grouped IEs around it, and
+/// whether the message is a request or a rejection. Public only for a trait of
+/// oxirush-utils.
 #[doc(hidden)]
 #[derive(Debug, Clone, Copy)]
 pub struct Context {
@@ -374,10 +364,9 @@ impl oxirush_utils::fields::Deviate for Deviation {
     }
 }
 
-/// The deviations of the value of an IE itself, not those of the IEs of a grouped one,
-/// which their own rows answer: each gets the IE, and a value that is semantically
-/// invalid the Cause of a mandatory or verifiable conditional IE (§7.7.8). A spare value
-/// or spare bits are ignored.
+/// The deviations of the value of an IE, without those of the IEs in a grouped IE. An
+/// invalid value gets the Cause of a mandatory or conditional IE (§7.7.8). Spare values
+/// and spare bits get none.
 #[cold]
 #[inline(never)]
 fn value_deviations(
@@ -408,18 +397,12 @@ fn value_deviations(
     }
 }
 
-/// The IE types that a response with a rejection Cause may have besides the Cause (§6.1.1):
-/// Protocol Configuration Options, Recovery, User Location Information, Load Control
-/// Information, Overload Control Information, Bearer Context and Local Distinguished
-/// Name.
+/// The IE types that every rejection can have beside the Cause (§6.1.1): PCO, Recovery,
+/// ULI, Load and Overload Control Information, Bearer Context and LDN.
 const WITH_REJECTION: [u16; 7] = [78, 3, 86, 181, 180, 93, 151];
 
-/// The IE types that the response of a table may have besides with a rejection Cause
-/// (§6.1.1): the F-Cause of a Forward Relocation Response, the DL low priority traffic
-/// Throttling and the IMSI of a Downlink Data Notification Acknowledge, the PGW Back-Off
-/// Time (an EPC Timer) of a Create Session Response, the IMSI and the MEI of a Change
-/// Notification Response, the IMSI of a Context Response and of a UE Registration Query
-/// Response, and the RAN/NAS Cause of a Create, Update and Delete Bearer Response.
+/// The other IE types that one kind of rejection can have (§6.1.1), by the table of its
+/// message.
 const WITH_TABLE: [(&str, u16); 11] = [
     ("7.3.2-1", 119),
     ("7.2.11.2-1", 154),
@@ -444,8 +427,8 @@ fn with_rejection(table: &str, row: &Row) -> bool {
             .any(|(id, of)| *id == table && *of == ie_type)
 }
 
-/// The IEs of a row that a message needs: one of a mandatory row, but of a rejection, in
-/// which only the Cause follows its row (§6.1.1).
+/// How many IEs of a row a message needs. In a rejection, only the Cause is mandatory
+/// (§6.1.1).
 #[inline]
 fn mandatory(row: &Row, context: Context) -> usize {
     let needed = row
@@ -459,8 +442,7 @@ fn mandatory(row: &Row, context: Context) -> usize {
     }
 }
 
-/// The rules of GTPv2-C that the checks of the tables of oxirush-utils take: the clauses
-/// and the Causes of clause 7.7, and the IEs of a rejection (§6.1.1).
+/// The rules of clause 7.7 and §6.1.1, for the checks of oxirush-utils.
 impl oxirush_utils::tables::Checking for crate::Gtpv2c {
     type Deviation = Deviation;
     type Context = Context;
@@ -541,9 +523,8 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         Some(Deviation::new("/message", "7.7.4", kind))
     }
 
-    /// The fixed octets that Table 8.1-1 gives a fixed-length IE, and an extendable one
-    /// before its extended fields: more are a later release's, which the receiver discards,
-    /// and fewer are an error (§7.7.7). Then the Cause of what is wrong with the value.
+    /// An IE that is shorter than its fixed length is an error. The octets after it belong
+    /// to a later release (§7.7.7).
     #[inline]
     fn check_value_more<'a, T: Codec<'a, P = Self> + IeType>(
         value: &T,
@@ -570,9 +551,8 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         }
     }
 
-    /// An IE of a row of a null length, which the scope keeps as octets, whose type has
-    /// fixed octets: shorter than them, an error (§7.7.7), told where its row does not tell
-    /// its null length already, as a mandatory IE's does.
+    /// An IE of length 0 whose type has a fixed length (§7.7.7). A mandatory IE already has
+    /// a deviation for it.
     fn check_scope_more<'a, S: oxirush_utils::tables::Scope<'a, P = Self>>(
         scope: &S,
         path: &Path<'_>,

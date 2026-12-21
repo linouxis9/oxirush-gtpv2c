@@ -15,9 +15,8 @@
    limitations under the License.
 */
 
-//! The registry: every IE type of Table 8.1-1, one line each, and the tables of clause 7,
-//! one row each, by IE type and instance, which the macros expand into the types of the
-//! crate. A grouped IE has a type of the crate for each place, of its table there.
+//! The IE types of Table 8.1-1 and the tables of clause 7. The macros make the types of
+//! the crate from them.
 
 use crate::enums::CauseValue;
 use crate::ie::RawIe;
@@ -30,10 +29,9 @@ use crate::values_hand::*;
 
 pub use oxirush_utils::tables::Form;
 
-// The conditions of the rows that a scope alone shows (tests/spec/conditions.tsv).
+// The conditions of the IEs that the message itself shows (tests/spec/conditions.tsv).
 
-/// Whether the Cause accepts the request: "Request accepted" and the other acceptances
-/// (Table 8.4-1).
+/// Whether the Cause accepts the request (Table 8.4-1).
 fn accepted(cause: &Option<Cause>) -> bool {
     cause
         .as_ref()
@@ -45,7 +43,9 @@ fn cause_is(cause: &Option<Cause>, value: CauseValue) -> bool {
     cause.as_ref().is_some_and(|cause| cause.value == value)
 }
 
-/// An IE type as Table 8.1-1 has it, of the same fields with every feature.
+/// An IE type: its number, its name, its form, its length and its clause.
+///
+/// # Examples
 ///
 /// ```
 /// use oxirush_gtpv2c::{Form, ie_type_info};
@@ -55,7 +55,7 @@ fn cause_is(cause: &Option<Cause>, value: CauseValue) -> bool {
 /// ```
 pub type IeTypeInfo = oxirush_utils::tables::IeTypeInfo<crate::Gtpv2c>;
 
-/// The IE type of `ie_type`.
+/// Returns the IE type with this number, or `None` if TS 29.274 has none.
 pub fn ie_type_info(ie_type: u16) -> Option<&'static IeTypeInfo> {
     IE_TYPES
         .binary_search_by_key(&ie_type, |info| info.ie_type)

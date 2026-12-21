@@ -2,26 +2,34 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Decode, build, check and encode GTPv2-C, the control protocol between the MME,
-the SGW and the PGW of 4G cores and of N26 between an MME and an AMF, in Rust
-(3GPP TS 29.274 V19.6.0). It covers every message and IE of S11, S5/S8, S3,
-S10, S16 and N26, byte for byte, and converts them to and from JSON. The crate
-is `no_std`. It is a first version, 0.1.0, on GitHub and not yet on crates.io.
+Encode, decode and check GTPv2-C messages in Rust (3GPP TS 29.274 V19.6.0).
+
+- Every message of the specification, as a Rust struct. A decoded message
+  encodes back to the same octets.
+- A check that says what is wrong with a message, and how to answer it.
+- Messages as JSON trees, which you can edit by path.
+- `no_std`, and no `unsafe` code.
+
+GTPv2-C is the control protocol of a 4G core. The MME, the SGW and the PGW use
+it to create sessions for phones. A 4G and a 5G core use it on the N26
+interface when a phone moves between them. A message consists of *information
+elements* (IEs), such as the IMSI of the subscriber.
 
 ```rust
 use oxirush_gtpv2c::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // An MME asks its SGW whether it is alive: an Echo Request with its Restart Counter
+    // An MME asks an SGW whether it is alive. The message has sequence number 1, and
+    // the restart counter of the MME, 5
     let octets = Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?;
     assert_eq!(hex::encode(&octets), "40010009000001000300010005");
 
-    // The SGW decodes it and reads its IEs
+    // The SGW decodes the message and reads its IE
     let message = Message::decode(&octets)?;
     assert_eq!(message.to_string(), "Echo Request (sequence 1)");
     assert_eq!(message.as_echo_request()?.recovery()?, 5);
 
-    // The SGW answers with its own Restart Counter, on the same sequence number
+    // The SGW answers with the same sequence number, and its own restart counter
     let response = Message::path(message.header.sequence, EchoResponse::new(Recovery::new(9)));
     assert_eq!(hex::encode(response.encode()?), "40020009000001000300010009");
     Ok(())
@@ -30,26 +38,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Installation
 
+The crate is not on crates.io yet. Use the repository:
+
 ```toml
 [dependencies]
 oxirush-gtpv2c = { git = "https://github.com/linouxis9/oxirush-gtpv2c", features = ["tree"] }
-hex = "0.4" # for the examples of this page
+hex = "0.4" # for the examples on this page
 ```
 
-| Feature | Adds | Needs |
-|---------|------|-------|
-| `tree` | Messages and IEs as JSON trees, with reads and edits by path | |
+| Feature | Adds |
+|---------|------|
+| `tree` | Messages as JSON trees, and paths to read and edit them |
 
-The crate is `no_std` with `alloc`, and is written with the fields and tables
-of oxirush-utils 0.6. The minimum supported Rust version is 1.88.
+No feature is enabled by default. The minimum supported Rust version is 1.88.
 
-## Build a message, and check it
+## Terms
 
-A message is a struct with a field for each row of its table. `new()` takes
-the mandatory IEs, a `with_` method adds each other one, and a value is a
-struct of the fields of its figure. `check()` compares a message with its
-table of clause 7: each deviation has its path, its clause and the Cause with
-which a receiver answers a request.
+| Term | Meaning |
+|------|---------|
+| MME, AMF | The nodes that control phones, in a 4G core and in a 5G core |
+| SGW, PGW | The gateways that carry the data of phones |
+| TEID | A number that a node gives to a tunnel. Its peer writes it in each message |
+| F-TEID | A TEID with the address of its node |
+| Bearer, EBI | A connection for the data of a phone, and its number |
+| APN | The name of the network that a phone connects to |
+| Cause | The IE that says whether a request was accepted, and why not |
+| Instance | A number that tells apart two IEs of one type in a message |
+
+## Which function decodes
+
+| You want | Use |
+|----------|-----|
+| To read a message and drop it | `Message::decode`, which borrows from the buffer |
+| To keep a message | `Message::decode_owned`, which copies |
+| To keep some of the messages | `Message::decode`, then `into_owned()` for those |
+| To read a datagram that can have several messages | `Message::decode_datagram` |
+| To find one IE without decoding the others | The module `framing` |
+
+A message with an unknown or wrong IE still decodes. The IE is kept as octets,
+and `check()` reports it. Decoding fails if the lengths do not fit the octets.
+
+## Build a message and check it
+
+`new()` takes the mandatory IEs. `with_` methods add the others. `check()`
+returns everything that is wrong, with the Cause for the answer.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -57,8 +89,8 @@ use std::net::Ipv4Addr;
 use oxirush_gtpv2c::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // An MME asks its SGW for a session on S11: its F-TEID, the APN, and the default
-    // bearer, EBI 5 of QCI 9 and ARP priority level 8
+    // An MME asks an SGW for a session. FTeid is the MME's end of the tunnel. The default
+    // bearer has the ID 5, the QCI 9 and the priority level 8
     let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, Ipv4Addr::new(10, 0, 0, 1));
     let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(
         Ebi::new(5),
@@ -70,8 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .with_pdn_type(PdnType::new(PdnTypeValue::Ipv4));
     assert!(Message::tunnel(0, 2, request.clone()).check().is_empty());
 
-    // Without its mandatory RAT Type, the SGW answers "Mandatory IE missing", which
-    // names the IE by its type and instance
+    // Remove the RAT Type, which is mandatory
     request.clear_rat_type();
     let found = Message::tunnel(0, 2, request).check();
     let missing = "the mandatory RAT Type is missing (TS 29.274 7.7.6), at /gtpv2c/RAT Type: \
@@ -79,9 +110,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].to_string(), missing);
     assert_eq!(found[0].cause, Some(CauseValue::MandatoryIeMissing));
+    // The type and the instance of the RAT Type
     assert_eq!(found[0].offending_ie(), Some((82, 0)));
 
-    // The answer of the SGW, a rejection with its Cause alone (§6.1.1)
+    // The SGW rejects the request
     let response = Message::tunnel(1, 2, CreateSessionResponse::rejected(CauseValue::MandatoryIeMissing));
     assert!(response.check().is_empty());
     assert_eq!(response.to_string(), "Create Session Response (TEID 0x1, sequence 2)");
@@ -89,16 +121,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`check()` also finds an instance that no row has (§7.7.9), a repeated IE
-(§7.7.10), a Length that is not that of the content (§7.7.7), the IEs that a
-rejection may carry (§6.1.1), and the conditions that the message shows alone.
-An IE that the table of its scope does not have, of another instance, with its
-spare bits set, or that does not decode is kept as its octets in its place.
+`check()` looks at one message only. It cannot know a condition that depends on
+an earlier message, and it does not look into IEs that the crate keeps as
+octets.
 
-## Read and change the IEs of a message
+## Read and change a message
 
-Each IE has an accessor that names it when a message lacks it, and an IE of one
-field gives its value. `set_`, `push_` and `clear_` change a message in place.
+Each IE has a method that returns it, or an error if it is missing. `set_`,
+`push_` and `clear_` methods change a message.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -106,8 +136,8 @@ use std::net::Ipv4Addr;
 use oxirush_gtpv2c::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // A Create Session Response of the SGW: accepted, the SGW's F-TEID of S11 and the
-    // bearer created, EBI 5, with its S1-U F-TEID
+    // An SGW accepts a session. It gives its address for signalling (S11) and its address
+    // for the data of bearer 5 (S1-U)
     let sgw = Ipv4Addr::new(10, 0, 0, 2);
     let s1u = FTeid::ipv4(InterfaceType::S1uSgwGtpU, 0x2001, sgw);
     let created = BearerContextCreatedInCreateSessionResponse::new(Ebi::new(5), Cause::new(CauseValue::RequestAccepted))
@@ -116,14 +146,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_sender_f_teid_for_control_plane(FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 0x1001, sgw));
     let octets = Message::tunnel(1, 2, response).encode()?;
 
-    // The MME reads the IEs that it needs: the F-TEID of S1-U of the bearer
+    // The MME reads the address for the data
     let mut message = Message::decode(&octets)?;
     assert_eq!(message.cause(), Some(CauseValue::RequestAccepted));
     let response = message.as_create_session_response()?;
     let s1u = response.bearer_contexts_created()?[0].s1_u_sgw_f_teid()?;
     assert_eq!((s1u.interface_type, s1u.teid), (InterfaceType::S1uSgwGtpU, 0x2001));
 
-    // A test changes it in place: another Cause, a second bearer, no F-TEID of S11
+    // Change the message: another Cause, a second bearer, no address for signalling
     let response = message.as_create_session_response_mut()?;
     response.set_cause(Cause::new(CauseValue::RequestAcceptedPartially));
     response.push_bearer_contexts_created(BearerContextCreatedInCreateSessionResponse::new(
@@ -136,7 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let encoded = message.encode()?;
     assert_eq!(Message::decode(&encoded)?, message);
 
-    // Without its Cause, the response is refused by name
+    // An IE that is missing is an error
     let response = message.as_create_session_response_mut()?;
     response.clear_cause();
     let missing = response.cause().unwrap_err().to_string();
@@ -145,14 +175,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Receive datagrams into one buffer
+## Receive messages
 
-`Message::decode` borrows the octets of its IEs from the buffer that it reads,
-and copies none of them. `into_owned()` copies them for a message that you
-keep after the buffer is reused: an `OwnedMessage` is `Send + 'static`. A
-program that keeps each message that it receives decodes it with
-`Message::decode_owned`, which copies each octet value as it reads it, in one
-pass.
+A decoded message borrows from the buffer. Call `into_owned()` to keep it after
+the next datagram.
 
 ```rust
 use std::net::UdpSocket;
@@ -167,8 +193,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let request = CreateSessionRequest::default().with_imsi(Imsi::new("208930000000001")?);
     mme.send_to(&Message::tunnel(0, 2, request).encode()?, sgw.local_addr()?)?;
 
-    // One buffer for every datagram. The SGW reads the Echo Request in place, and keeps
-    // the Create Session Request after the next datagram
+    // The SGW uses one buffer for every datagram, so it copies the message that it keeps
     let mut buffer = vec![0; 65_535];
     let mut kept: Vec<OwnedMessage> = Vec::new();
     for _ in 0..2 {
@@ -188,9 +213,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Edit a message as JSON
 
-With the `tree` feature, a message is a tree: its name, its header and its IEs
-by the names of its table, in the order of the wire. `paths::set()` edits it,
-and `from_tree()` writes the message again.
+This needs the feature `tree`. IEs have the names that the specification gives
+them.
 
 ```rust
 use oxirush_gtpv2c::*;
@@ -201,7 +225,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let json = r#"{"message":"Echo Request","header":{"Sequence Number":1},"ies":{"Recovery":5}}"#;
     assert_eq!(tree.to_string(), json);
 
-    // Another Restart Counter, set by its path
+    // Change the restart counter
     paths::set(&mut tree, "/gtpv2c/Recovery", 6)?;
     let edited = Message::from_tree(&tree)?;
     assert_eq!(hex::encode(edited.encode()?), "40010009000001000300010006");
@@ -209,10 +233,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Carry an MM Context on N26
+## Send a security context on N26
 
-An AMF sends an MME the UE's EPS security context in the MM Context of a
-Forward Relocation Request. `Debug` prints none of its keys.
+When a phone moves from 5G to 4G, the AMF sends its keys to the MME.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -220,8 +243,7 @@ use std::net::Ipv4Addr;
 use oxirush_gtpv2c::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // The context: an EPS security context of KSIASME 1, 128-EIA2 and EEA0, the NAS
-    // COUNTs, KASME, and NH with its NCC
+    // The security of the UE: its algorithms, its NAS COUNTs and its keys
     let context = MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
         security_mode: SecurityMode::EpsSecurityContextAndQuadruplets,
         ksi_asme: 1,
@@ -239,7 +261,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let request = ForwardRelocationRequest::new(amf).with_mme_sgsn_amf_ue_mm_context_eps(context);
     let octets = Message::tunnel(0, 7, request).encode()?;
 
-    // The MME decodes the request and reads the context
+    // The MME decodes the message and reads the context
     let message = Message::decode(&octets)?;
     assert!(message.check().is_empty());
     let context = message.as_forward_relocation_request()?.mme_sgsn_amf_ue_mm_context_eps()?;
@@ -247,7 +269,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!((context.ksi_asme, context.nas_downlink_count, ncc), (1, 5, Some(2)));
     assert_eq!(context.used_nas_integrity, NasIntegrity::Eia2);
 
-    // The keys are in the octets, and not in `Debug`
+    // `Debug` does not print the keys
     assert_eq!(format!("{:?}", context.kasme), "Key(32 octets)");
     assert!(!format!("{message:?}").contains("17, 17"));
     Ok(())
@@ -256,63 +278,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Limits
 
-- The checks have been run against the captures of one core alone: the
-  GTPv2-C of an EPS lab of Open5GS v2.8.0 (S11 and S5), and the vectors of
-  go-gtp's tests.
-- N26 has been checked by reading: Wireshark reads the octets that the crate
-  writes, and no AMF or MME has exchanged them with it.
-- It is a codec: it has no node or procedure layer, no retransmission, timers,
-  sequence numbers or TEID allocation.
-- `check()` does not judge the conditions of a C row that depend on more than
-  the message, nor the content of a value that the crate keeps as its octets.
+- This is a codec. It does not send messages again, and has no timers. You
+  choose the sequence numbers and the TEIDs.
+- Some IEs are kept as octets, such as the GUTI and the F-Container. Their
+  documentation says so.
+- The crate was tested with messages of one core, Open5GS v2.8.0, and with the
+  test messages of go-gtp. No AMF or MME has received its N26 messages yet.
 
 ## Performance
 
-| Operation, the Create Session Request of a lab (203 octets) | This crate | go-gtp v0.8.12 |
+A Create Session Request of 203 octets, against
+[go-gtp](https://github.com/wmnsk/go-gtp) v0.8.12:
+
+| Operation | This crate | go-gtp v0.8.12 |
 |---|---|---|
 | `decode` | 0.77 µs | 4.1× slower |
-| `decode`, then read the values of an MME | 0.81 µs | 4.4× slower |
-| `decode_owned`, a message to keep | 0.77 µs | |
+| `decode`, then read its values | 0.81 µs | 4.4× slower |
+| `decode_owned` | 0.77 µs | |
 | `encode` | 0.56 µs | 8.0× slower |
-| `encode_into` a buffer used again | 0.54 µs | 8.0× slower |
+| `encode_into`, which reuses a buffer | 0.54 µs | 8.0× slower |
 | `check` | 1.4 µs | |
 
-Medians of ten rounds, the two in turns, on one core of an Intel Xeon E5-2680 v4 (a KVM
-guest, Linux 7.0, Rust 1.100.0, Go 1.27.4), at 86d46d2 on 2026-12-19. The go-gtp cell
-says how much slower go-gtp is than this crate: the medians differ by more than 10 %
-and the ten times of the two do not overlap. An Echo Request is slower than before the
-borrowed decode: `decode` takes 78 ns and `decode` then read 80 ns, in place of 70 ns
-and 72 ns. [`benches/README.md`](benches/README.md) has their ranges, the other
-messages, the allocations, and the commands that reproduce each figure.
+Medians of ten runs on one core of an Intel Xeon E5-2680 v4, in a virtual
+machine, with Rust 1.100.0 and Go 1.27.4 (commit 86d46d2, 2026-12-19).
+[`benches/README.md`](benches/README.md) has the other messages and says how to
+run the benchmarks.
 
-## Tests and fuzzing
+## Tests
 
 ```sh
 cargo test --all-features
 cargo run --features tree --example inspect -- 40010009000001000300010005
 ```
 
-Each example of this page checks what it gives with `assert_eq!`, and runs as
-a documentation test. The tests compare the crate with the tables and figures
-of TS 29.274, read back the GTPv2-C messages of an Open5GS lab run and the
-vectors of go-gtp byte for byte, and check an MM Context of N26 field by field.
-[`tests/README.md`](tests/README.md) says what each test checks.
-
-[CONTRIBUTING.md](CONTRIBUTING.md) has the fixtures, the fuzz targets and how
-to contribute. [SECURITY.md](SECURITY.md) says how to report a vulnerability.
+The second command prints a message as JSON, and what is wrong with it.
+[`tests/README.md`](tests/README.md) describes the tests.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute. To report a
+vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## The OxiRush family
 
-- [oxirush-utils](https://github.com/linouxis9/oxirush-utils): the 3GPP identities, the JSON tree with its paths, and the fields and tables that the codecs are laid out on.
-- [oxirush-aper](https://github.com/linouxis9/oxirush-aper): aligned PER, the runtime of the NGAP and S1AP codecs.
-- [oxirush-nas](https://github.com/linouxis9/oxirush-nas): the NAS messages of 5GS and EPS.
-- [oxirush-security](https://github.com/linouxis9/oxirush-security): NAS security, AKA and the derivation of keys.
+- [oxirush-utils](https://github.com/linouxis9/oxirush-utils): 3GPP identities and JSON trees.
+- [oxirush-aper](https://github.com/linouxis9/oxirush-aper): the aligned PER codec of NGAP and S1AP.
+- [oxirush-nas](https://github.com/linouxis9/oxirush-nas): the NAS messages of 5G and 4G.
+- [oxirush-security](https://github.com/linouxis9/oxirush-security): NAS security, AKA and key derivation.
 - [oxirush-ngap](https://github.com/linouxis9/oxirush-ngap): NGAP, between a gNB and an AMF.
 - [oxirush-s1ap](https://github.com/linouxis9/oxirush-s1ap): S1AP, between an eNB and an MME.
-- [oxirush-gtp-u](https://github.com/linouxis9/oxirush-gtp-u): GTP-U tunnels, with a user-plane test peer.
-- [oxirush-gtpv2c](https://github.com/linouxis9/oxirush-gtpv2c): GTPv2-C, between the MME, the SGW and the PGW, and on N26.
-- [oxirush-pfcp](https://github.com/linouxis9/oxirush-pfcp): PFCP, between the control plane and the user plane.
-- [oxirush-sctp](https://github.com/linouxis9/oxirush-sctp): SCTP sockets, which carry NGAP and S1AP.
+- [oxirush-gtp-u](https://github.com/linouxis9/oxirush-gtp-u): GTP-U tunnels and a test UPF.
+- [oxirush-pfcp](https://github.com/linouxis9/oxirush-pfcp): PFCP, between an SMF and a UPF.
+- [oxirush-sctp](https://github.com/linouxis9/oxirush-sctp): SCTP sockets for NGAP and S1AP.
 
 ## License
 

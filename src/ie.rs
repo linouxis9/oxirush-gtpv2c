@@ -15,8 +15,7 @@
    limitations under the License.
 */
 
-//! The information element of TS 29.274 §8.2.1, the IEs that a typed scope keeps as
-//! octets, and the order of a scope on the wire.
+//! An IE as octets, and the header of an IE (§8.2.1).
 
 use alloc::vec::Vec;
 
@@ -25,21 +24,25 @@ use oxirush_utils::fields::{MakeOctets, Octets};
 
 pub use oxirush_utils::tables::{Codec, IeFault, IeType};
 
-/// An IE that a scope keeps as its octets, in its place: one whose type and instance the
-/// table of the scope does not have (§7.7.9), or that no release has, one whose octet 4 has
-/// spare bits that are set, one of a null length, one whose value does not decode as its
-/// type, and one that repeats an IE that the table has once (§7.7.10). `Debug` does not
-/// print the octets of a key.
+/// An IE that is kept as octets.
+///
+/// A decoded message keeps an IE this way in these cases:
+///
+/// - its type or its instance is not in the table of the message;
+/// - it is repeated;
+/// - it does not decode, or its length is 0;
+/// - its spare bits are set.
+///
+/// `Debug` does not print the octets of an IE that can hold a key or a password.
 #[derive(Clone, PartialEq, Eq)]
 pub struct RawIe<'a> {
     /// The IE type.
     pub ie_type: u16,
-    /// Octet 4 of the IE: the instance in bits 4 to 1, and the spare bits 8 to 5.
+    /// Octet 4 of the IE: the instance in bits 4 to 1, and spare bits.
     pub instance: u8,
-    /// A Length to write in place of the one of the octets: a false length, which a test
-    /// sends on purpose. A decoded IE never has one.
+    /// A false Length to encode, for tests. A decoded IE has `None`.
     pub length: Option<u16>,
-    /// The content after the first four octets.
+    /// The content of the IE, without its header.
     pub octets: Octets<'a>,
 }
 
@@ -55,12 +58,12 @@ impl oxirush_utils::fields::IntoOwned for RawIe<'_> {
     }
 }
 
-/// `RawIe` that borrows nothing; see `into_owned`.
+/// A [`RawIe`] that owns its octets, for a struct that keeps it.
 pub type OwnedRawIe = RawIe<'static>;
 
-/// Whether an IE of `ie_type` can hold a key or a password: an MM Context (types 103 to
-/// 108), an F-Container (118), a PCO (78), an APCO (163), an ePCO (197), a Complete Request
-/// Message (116), or a grouped IE that a table gives one, at any depth.
+/// Whether an IE of this type can hold a key or a password: an MM Context (types 103 to
+/// 108), an F-Container (118), a PCO (78, 163 and 197), a Complete Request Message (116), or
+/// a grouped IE that can contain one.
 pub(crate) fn holds_secret(ie_type: u16) -> bool {
     if matches!(ie_type, 78 | 103..=108 | 116 | 118 | 163 | 197) {
         return true;
@@ -88,8 +91,7 @@ impl core::fmt::Debug for RawIe<'_> {
 }
 
 impl<'a> RawIe<'a> {
-    /// The IE of `ie_type` and `instance` whose content is `octets`, whatever they are:
-    /// none for an IE of a null length.
+    /// Creates an IE from its type, its instance and its content.
     pub fn new(ie_type: u16, instance: u8, octets: impl Into<Octets<'a>>) -> Self {
         Self {
             ie_type,
@@ -99,26 +101,24 @@ impl<'a> RawIe<'a> {
         }
     }
 
-    /// The same IE, which borrows nothing and is kept as long as it is needed: a
-    /// `RawIe<'static>`, which is the type to write in a struct. What the IE borrowed from
-    /// the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns an [`OwnedRawIe`].
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> RawIe<'static> {
         oxirush_utils::fields::IntoOwned::into_owned(self)
     }
 
-    /// Whether the IE has a null length.
+    /// Returns whether the content is empty.
     pub fn is_null(&self) -> bool {
         self.octets.is_empty()
     }
 }
 
-/// An entry of the `order` of a scope, the order of the wire, which a decoded message keeps
-/// when its IEs are not in the order of their tables, so that it encodes back byte for
-/// byte: the next value of a field of an IE type, or the next IE of the scope's `raw`.
+/// The place of an IE in the order of a message.
+///
+/// A decoded message keeps the order of its IEs in `order` if it is not the order of the
+/// table.
 pub type Placed = oxirush_utils::tables::Placed<(u16, u8)>;
 
-/// What the tables of oxirush-utils keep of an IE as octets.
 impl<'a> oxirush_utils::tables::Raw<'a> for RawIe<'a> {
     type Key = (u16, u8);
     type Error = Error;
@@ -165,8 +165,6 @@ impl<'a> oxirush_utils::tables::Raw<'a> for RawIe<'a> {
         4 + self.octets.len()
     }
 
-    /// Whether its Length is that of its content: one that is not does not frame, nor do
-    /// the IEs after it (§7.7.7).
     #[inline]
     fn has_true_length(&self) -> bool {
         self.length
@@ -179,8 +177,7 @@ impl<'a> oxirush_utils::tables::Raw<'a> for RawIe<'a> {
     }
 }
 
-/// A type that octet 1 cannot say is refused: one of 256 and more goes after type 254
-/// (§8.2.1A), which a scope keeps as octets.
+/// Octet 1 of an IE. A type of 256 or more has another encoding, after type 254 (§8.2.1A).
 fn octet_of(ie_type: u16) -> Result<u8, Error> {
     u8::try_from(ie_type).map_err(|_| Error::HeaderField {
         field: "IE Type",
@@ -188,7 +185,7 @@ fn octet_of(ie_type: u16) -> Result<u8, Error> {
     })
 }
 
-/// Write the type, the Length and the octet 4 of an IE into its first four octets.
+/// Writes the four octets of the header of an IE.
 #[inline]
 pub(crate) fn write_header((ie_type, instance): (u16, u8), ie: &mut [u8]) -> Result<(), Error> {
     let content = ie.len() - 4;

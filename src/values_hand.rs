@@ -15,9 +15,7 @@
    limitations under the License.
 */
 
-//! The values whose fields their figures make depend on a type or a length, written by
-//! hand: Cause with its offending IE (§8.4), PDN Address Allocation (§8.14) and FQ-CSID
-//! (§8.62).
+//! Values that need code of their own: Cause (§8.4), PAA (§8.14) and FQ-CSID (§8.62).
 
 use alloc::vec::Vec;
 use core::net::{Ipv4Addr, Ipv6Addr};
@@ -28,40 +26,38 @@ use crate::enums::{CauseValue, PdnTypeValue};
 use crate::ie::Codec;
 use oxirush_utils::fields::Extra;
 
-/// The IE that a Cause names (octets a(n+1) to a(n+4)): its type and its instance, after a
-/// Length that is 0.
+/// The IE that a [`Cause`] is about.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct OffendingIe {
     /// The IE type.
     pub ie_type: u8,
     /// The Length, which is 0.
     pub length: u16,
-    /// Octet a(n+4): the instance, bits 4 to 1, and its spare bits.
+    /// The instance in bits 4 to 1, and spare bits.
     pub instance: u8,
 }
 
-/// Cause (§8.4): the Cause value, the flags of the source of an error, and the IE that a
-/// rejection concerns.
+/// Cause (§8.4): whether a request was accepted, or why it was rejected.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Cause {
-    /// The Cause value (Table 8.4-1).
+    /// The value.
     pub value: CauseValue,
-    /// PCE: the error is of the PDN connection.
+    /// PCE: the error is about the PDN connection.
     pub pce: bool,
-    /// BCE: the error is of the bearer context.
+    /// BCE: the error is about the bearer context.
     pub bce: bool,
-    /// CS: the error comes from the remote node, not the sender.
+    /// CS: the error comes from the remote node.
     pub cs: bool,
-    /// The spare bits 8 to 4 of octet 6.
+    /// The spare bits of octet 6.
     pub spare: u8,
-    /// The offending IE.
+    /// The IE that is wrong or missing.
     pub offending_ie: Option<OffendingIe>,
-    /// The octets that a release after this one adds.
+    /// Octets of a later release.
     pub extra: Extra,
 }
 
 impl Cause {
-    /// The Cause of `value`.
+    /// Creates a Cause from its value.
     pub fn new(value: CauseValue) -> Self {
         Self {
             value,
@@ -109,8 +105,7 @@ impl<'a> Codec<'a> for Cause {
                 field: "Spare",
             });
         }
-        // Without an offending IE, four octets after the flags or more would read as one:
-        // fewer are kept as they came
+        // Four or more extra octets would decode as an offending IE.
         if self.offending_ie.is_none() && self.extra.len() >= 4 {
             return Err(Error::Inconsistent {
                 ie: "Cause",
@@ -148,7 +143,7 @@ impl<'a> Codec<'a> for Cause {
                 DeviationKind::Rule("the Length of the offending IE is not 0"),
             ));
         }
-        // The two lengths of §8.4: the Cause value and its flags, and the offending IE
+        // A Cause has 2 or 6 octets (§8.4).
         if !self.extra.is_empty() {
             found.push(Deviation::new(
                 path,
@@ -159,19 +154,19 @@ impl<'a> Codec<'a> for Cause {
     }
 }
 
-/// PDN Address Allocation (PAA) (§8.14): the PDN type and the addresses that it has.
+/// PDN Address Allocation (PAA) (§8.14): the addresses of the UE.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Paa {
-    /// The PDN Type: 1 IPv4, 2 IPv6, 3 IPv4v6, 4 Non-IP, 5 Ethernet (Table 8.14-1).
+    /// The type, which says which addresses are present.
     pub pdn_type: PdnTypeValue,
-    /// The spare bits 8 to 4 of octet 5.
+    /// The spare bits of octet 5.
     pub spare: u8,
-    /// The IPv6 prefix length and the IPv6 prefix and interface identifier: of IPv6 and
-    /// IPv4v6.
+    /// The length of the IPv6 prefix, and the IPv6 prefix with the interface identifier. For
+    /// IPv6 and IPv4v6.
     pub ipv6: Option<(u8, Ipv6Addr)>,
-    /// The IPv4 address: of IPv4 and IPv4v6.
+    /// The IPv4 address. For IPv4 and IPv4v6.
     pub ipv4: Option<Ipv4Addr>,
-    /// The octets after the addresses of the PDN type, or of another PDN type.
+    /// The octets that follow.
     pub extra: Extra,
 }
 
@@ -252,14 +247,14 @@ impl<'a> Codec<'a> for Paa {
     }
 }
 
-/// The Node-ID of an FQ-CSID, by its Node-ID Type.
+/// The node of an [`FqCsid`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeId {
-    /// 0: an IPv4 address.
+    /// An IPv4 address.
     Ipv4(Ipv4Addr),
-    /// 1: an IPv6 address.
+    /// An IPv6 address.
     Ipv6(Ipv6Addr),
-    /// 2: the MCC and the MNC (20 bits, MCC × 1000 + MNC) and a number of 12 bits.
+    /// The PLMN as MCC × 1000 + MNC in the high 20 bits, and a number in the low 12 bits.
     Plmn(u32),
 }
 
@@ -269,14 +264,14 @@ impl Default for NodeId {
     }
 }
 
-/// Fully qualified PDN Connection Set Identifier (FQ-CSID) (§8.62): a node and its CSIDs.
+/// FQ-CSID (§8.62): a node and its PDN connection sets.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FqCsid {
     /// The node.
     pub node_id: NodeId,
-    /// The CSIDs, at most 15.
+    /// The identifiers of the connection sets, at most 15.
     pub csids: Vec<u16>,
-    /// The octets that a release after this one adds.
+    /// Octets of a later release.
     pub extra: Extra,
 }
 
@@ -352,14 +347,14 @@ impl<'a> Codec<'a> for FqCsid {
 macro_rules! consts {
     ($($ty:ident [$($name:literal),*];)*) => {$(
         impl $ty {
-            /// The names of its fields, as its tree writes them.
+            /// The names of its fields in its tree.
             pub(crate) const FIELDS: &'static [&'static str] = &[$($name),*];
             /// The members of its tree.
             pub(crate) const MEMBERS: &'static [&'static str] = Self::FIELDS;
             /// What its tree takes.
             #[cfg(feature = "tree")]
             pub(crate) const TAKES: &'static oxirush_utils::tree::Takes = &oxirush_utils::tree::Takes::Members(None, &[]);
-            /// Its layout, which the test spec does not compare yet.
+            /// Not compared with the specification by `tests/spec.rs`.
             #[doc(hidden)]
             #[cfg(feature = "spec")]
             pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;
@@ -570,8 +565,6 @@ mod tree_form {
     }
 }
 
-// The values written by hand read as themselves: the accessor of their row gives the value.
-// The values written by hand that hold no octets of the message are their own owned form.
 oxirush_utils::owned_as_itself!(Cause, Paa, FqCsid, Uli);
 
 use crate::mm_context::MmContextEpsSecurityContextQuadrupletsAndQuintuplets;

@@ -15,8 +15,7 @@
    limitations under the License.
 */
 
-//! The values of the IEs of clause 8, one layout each: of the fields of its figure, or
-//! of its octets where the crate does not split them yet.
+//! The values of the IEs of clause 8.
 
 use core::net::{Ipv4Addr, Ipv6Addr};
 
@@ -33,10 +32,10 @@ use crate::macros::gtpv2c_layout;
 use oxirush_utils::fields::PlmnId as Plmn;
 
 gtpv2c_layout! {
-    /// Aggregate Maximum Bit Rate (AMBR) (§8.7): the APN-AMBR of each direction, in kbps.
+    /// Aggregate Maximum Bit Rate (AMBR) (§8.7): the bit rates of an APN, in kbps.
     pub struct Ambr "8.7" { fields { uplink "APN-AMBR for uplink": u32, downlink "APN-AMBR for downlink": u32 } }
-    /// Bearer Level Quality of Service (Bearer QoS) (§8.15): the ARP, the QCI, and the
-    /// bitrates of each direction in kbps.
+    /// Bearer Level Quality of Service (Bearer QoS) (§8.15): the QCI, the ARP and the bit
+    /// rates of a bearer. The bit rates are in kbps.
     pub struct BearerLevelQualityOfService "8.15" {
         flags(u8) { pci "PCI": 7, pl "PL": 3 / 4, pvi "PVI": 1 }
         qci "Label (QCI)": u8,
@@ -45,18 +44,18 @@ gtpv2c_layout! {
         gbr_uplink "Guaranteed bit rate for uplink": U40,
         gbr_downlink "Guaranteed bit rate for downlink": U40,
     }
-    /// Serving Network (§8.18): the PLMN of the serving core network.
+    /// Serving Network (§8.18): the PLMN that serves the UE.
     pub struct ServingNetwork "8.18" { fields { value "PLMN": Plmn } }
-    /// Fully Qualified TEID (F-TEID) (§8.22): a TEID or a GRE key with the addresses of its
-    /// node, and the interface of the tunnel.
+    /// Fully Qualified TEID (F-TEID) (§8.22): one end of a tunnel, with its interface, its
+    /// TEID and its addresses.
     pub struct FTeid "8.22" {
         flags(u8) { v4 "V4": 8, v6 "V6": 7, interface_type "Interface Type": 1 / 6 as InterfaceType }
         teid "TEID / GRE Key": u32,
         ipv4 "IPv4 address": Ipv4Addr if v4,
         ipv6 "IPv6 address": Ipv6Addr if v6,
     }
-    /// Trace Information (§8.31): the trace reference (the PLMN and the Trace ID) and what
-    /// TS 32.422 says to trace, and the address of the trace collection entity.
+    /// Trace Information (§8.31): what to trace (TS 32.422), and the address that collects
+    /// the trace.
     pub struct TraceInformation<'a> "8.31" {
         fields {
             plmn "PLMN": Plmn,
@@ -78,21 +77,20 @@ crate::macros::gtpv2c_bits! {
 }
 
 crate::macros::gtpv2c_bits! {
-    /// PDN Type (§8.34): 1 IPv4, 2 IPv6, 3 IPv4v6, 4 Non-IP, 5 Ethernet.
+    /// PDN Type (§8.34): IPv4, IPv6, IPv4v6, Non-IP or Ethernet.
     pub struct PdnType "8.34" octets 1 min 1 {
         value "PDN Type": 0 1 3 as PdnTypeValue,
     }
 }
 
 crate::macros::gtpv2c_bits! {
-    /// Selection Mode (§8.58): how the APN was selected, of Table 8.58-1.
+    /// Selection Mode (§8.58): who chose the APN.
     pub struct SelectionMode "8.58" octets 1 min 1 {
         value "Selection Mode": 0 1 2 as SelectionModeValue,
     }
 }
 
-/// A value of one field, then the octets that a later release adds: a layout of that
-/// field, whose tree is the field alone, and `new()` of it.
+/// A value of one field. Its tree is the field alone.
 macro_rules! gtpv2c_field {
     ($( $(#[$meta:meta])* $ty:ident($t:ty) $field:literal $clause:literal; )*) => {$(
         gtpv2c_layout! {
@@ -101,7 +99,7 @@ macro_rules! gtpv2c_field {
         }
 
         impl $ty {
-            /// The value.
+            /// Creates the IE from its value.
             pub fn new(value: $t) -> Self {
                 Self { value, extra: crate::fields::Extra::EMPTY }
             }
@@ -110,27 +108,27 @@ macro_rules! gtpv2c_field {
 }
 
 gtpv2c_field! {
-    /// Recovery (§8.5): the Restart Counter of the sender.
+    /// Recovery (§8.5): the Restart Counter of the sender, which changes at each restart.
     Recovery(u8) "Recovery (Restart Counter)" "8.5";
-    /// RAT Type (§8.17), of Table 8.17-1.
+    /// RAT Type (§8.17): the radio access technology of the UE.
     RatType(RatTypeValue) "RAT Type" "8.17";
-    /// Delay Value (§8.27): a delay in multiples of 50 milliseconds.
+    /// Delay Value (§8.27): a delay, in units of 50 ms.
     DelayValue(u8) "Delay Value" "8.27";
     /// Charging ID (§8.29).
     ChargingId(u32) "Charging ID value" "8.29";
-    /// Charging Characteristics (§8.30), as TS 32.251 writes them.
+    /// Charging Characteristics (§8.30), defined in TS 32.251.
     ChargingCharacteristics(u16) "Charging Characteristics value" "8.30";
     /// Port Number (§8.52).
     PortNumber(u16) "Port Number" "8.52";
-    /// APN Restriction (§8.57): its type, of Table 8.57-1.
+    /// APN Restriction (§8.57): a type of Table 8.57-1.
     ApnRestriction(u8) "Restriction Type value" "8.57";
     /// Node Type (§8.65): 0 for an MME, 1 for an SGSN.
     NodeType(u8) "Node Type" "8.65";
 }
 
 crate::macros::gtpv2c_bits! {
-    /// Indication (§8.12): the flags of a request, in up to 10 octets, of which a sender
-    /// of an earlier release sends fewer.
+    /// Indication (§8.12): the flags of a message. A sender of an earlier release sends fewer
+    /// octets.
     pub struct Indication "8.12" octets 10 min 1 {
         daf "DAF": 0 8 1,
         dtf "DTF": 0 7 1,
@@ -221,8 +219,8 @@ crate::macros::gtpv2c_bits! {
 }
 
 crate::macros::gtpv2c_bits! {
-    /// UE Time Zone (§8.44): the time zone, as TS 24.008 clause 10.5.3.8 writes it, and the
-    /// adjustment for daylight saving time.
+    /// UE Time Zone (§8.44): the time zone (TS 24.008, 10.5.3.8) and the adjustment for
+    /// daylight saving time.
     pub struct UeTimeZone "8.44" octets 2 min 2 {
         time_zone "Time Zone": 0 1 8, daylight_saving_time "Daylight Saving Time": 1 1 2,
     }
@@ -244,23 +242,21 @@ crate::macros::gtpv2c_bits! {
 }
 
 crate::macros::gtpv2c_bits! {
-    /// EPC Timer (§8.87): a timer of a unit (Table 8.87-1) and a value.
+    /// EPC Timer (§8.87): a number and its unit (Table 8.87-1).
     pub struct EpcTimer "8.87" octets 1 min 1 {
         timer_unit "Timer unit": 0 6 3, timer_value "Timer value": 0 1 5,
     }
 }
 
 crate::macros::gtpv2c_bits! {
-    /// Signalling Priority Indication (§8.88): LAPI, the low access priority of the UE.
+    /// Signalling Priority Indication (§8.88): whether the UE has a low access priority (LAPI).
     pub struct SignallingPriorityIndication "8.88" octets 1 min 1 {
         lapi "LAPI": 0 1 1,
     }
 }
 
-/// A value that is the octets of a name or of digits to the end of its IE, which no
-/// figure splits: its tree is the name or the digits, or, for octets that are none, the
-/// object of the name of its field and the octets, `{"FQDN": "00"}`: never
-/// `{"octets": ...}`, which is an IE that its scope keeps as octets, of its own instance.
+/// A value that is a name or digits. Its tree is the text, or `{"FQDN": "00"}` for octets
+/// that are not valid. `{"octets": ...}` is something else: an IE that is kept as octets.
 macro_rules! named_octets {
     ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident;)*) => {$(
         $(#[$meta])*
@@ -275,7 +271,7 @@ macro_rules! named_octets {
         }
 
         impl $ty<'_> {
-            #[doc = concat!("The same value, which borrows nothing and is kept as long as it is needed: a `", stringify!($ty), "<'static>`, which is the type to write in a struct. What the value borrowed from the octets that it was decoded from is copied.")]
+            #[doc = concat!("Copies the borrowed octets and returns a `", stringify!($ty), "<'static>`.")]
             #[doc(alias("to_owned", "owned", "keep"))]
             pub fn into_owned(self) -> $ty<'static> {
                 $ty(self.0.into_owned())
@@ -283,7 +279,7 @@ macro_rules! named_octets {
         }
 
         oxirush_utils::fields::__pastey::paste! {
-            #[doc = concat!("`", stringify!($ty), "` that borrows nothing; see `into_owned`.")]
+            #[doc = concat!("A [`", stringify!($ty), "`] that owns its octets, for a struct that keeps it.")]
             pub type [<Owned $ty>] = $ty<'static>;
         }
 
@@ -307,29 +303,27 @@ macro_rules! named_octets {
         }
 
         impl $ty<'_> {
-            /// The value of a text, its digits or its name: `"208930000000001"`,
-            /// `"internet"`.
+            /// Creates the value from its text, such as `"208930000000001"` or `"internet"`.
             ///
             /// # Errors
             ///
-            /// [`Error::FieldValue`](crate::Error::FieldValue) for a text that is no value of
-            /// its field: a character that TBCD does not have, an empty label, a label of more
-            /// than 63 octets, or a name of more than 253.
+            /// [`Error::FieldValue`](crate::Error::FieldValue): for an identity, the text has a
+            /// character other than a digit, `*`, `#`, `a`, `b` or `c`. For a name, a label is
+            /// empty or longer than 63 octets, or the name is longer than 253.
             pub fn new(text: &str) -> Result<Self, crate::Error> {
                 named_octets!(@new $kind text)
                     .map(|octets| Self(octets.into()))
                     .ok_or(crate::Error::FieldValue { ie: $field, field: $field })
             }
 
-            /// Its text: the digits or the name, `None` for octets that are none.
+            /// Returns the text, or `None` if the octets are not a valid one.
             pub fn text(&self) -> Option<alloc::string::String> {
                 named_octets!(@text $kind self)
             }
 
             /// The name of its field.
             pub(crate) const FIELDS: &'static [&'static str] = &[$field];
-            /// Its field, which its tree is of octets that are no name or digits: its tree
-            /// is the name or the digits otherwise.
+            /// The member of its tree when the octets are not a valid text.
             pub(crate) const MEMBERS: &'static [&'static str] = Self::FIELDS;
             /// What its tree takes.
             #[cfg(feature = "tree")]
@@ -337,7 +331,7 @@ macro_rules! named_octets {
                 named_octets!(@takes $kind),
                 &oxirush_utils::tree::Takes::Members(None, &[($field, &oxirush_utils::tree::Takes::Octets(None))]),
             ]);
-            /// Its layout, which the test spec does not compare yet.
+            /// Not compared with the specification by `tests/spec.rs`.
             #[doc(hidden)]
             #[cfg(feature = "spec")]
             pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;
@@ -391,24 +385,22 @@ macro_rules! named_octets {
 }
 
 named_octets! {
-    /// International Mobile Subscriber Identity (IMSI) (§8.3): its digits, as TBCD.
+    /// International Mobile Subscriber Identity (IMSI) (§8.3).
     Imsi "IMSI" "8.3" digits;
-    /// Access Point Name (APN) (§8.6): its labels, each after its length (TS 23.003 clause
-    /// 9.1).
+    /// Access Point Name (APN) (§8.6).
     Apn "Access Point Name (APN)" "8.6" name;
-    /// Mobile Equipment Identity (MEI) (§8.10): an IMEI or an IMEISV, as TBCD.
+    /// Mobile Equipment Identity (MEI) (§8.10): an IMEI or an IMEISV.
     Mei "MEI" "8.10" digits;
-    /// MSISDN (§8.11): its digits, as TBCD.
+    /// MSISDN (§8.11): the telephone number of the subscriber.
     Msisdn "MSISDN" "8.11" digits;
-    /// Fully Qualified Domain Name (FQDN) (§8.66): its labels, each after its length.
+    /// Fully Qualified Domain Name (FQDN) (§8.66).
     Fqdn "FQDN" "8.66" name;
 }
 
-// The values of octets read as themselves: the accessor of their row gives the value.
 oxirush_utils::reads_itself!(Imsi<'a>, Apn<'a>, Mei<'a>, Msisdn<'a>, Fqdn<'a>);
 
 impl FTeid {
-    /// The F-TEID of a TEID or a GRE key of an interface at an IPv4 address: V4 set.
+    /// Creates the F-TEID of an interface at an IPv4 address.
     pub fn ipv4(interface_type: InterfaceType, teid: u32, address: Ipv4Addr) -> Self {
         Self {
             v4: true,
@@ -419,7 +411,7 @@ impl FTeid {
         }
     }
 
-    /// The F-TEID of a TEID or a GRE key of an interface at an IPv6 address: V6 set.
+    /// Creates the F-TEID of an interface at an IPv6 address.
     pub fn ipv6(interface_type: InterfaceType, teid: u32, address: Ipv6Addr) -> Self {
         Self {
             v6: true,
@@ -430,7 +422,7 @@ impl FTeid {
         }
     }
 
-    /// The F-TEID of a TEID or a GRE key of an interface at an IPv4 and an IPv6 address.
+    /// Creates the F-TEID of an interface at an IPv4 and an IPv6 address.
     pub fn dual(interface_type: InterfaceType, teid: u32, ipv4: Ipv4Addr, ipv6: Ipv6Addr) -> Self {
         Self {
             v4: true,
@@ -445,9 +437,10 @@ impl FTeid {
 }
 
 impl BearerLevelQualityOfService {
-    /// The QoS of a bearer of a QCI and of the priority level of its ARP, whose
-    /// pre-emption flags are clear and whose bitrates are 0: those of a non-GBR bearer.
-    /// A GBR bearer adds its bitrates with [`with_bitrates`](Self::with_bitrates).
+    /// Creates the QoS of a non-GBR bearer, from its QCI and the priority level of its ARP.
+    ///
+    /// The bit rates are 0 and the pre-emption flags are clear. For a GBR bearer, add
+    /// [`with_bitrates`](Self::with_bitrates).
     pub fn new(qci: u8, priority_level: u8) -> Self {
         Self {
             qci,
@@ -456,7 +449,7 @@ impl BearerLevelQualityOfService {
         }
     }
 
-    /// The same QoS with its maximum and guaranteed bitrates of each direction, in kbps.
+    /// Sets the maximum and the guaranteed bit rates, each as uplink and downlink in kbps.
     pub fn with_bitrates(mut self, mbr: (u64, u64), gbr: (u64, u64)) -> Self {
         (self.mbr_uplink, self.mbr_downlink) = (U40(mbr.0), U40(mbr.1));
         (self.gbr_uplink, self.gbr_downlink) = (U40(gbr.0), U40(gbr.1));
@@ -465,7 +458,7 @@ impl BearerLevelQualityOfService {
 }
 
 impl Ambr {
-    /// The APN-AMBR of each direction, in kbps.
+    /// Creates the AMBR of an APN, in kbps.
     pub fn new(uplink: u32, downlink: u32) -> Self {
         Self {
             uplink,

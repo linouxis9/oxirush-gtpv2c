@@ -15,8 +15,7 @@
    limitations under the License.
 */
 
-//! User Location Information (§8.21, IE type 86): the identities of the place of the UE,
-//! each after its PLMN. A flag of octet 5 is the presence of its identity.
+//! User Location Information (§8.21).
 
 use alloc::vec::Vec;
 
@@ -25,31 +24,28 @@ use crate::check::{Deviation, DeviationKind, Path};
 use crate::ie::Codec;
 use oxirush_utils::fields::{Extra, PlmnId};
 
-/// An identity of a ULI: its PLMN, and its codes of the octets after it, as its figure
-/// (Figures 8.21-2 to 8.21-9) has them: an LAC and a CI, a TAC, an ECI of 28 bits.
+/// A location in a [`Uli`], such as a TAI or an ECGI.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Location {
     /// The PLMN.
     pub plmn: PlmnId,
-    /// Its first code: the LAC (CGI, SAI, RAI, LAI), the TAC (TAI), the ECI (ECGI), or
-    /// the eNodeB ID (Macro and Extended Macro eNodeB ID).
+    /// The first code: the LAC of a CGI, SAI, RAI or LAI, the TAC of a TAI, the ECI of an
+    /// ECGI, or an eNodeB ID.
     pub code: u32,
-    /// Its second code: the CI (CGI), the SAC (SAI), the RAC (RAI), which is octet c+5
-    /// alone (§8.21.3); 0 for the others.
+    /// The second code: the CI of a CGI, the SAC of a SAI, or the RAC of an RAI. 0 for the
+    /// others.
     pub second: u16,
-    /// The bits of the identity that its figure has spare, or SMeNB (bit 8 of the first
-    /// octet after the PLMN of an Extended Macro eNodeB ID), as written. Of an RAI, the
-    /// bits of octet c+6 that are 0, where Figure 8.21.3-1 has the octet all 1's: 0 is the
-    /// octet as the figure codes it.
+    /// The spare bits. For an Extended Macro eNodeB ID, bit 8 is SMeNB. For an RAI, the bits
+    /// of the last octet that are 0: the specification sets them all to 1.
     pub spare: u8,
 }
 
-/// The place of the RAI in [`KINDS`], whose second code is one octet, after which octet
-/// c+6 is all 1's (§8.21.3).
+/// The place of the RAI in [`KINDS`]. Its second code has one octet, and the octet after it
+/// is all 1's (§8.21.3).
 const RAI: usize = 2;
 
-/// The kinds of identities of a ULI, in the order of their flags from bit 1: the octets
-/// after the PLMN, the names of their codes, and the bits of the first code.
+/// The kinds of locations, in the order of their flags: the name, the octets after the PLMN,
+/// the names of the codes, and the bits of the first code.
 const KINDS: [(&str, usize, &str, Option<&str>, u32); 8] = [
     ("CGI", 4, "LAC", Some("CI"), 16),
     ("SAI", 4, "LAC", Some("SAC"), 16),
@@ -67,17 +63,18 @@ const KINDS: [(&str, usize, &str, Option<&str>, u32); 8] = [
     ),
 ];
 
-/// User Location Information (ULI) (§8.21): the identities that are there, by their flag.
+/// User Location Information (ULI) (§8.21): where the UE is.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Uli {
-    /// The identities by their flag, bit 1 (CGI) to bit 8 (Extended Macro eNodeB ID).
+    /// The locations, in the order of their flags: CGI, SAI, RAI, TAI, ECGI, LAI, Macro
+    /// eNodeB ID and Extended Macro eNodeB ID.
     pub locations: [Option<Location>; 8],
-    /// The octets that a release after this one adds.
+    /// Octets of a later release.
     pub extra: Extra,
 }
 
 impl Uli {
-    /// The TAI, the ECGI: the identity of the kind of `name`, `"TAI"`.
+    /// Returns the location with this name, such as `"TAI"` or `"ECGI"`.
     pub fn get(&self, name: &str) -> Option<&Location> {
         let at = KINDS.iter().position(|kind| kind.0 == name)?;
         self.locations[at].as_ref()
@@ -201,7 +198,7 @@ impl<'a> Codec<'a> for Uli {
 }
 
 impl Uli {
-    /// The names of its fields, as its tree writes them.
+    /// The names of its fields in its tree.
     pub(crate) const FIELDS: &'static [&'static str] = &[
         "CGI",
         "SAI",
@@ -219,16 +216,14 @@ impl Uli {
     #[cfg(feature = "tree")]
     pub(crate) const TAKES: &'static oxirush_utils::tree::Takes =
         &oxirush_utils::tree::Takes::Members(None, &[]);
-    /// Its layout, which the test spec does not compare yet.
+    /// Not compared with the specification by `tests/spec.rs`.
     #[doc(hidden)]
     #[cfg(feature = "spec")]
     pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;
 }
 
-/// `{"TAI": {"PLMN": "208-93", "TAC": 1}, "ECGI": {"PLMN": "208-93", "ECI": 257}}`: each
-/// identity that is there, its spare bits where they are set, and SMeNB of an Extended
-/// Macro eNodeB ID. The `Spare` of an RAI is octet c+6 as written, where it is not all
-/// 1's.
+/// `{"TAI": {"PLMN": "208-93", "TAC": 1}, "ECGI": {"PLMN": "208-93", "ECI": 257}}`. The
+/// `Spare` of an RAI is its last octet, if it is not all 1's.
 #[cfg(feature = "tree")]
 mod tree_form {
     use oxirush_utils::fields::FieldTree;

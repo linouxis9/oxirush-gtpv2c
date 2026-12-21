@@ -15,9 +15,7 @@
    limitations under the License.
 */
 
-//! MM Context of an EPS security context and quadruplets (§8.38, Figure 8.38-5, IE type
-//! 107): the context that an MME gives an MME or an AMF over S10 and N26. Its keys are
-//! octets that `Debug` does not print, and its tree is read as a secret.
+//! The MM Context with an EPS security context (§8.38), which S10 and N26 use.
 
 use alloc::vec::Vec;
 use core::fmt;
@@ -28,7 +26,7 @@ use crate::enums::{NasCipher, NasIntegrity, SecurityMode};
 use crate::ie::Codec;
 use oxirush_utils::fields::{IntoOwned, Octets};
 
-/// The octets of a key, which `Debug` does not print: their number alone.
+/// A key. `Debug` prints its length only.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Key<const N: usize>(pub [u8; N]);
 
@@ -50,55 +48,53 @@ impl<const N: usize> From<[u8; N]> for Key<N> {
     }
 }
 
-/// The Next Hop of an EPS security context and its chaining count (NHI): NH and the octet
-/// of NCC.
+/// The Next Hop key (NH) of an EPS security context, and its counter (NCC).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NextHop {
     /// NH.
     pub nh: Key<32>,
     /// NCC, of 3 bits.
     pub ncc: u8,
-    /// The spare bits 8 to 4 of the octet of NCC.
+    /// The spare bits of the octet of NCC.
     pub spare: u8,
 }
 
-/// An authentication quadruplet (Figure 8.38-9).
+/// An authentication vector of EPS.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Quadruplet<'a> {
     /// RAND.
     pub rand: [u8; 16],
-    /// XRES, after its length.
+    /// XRES.
     pub xres: Octets<'a>,
-    /// AUTN, after its length.
+    /// AUTN.
     pub autn: Octets<'a>,
     /// KASME.
     pub kasme: Key<32>,
 }
 
-/// An authentication quintuplet (Figure 8.38-8).
+/// An authentication vector of UMTS.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Quintuplet<'a> {
     /// RAND.
     pub rand: [u8; 16],
-    /// XRES, after its length.
+    /// XRES.
     pub xres: Octets<'a>,
     /// CK.
     pub ck: Key<16>,
     /// IK.
     pub ik: Key<16>,
-    /// AUTN, after its length.
+    /// AUTN.
     pub autn: Octets<'a>,
 }
 
-/// The old EPS security context, which an S10 Forward Relocation Request may have (OSCI,
-/// octets s to s+64).
+/// The old EPS security context, which a Forward Relocation Request on S10 can have.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct OldSecurityContext {
     /// RLOS: the UE is attached for restricted local operator services.
     pub rlos: bool,
     /// The old KSIASME, of 3 bits.
     pub ksi_asme: u8,
-    /// The old NCC, of 3 bits, which a receiver ignores without the old NH.
+    /// The old NCC, of 3 bits. The receiver ignores it without the old NH.
     pub ncc: u8,
     /// The old KASME.
     pub kasme: Key<32>,
@@ -106,24 +102,24 @@ pub struct OldSecurityContext {
     pub nh: Option<Key<32>>,
 }
 
-/// The access restriction data of octet r+1: each a RAT that the UE is not allowed.
+/// The access restrictions of the subscriber. `true` means "not allowed".
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AccessRestriction {
-    /// ECNA: Enhanced Coverage Not Allowed.
+    /// Enhanced coverage.
     pub ecna: bool,
-    /// NBNA: NB-IoT Not Allowed.
+    /// NB-IoT.
     pub nbna: bool,
-    /// HNNA: HO-To-Non-3GPP-Access Not Allowed.
+    /// Handover to non-3GPP access.
     pub hnna: bool,
-    /// ENA: WB-E-UTRAN Not Allowed.
+    /// WB-E-UTRAN.
     pub ena: bool,
-    /// INA: I-HSPA-Evolution Not Allowed.
+    /// I-HSPA-Evolution.
     pub ina: bool,
-    /// GANA: GAN Not Allowed.
+    /// GAN.
     pub gana: bool,
-    /// GENA: GERAN Not Allowed.
+    /// GERAN.
     pub gena: bool,
-    /// UNA: UTRAN Not Allowed.
+    /// UTRAN.
     pub una: bool,
 }
 
@@ -158,81 +154,83 @@ impl AccessRestriction {
     }
 }
 
-/// The fields after the access restriction data (octets w to a), which a sender of an
-/// earlier release leaves out: each is there when the octets go on to it.
+/// The last fields of an MM Context, which later releases added.
+///
+/// A sender of an earlier release leaves them out.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Later<'a> {
-    /// Voice Domain Preference and UE's Usage Setting, after its length (TS 24.008
-    /// clause 10.5.5.28).
+    /// Voice Domain Preference and UE's Usage Setting (TS 24.008, 10.5.5.28).
     pub voice_domain_preference: Option<Octets<'a>>,
-    /// UE Radio Capability for Paging information, after its length of two octets.
+    /// UE Radio Capability for Paging information.
     pub ue_radio_capability_for_paging: Option<Octets<'a>>,
-    /// Extended Access Restriction Data, after its length.
+    /// Extended Access Restriction Data.
     pub extended_access_restriction: Option<Octets<'a>>,
-    /// UE additional security capability, after its length (TS 24.301 clause 9.9.3.53).
+    /// UE additional security capability (TS 24.301, 9.9.3.53).
     pub ue_additional_security_capability: Option<Octets<'a>>,
-    /// UE NR security capability, after its length (TS 24.501 clause 9.11.3.54).
+    /// UE NR security capability (TS 24.501, 9.11.3.54).
     pub ue_nr_security_capability: Option<Octets<'a>>,
-    /// APN Rate Control Statuses, after their length of two octets.
+    /// APN Rate Control Statuses.
     pub apn_rate_control_statuses: Option<Octets<'a>>,
-    /// Core Network Restrictions, after its length.
+    /// Core Network Restrictions.
     pub core_network_restrictions: Option<Octets<'a>>,
-    /// UE Radio Capability ID, after its length.
+    /// UE Radio Capability ID.
     pub ue_radio_capability_id: Option<Octets<'a>>,
-    /// Octet a: TRIDI (bit 3), ENSCT (bits 2 and 1) and its spare bits.
+    /// The last octet: TRIDI (bit 3), ENSCT (bits 2 and 1) and spare bits.
     pub octet_a: Option<u8>,
 }
 
-/// MM Context (EPS Security Context, Quadruplets and Quintuplets) (§8.38, Figure 8.38-5).
-/// A flag of the figure is the presence of what it announces: DRXI of `drx_parameter`,
-/// NHI of `nh`, SAMBRI of `subscribed_ue_ambr`, UAMBRI of `used_ue_ambr`, OSCI of
-/// `old_security_context`.
+/// MM Context with an EPS security context (§8.38): the keys, the NAS COUNTs and the
+/// capabilities of a UE.
+///
+/// An MME sends it to another MME or to an AMF when the UE moves. `Debug` prints no key
+/// and no authentication vector.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
-    /// Security Mode, of Table 8.38-1: 4 for this context.
+    /// The security mode. For this context, it is
+    /// [`SecurityMode::EpsSecurityContextAndQuadruplets`].
     pub security_mode: SecurityMode,
     /// KSIASME, of 3 bits.
     pub ksi_asme: u8,
-    /// Used NAS integrity protection algorithm, of Table 8.38-4.
+    /// The NAS integrity algorithm in use.
     pub used_nas_integrity: NasIntegrity,
-    /// Used NAS Cipher, of Table 8.38-2.
+    /// The NAS ciphering algorithm in use.
     pub used_nas_cipher: NasCipher,
-    /// NAS Downlink Count, of 24 bits.
+    /// The downlink NAS COUNT, of 24 bits.
     pub nas_downlink_count: u32,
-    /// NAS Uplink Count, of 24 bits.
+    /// The uplink NAS COUNT, of 24 bits.
     pub nas_uplink_count: u32,
     /// KASME.
     pub kasme: Key<32>,
-    /// The authentication quadruplets, at most 7 by the 3 bits of their number.
+    /// The unused authentication vectors of EPS, at most 5.
     pub quadruplets: Vec<Quadruplet<'a>>,
-    /// The authentication quintuplets, at most 7.
+    /// The unused authentication vectors of UMTS, at most 5.
     pub quintuplets: Vec<Quintuplet<'a>>,
-    /// DRX parameter (TS 24.008 clause 10.5.5.6): DRXI.
+    /// The DRX parameter (TS 24.008, 10.5.5.6).
     pub drx_parameter: Option<[u8; 2]>,
-    /// NH and NCC: NHI.
+    /// NH and NCC.
     pub nh: Option<NextHop>,
-    /// Uplink and downlink Subscribed UE AMBR, in kbps: SAMBRI.
+    /// The subscribed UE-AMBR, uplink and downlink, in kbps.
     pub subscribed_ue_ambr: Option<(u32, u32)>,
-    /// Uplink and downlink Used UE AMBR, in kbps: UAMBRI.
+    /// The used UE-AMBR, uplink and downlink, in kbps.
     pub used_ue_ambr: Option<(u32, u32)>,
-    /// UE Network Capability, after its length (TS 24.301 clause 9.9.3.34).
+    /// UE Network Capability (TS 24.301, 9.9.3.34).
     pub ue_network_capability: Octets<'a>,
-    /// MS Network Capability, after its length (TS 24.008 clause 10.5.5.12).
+    /// MS Network Capability (TS 24.008, 10.5.5.12).
     pub ms_network_capability: Octets<'a>,
-    /// Mobile Equipment Identity, after its length, as §8.10 writes it.
+    /// The Mobile Equipment Identity, encoded as in §8.10.
     pub mei: Octets<'a>,
-    /// The access restriction data of octet r+1.
+    /// The access restrictions of the subscriber.
     pub access_restriction: AccessRestriction,
-    /// The old EPS security context: OSCI.
+    /// The old EPS security context.
     pub old_security_context: Option<OldSecurityContext>,
-    /// The fields of later releases.
+    /// The fields that later releases added.
     pub later: Later<'a>,
-    /// The octets that a release after this one adds.
+    /// Octets of a later release.
     pub extra: Octets<'a>,
 }
 
 impl fmt::Debug for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
-    /// The context without its keys and vectors: their number alone.
+    /// Prints the number of vectors, and no key.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MmContextEpsSecurityContextQuadrupletsAndQuintuplets")
             .field("security_mode", &self.security_mode)
@@ -249,7 +247,6 @@ impl fmt::Debug for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
     }
 }
 
-/// The octets of a value, read in order.
 impl IntoOwned for Quadruplet<'_> {
     type Owned = Quadruplet<'static>;
     fn into_owned(self) -> Quadruplet<'static> {
@@ -263,16 +260,14 @@ impl IntoOwned for Quadruplet<'_> {
 }
 
 impl Quadruplet<'_> {
-    /// The same quadruplet, which borrows nothing and is kept as long as it is needed: a
-    /// `Quadruplet<'static>`, which is the type to write in a struct. What the quadruplet borrowed
-    /// from the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns a `Quadruplet<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> Quadruplet<'static> {
         IntoOwned::into_owned(self)
     }
 }
 
-/// `Quadruplet` that borrows nothing; see `into_owned`.
+/// A [`Quadruplet`] that owns its octets, for a struct that keeps it.
 pub type OwnedQuadruplet = Quadruplet<'static>;
 
 impl IntoOwned for Quintuplet<'_> {
@@ -289,16 +284,14 @@ impl IntoOwned for Quintuplet<'_> {
 }
 
 impl Quintuplet<'_> {
-    /// The same quintuplet, which borrows nothing and is kept as long as it is needed: a
-    /// `Quintuplet<'static>`, which is the type to write in a struct. What the quintuplet borrowed
-    /// from the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns a `Quintuplet<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> Quintuplet<'static> {
         IntoOwned::into_owned(self)
     }
 }
 
-/// `Quintuplet` that borrows nothing; see `into_owned`.
+/// A [`Quintuplet`] that owns its octets, for a struct that keeps it.
 pub type OwnedQuintuplet = Quintuplet<'static>;
 
 impl IntoOwned for Later<'_> {
@@ -323,16 +316,14 @@ impl IntoOwned for Later<'_> {
 }
 
 impl Later<'_> {
-    /// The same fields, which borrows nothing and is kept as long as it is needed: a
-    /// `Later<'static>`, which is the type to write in a struct. What the fields borrowed
-    /// from the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns a `Later<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> Later<'static> {
         IntoOwned::into_owned(self)
     }
 }
 
-/// `Later` that borrows nothing; see `into_owned`.
+/// A [`Later`] that owns its octets, for a struct that keeps it.
 pub type OwnedLater = Later<'static>;
 
 impl IntoOwned for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
@@ -364,16 +355,14 @@ impl IntoOwned for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
 }
 
 impl MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
-    /// The same context, which borrows nothing and is kept as long as it is needed: a
-    /// `MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>`, which is the type to write in a struct. What the context borrowed
-    /// from the octets that it was decoded from is copied.
+    /// Copies the borrowed octets and returns a `MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static> {
         IntoOwned::into_owned(self)
     }
 }
 
-/// `MmContextEpsSecurityContextQuadrupletsAndQuintuplets` that borrows nothing; see `into_owned`.
+/// A [`MmContextEpsSecurityContextQuadrupletsAndQuintuplets`] that owns its octets, for a struct that keeps it.
 pub type OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets =
     MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>;
 
@@ -406,7 +395,7 @@ impl<'a> Reader<'a> {
         let length = u16::from_be_bytes(self.array::<2>()?);
         self.take(usize::from(length)).map(M::octets)
     }
-    /// A field of a later release: none where the octets end before it.
+    /// A field of a later release, or `None` if the octets end before it.
     fn later<T>(&mut self, read: impl FnOnce(&mut Self) -> Option<T>) -> Option<Option<T>> {
         match self.0.is_empty() {
             true => Some(None),
@@ -653,9 +642,8 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
 }
 
 impl<'a> Later<'a> {
-    /// Write the fields that are there, in order, and those before the last of them that
-    /// are not, as an empty field: a receiver reads the octets in order, and a field of a
-    /// null length is one of no value (§8.38).
+    /// Writes the fields in order. A missing field before the last one is written with a
+    /// length of 0 (§8.38).
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
         let fields: [(Option<&Octets<'a>>, bool); 8] = [
             (self.voice_domain_preference.as_ref(), false),
@@ -696,7 +684,7 @@ impl<'a> Later<'a> {
 }
 
 impl<'a> MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
-    /// The names of its fields, as its tree writes them.
+    /// The names of its fields in its tree.
     pub(crate) const FIELDS: &'static [&'static str] = &[
         "Security Mode",
         "KSIASME",
@@ -736,7 +724,7 @@ impl<'a> MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     #[cfg(feature = "tree")]
     pub(crate) const TAKES: &'static oxirush_utils::tree::Takes =
         &oxirush_utils::tree::Takes::Members(None, &[]);
-    /// Its layout, which the test spec does not compare yet.
+    /// Not compared with the specification by `tests/spec.rs`.
     #[doc(hidden)]
     #[cfg(feature = "spec")]
     pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;

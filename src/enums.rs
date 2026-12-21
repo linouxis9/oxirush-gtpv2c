@@ -15,12 +15,13 @@
    limitations under the License.
 */
 
-//! The values that the tables of clause 8 name, one enumeration each.
+//! The named values of clause 8.
 
 oxirush_utils::named_values! {
-    /// Cause values (Table 8.4-1). A value that "shall not be used", of earlier versions,
-    /// and a spare value of a response are read as "Request rejected (reason not
-    /// specified)" (NOTE 3, NOTE 4).
+    /// The value of a Cause (Table 8.4-1).
+    ///
+    /// A receiver reads a value that must not be used, or a spare value, as "Request rejected
+    /// (reason not specified)".
     pub enum CauseValue "Table 8.4-1" bits 8 reserved [0] read [71 ..= 71 as 94, 79 ..= 79 as 94, 99 ..= 99 as 94, 118 ..= 118 as 94, 132 ..= 239 as 94] {
         2 LocalDetach "Local Detach",
         3 CompleteDetach "Complete Detach",
@@ -108,14 +109,14 @@ oxirush_utils::named_values! {
 }
 
 impl CauseValue {
-    /// Whether a response of this Cause rejects its request: 64 to 239 (Table 8.4-1).
+    /// Returns whether a response with this Cause rejects the request.
     pub fn rejects(self) -> bool {
         (64..=239).contains(&self.value())
     }
 }
 
 oxirush_utils::named_values! {
-    /// RAT Type (Table 8.17-1).
+    /// The radio access technology of a RAT Type (Table 8.17-1).
     pub enum RatTypeValue "Table 8.17-1" bits 8 reserved [0] {
         1 Utran "UTRAN",
         2 Geran "GERAN",
@@ -140,7 +141,7 @@ oxirush_utils::named_values! {
         21 LteMGeo "LTE-M(GEO)",
         22 LteMOthersat "LTE-M(OTHERSAT)",
     }
-    /// Interface Type of an F-TEID (§8.22).
+    /// The interface of an F-TEID (§8.22).
     pub enum InterfaceType "8.22" bits 6 {
         0 S1uEnodebGtpU "S1-U eNodeB GTP-U interface",
         1 S1uSgwGtpU "S1-U SGW GTP-U interface",
@@ -185,7 +186,7 @@ oxirush_utils::named_values! {
         40 N26AmfGtpC "N26 AMF GTP-C interface",
         41 N19mbUpfGtpU "N19mb UPF GTP-U interface",
     }
-    /// PDN Type (§8.34, Table 8.14-1).
+    /// The type of a PDN connection (§8.34, Table 8.14-1).
     pub enum PdnTypeValue "8.34" bits 3 {
         1 Ipv4 "IPv4",
         2 Ipv6 "IPv6",
@@ -193,13 +194,13 @@ oxirush_utils::named_values! {
         4 NonIp "Non-IP",
         5 Ethernet "Ethernet",
     }
-    /// Selection Mode (Table 8.58-1): 3, of a later use, is read as 2.
+    /// Who chose the APN (Table 8.58-1). A receiver reads 3 as 2.
     pub enum SelectionModeValue "Table 8.58-1" bits 2 read [3 ..= 3 as 2] {
         0 MsOrNetworkProvidedApnSubscriptionVerified "MS or network provided APN, subscription verified",
         1 MsProvidedApnSubscriptionNotVerified "MS provided APN, subscription not verified",
         2 NetworkProvidedApnSubscriptionNotVerified "Network provided APN, subscription not verified",
     }
-    /// Security Mode of an MM Context (Table 8.38-1).
+    /// The security mode of an MM Context (Table 8.38-1).
     pub enum SecurityMode "Table 8.38-1" bits 3 {
         0 GsmKeyAndTriplets "GSM Key and Triplets",
         1 UmtsKeyUsedCipherAndQuintuplets "UMTS Key, Used Cipher and Quintuplets",
@@ -208,7 +209,7 @@ oxirush_utils::named_values! {
         4 EpsSecurityContextAndQuadruplets "EPS Security Context and Quadruplets",
         5 UmtsKeyQuadrupletsAndQuintuplets "UMTS Key, Quadruplets and Quintuplets",
     }
-    /// Used NAS integrity protection algorithm of an MM Context (Table 8.38-4).
+    /// The NAS integrity algorithm of an MM Context (Table 8.38-4).
     pub enum NasIntegrity "Table 8.38-4" bits 3 {
         0 None "No integrity protection",
         1 Eia1 "128-EIA1",
@@ -219,7 +220,7 @@ oxirush_utils::named_values! {
         6 Eia6 "EIA6",
         7 Eia7 "EIA7",
     }
-    /// Used NAS Cipher of an MM Context (Table 8.38-2).
+    /// The NAS ciphering algorithm of an MM Context (Table 8.38-2).
     pub enum NasCipher "Table 8.38-2" bits 4 {
         0 None "No ciphering",
         1 Eea1 "128-EEA1",
