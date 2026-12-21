@@ -414,3 +414,46 @@ fn the_ies_of_a_received_message_are_read_by_their_rows() -> Result<(), Error> {
     );
     Ok(())
 }
+
+/// A Delete Session Response with two Causes: `clear_cause()` and `set_cause()` leave none
+/// that the next receiver could read.
+#[test]
+fn no_second_cause_stays_after_an_edit() {
+    let octets = [
+        0x48, 0x25, 0x00, 0x14, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x00, //
+        0x02, 0x00, 0x02, 0x00, 0x10, 0x00, // Request accepted
+        0x02, 0x00, 0x02, 0x00, 0x40, 0x00, // Context not found
+    ];
+    let mut message = round_trip(&octets).into_owned();
+    let response = message.as_delete_session_response_mut().unwrap();
+    assert_eq!(response.raw.len(), 1);
+    let cause = response.cause.clone().unwrap();
+    response.clear_cause();
+    assert_eq!(message.encode().unwrap().len(), 12);
+
+    let mut message = round_trip(&octets).into_owned();
+    let response = message.as_delete_session_response_mut().unwrap();
+    response.set_cause(cause);
+    assert_eq!(message.encode().unwrap()[12..], octets[12..18]);
+}
+
+/// A message full of empty IEs of an unknown type: `check()` gives each one its path. The
+/// time grows with their number, not with its square.
+#[test]
+fn a_message_full_of_unknown_ies_is_checked() {
+    const IES: usize = 16_000;
+    let mut octets = vec![0x40, 0x01, 0xfa, 0x04, 0x00, 0x00, 0x01, 0x00];
+    octets.extend([249, 0, 0, 0].repeat(IES));
+    let found = Message::decode(&octets).unwrap().check();
+    let unknown = DeviationKind::UnknownType { ie: (249, 0) };
+    let paths: Vec<_> = found
+        .iter()
+        .filter(|deviation| deviation.kind == unknown)
+        .map(|deviation| &deviation.path[..])
+        .collect();
+    assert_eq!(paths.len(), IES);
+    assert_eq!(
+        (paths[0], paths[IES - 1]),
+        ("/gtpv2c/249/0", "/gtpv2c/249/15999")
+    );
+}
