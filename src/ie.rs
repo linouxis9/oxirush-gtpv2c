@@ -156,10 +156,11 @@ impl oxirush_utils::fields::IntoOwned for RawIe<'_> {
 /// `RawIe` that borrows nothing; see `into_owned`.
 pub type OwnedRawIe = RawIe<'static>;
 
-/// Whether an IE of `ie_type` may hold a key: an MM Context (types 103 to 108), with its
-/// keys and its vectors, or a grouped IE that a table gives one, at any depth.
+/// Whether an IE of `ie_type` can hold a key or a password: an MM Context (types 103 to
+/// 108), an F-Container (118), a PCO (78), an APCO (163), an ePCO (197), a Complete Request
+/// Message (116), or a grouped IE that a table gives one, at any depth.
 pub(crate) fn holds_secret(ie_type: u16) -> bool {
-    if (103..=108).contains(&ie_type) {
+    if matches!(ie_type, 78 | 103..=108 | 116 | 118 | 163 | 197) {
         return true;
     }
     let Some(info) = crate::registry::ie_type_info(ie_type) else {

@@ -352,8 +352,9 @@ for number, info in types.items():
     if number in grouped_types or number in laid_out:
         continue
     vals.append(f'    /// {info["name"]} (§{info["clause"]}): its octets, which the crate does not split.')
-    # The octets of an MM Context hold keys, which `Debug` does not print
-    kind = 'SecretRest' if 103 <= number <= 108 else 'Rest'
+    # `Debug` does not print these octets: the PCO, the APCO, the ePCO and a Complete Request
+    # Message can hold a password, an MM Context and an F-Container hold keys
+    kind = 'SecretRest' if number in {78, *range(103, 109), 116, 118, 163, 197} else 'Rest'
     vals.append(f'    pub struct {info["rust"]} "{info["clause"]}" {{ fields {{ octets "{info["name"]}": {kind} }} }}')
 vals.append('}')
 values = [types[n]['rust'] for n in types if n not in grouped_types]
