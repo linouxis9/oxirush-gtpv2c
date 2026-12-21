@@ -264,28 +264,22 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::TooShort { octets } => {
-                write!(f, "{octets} octets are fewer than a GTPv2-C header")
+                write!(f, "invalid message header: only {octets} octets")
             }
             Self::MessageLength {
                 length, available, ..
             } => write!(
                 f,
-                "the Message Length is {length}, and {available} octets follow the first four (TS 29.274 7.7.3)"
+                "invalid Message Length {length}: {available} octets follow the first 4"
             ),
-            Self::Ies { fault, .. } => write!(
-                f,
-                "the IEs do not fit the message: {fault} (TS 29.274 7.7.7)"
-            ),
+            Self::Ies { fault, .. } => write!(f, "{fault}"),
             Self::HeaderField { field, value } => {
-                write!(
-                    f,
-                    "{value} is more than the bits of the {field} hold (TS 29.274 5.5.1)"
-                )
+                write!(f, "invalid {field}: {value} is too large")
             }
             Self::TooLong { ie_type, length } => {
                 write!(
                     f,
-                    "{length} octets of IE type {ie_type} are more than a Length says"
+                    "IE type {ie_type} too long: expected at most 65535 octets, found {length}"
                 )
             }
             Self::MessageTooLong {
@@ -293,17 +287,17 @@ impl fmt::Display for Error {
                 length,
             } => write!(
                 f,
-                "{length} octets of message type {message_type} are more than a Message Length says (TS 29.274 5.5.1)"
+                "message type {message_type} too long: expected at most 65535 octets after the first 4, found {length}"
             ),
             Self::Missing(missing) => write!(f, "{missing}"),
             Self::WrongMessage(wrong) => write!(f, "{wrong}"),
-            Self::FieldValue { ie, field } => write!(f, "the text is no {field} of {ie}"),
+            Self::FieldValue { ie, field } => write!(f, "invalid {field} of {ie}"),
             Self::FieldLength { ie, field } => {
-                write!(f, "{field} of {ie} is longer than its length can say")
+                write!(f, "{field} of {ie} is too long")
             }
             Self::Inconsistent { ie, field, clause } => write!(
                 f,
-                "{field} of {ie} disagrees with its flags or its other fields (TS 29.274 {clause})"
+                "{field} of {ie} does not match its flags or other fields (TS 29.274 {clause})"
             ),
         }
     }
