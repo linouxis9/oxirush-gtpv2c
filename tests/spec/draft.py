@@ -233,13 +233,13 @@ for number in order:
     table = tables[number]
     if table['prelude'].isdigit():
         code = int(table['prelude'])
-        head = f'    group {rust_names[number]} = {code}, "{types[code]["name"]}", "{number}" {{'
+        head = f'    group {rust_names[number]} = {code}, "{types[code]["name"]}", "Table {number}" {{'
     else:
         message, code = message_of(table)
         if code is None:
             sys.exit(f'no message type of Table {number}: {table["caption"]}')
         messages.append((code, rust_names[number]))
-        head = f'    message {rust_names[number]} = {code}, "{message}", "{number}" {{'
+        head = f'    message {rust_names[number]} = {code}, "{message}", "Table {number}" {{'
     lines = ['gtpv2c_table! {', f'    /// {named(table["caption"])} (TS 29.274, Table {number}).', head]
     fields = set()
     for row in table['rows']:

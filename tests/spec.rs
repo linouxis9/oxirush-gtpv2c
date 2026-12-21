@@ -307,15 +307,20 @@ fn presence_of(presences: &[&str]) -> Presence {
     }
 }
 
+/// The number of a table, such as `7.2.1-1`.
+fn number_of(table: &'static Table) -> &'static str {
+    table.id.trim_start_matches("Table ")
+}
+
 /// Every table of the crate by its number.
 fn crate_tables() -> BTreeMap<&'static str, &'static Table> {
     let mut all = BTreeMap::new();
     for info in MESSAGE_TYPES {
-        all.insert(info.table.id, info.table);
+        all.insert(number_of(info.table), info.table);
     }
     for info in IE_TYPES {
         for table in info.tables {
-            all.insert(table.id, *table);
+            all.insert(number_of(table), *table);
         }
     }
     all
@@ -332,7 +337,7 @@ fn tables() {
             problems.push(format!("Table {number} ({caption}): not in the crate"));
             continue;
         };
-        seen.push(table.id);
+        seen.push(number_of(table));
         if let Some(ie_type) = grouped
             && table.code != ie_type
         {

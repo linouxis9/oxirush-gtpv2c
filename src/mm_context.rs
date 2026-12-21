@@ -422,6 +422,7 @@ const IE: &str = "MM Context (EPS Security Context, Quadruplets and Quintuplets)
 
 impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     type P = crate::Gtpv2c;
+    const SECRET: bool = true;
 
     fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
         octets: &'i [u8],

@@ -411,17 +411,17 @@ const WITH_REJECTION: [u16; 7] = [78, 3, 86, 181, 180, 93, 151];
 /// The other IE types that one kind of rejection can have (§6.1.1), by the table of its
 /// message.
 const WITH_TABLE: [(&str, u16); 11] = [
-    ("7.3.2-1", 119),
-    ("7.2.11.2-1", 154),
-    ("7.2.11.2-1", 1),
-    ("7.2.2-1", 156),
-    ("7.3.15-1", 1),
-    ("7.3.15-1", 75),
-    ("7.3.6-1", 1),
-    ("7.3.22-1", 1),
-    ("7.2.4-1", 172),
-    ("7.2.16-1", 172),
-    ("7.2.10.2-1", 172),
+    ("Table 7.3.2-1", 119),
+    ("Table 7.2.11.2-1", 154),
+    ("Table 7.2.11.2-1", 1),
+    ("Table 7.2.2-1", 156),
+    ("Table 7.3.15-1", 1),
+    ("Table 7.3.15-1", 75),
+    ("Table 7.3.6-1", 1),
+    ("Table 7.3.22-1", 1),
+    ("Table 7.2.4-1", 172),
+    ("Table 7.2.16-1", 172),
+    ("Table 7.2.10.2-1", 172),
 ];
 
 /// Whether a response with a rejection Cause may have the IEs of a row.

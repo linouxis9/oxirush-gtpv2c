@@ -357,13 +357,13 @@ macro_rules! named_octets {
     (@check digits $self:ident $path:ident $found:ident $clause:literal) => {{
         let _ = ($self, $path, $found);
     }};
-    (@new name $text:ident) => { oxirush_utils::fields::Fqdn::new($text).map(|labels| labels.0.to_vec()) };
+    (@new name $text:ident) => { oxirush_utils::fields::Fqdn::new($text).ok().map(|labels| labels.0.to_vec()) };
     (@new digits $text:ident) => { oxirush_utils::identity::tbcd::encode($text).ok() };
     (@text name $self:ident) => { oxirush_utils::fields::Fqdn(Octets::borrowed(&$self.0)).name() };
     (@text digits $self:ident) => { oxirush_utils::fields::Digits(Octets::borrowed(&$self.0)).digits() };
     (@takes name) => { &oxirush_utils::tree::Takes::Name };
     (@takes digits) => { &oxirush_utils::tree::Takes::Digits };
-    (@to_tree name $self:ident $field:literal) => { oxirush_utils::fields::name_tree(&$self.0, &[$field]) };
+    (@to_tree name $self:ident $field:literal) => { oxirush_utils::fields::name_tree(&$self.0, $field) };
     (@to_tree digits $self:ident $field:literal) => {
         match oxirush_utils::fields::Digits(Octets::borrowed(&$self.0)).digits() {
             Some(digits) => oxirush_utils::tree::text(digits),
@@ -371,7 +371,7 @@ macro_rules! named_octets {
         }
     };
     (@from_tree name $value:ident $reading:ident $field:literal) => {
-        oxirush_utils::fields::name_from_tree($value, $reading, &[$field])
+        oxirush_utils::fields::name_from_tree($value, $reading, $field)
     };
     (@from_tree digits $value:ident $reading:ident $field:literal) => {
         match $value.as_str() {

@@ -36,7 +36,9 @@ tree = ["oxirush-utils/tree"]
 spec = []
 
 [dependencies]
-oxirush-utils = { version = "0.6", default-features = false, features = ["alloc", "fields", "tables"] }
+# oxirush-utils 0.6.0 is not on crates.io yet. The revision is here and not in a [patch],
+# which Cargo reads only in the workspace that it builds.
+oxirush-utils = { version = "0.6", git = "https://github.com/linouxis9/oxirush-utils", rev = "27d9527eef6a486a600e595d1dbe307e7a7aab97", default-features = false, features = ["alloc", "fields", "tables"] }
 
 [dev-dependencies]
 hex = "0.4.3"
@@ -47,11 +49,6 @@ serde_json = "1.0.154"
 # memory of a scope under `feature = "endpoint"`, a feature of PFCP that this crate does not
 # have.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)', 'cfg(feature, values("endpoint"))'] }
-
-# oxirush-utils 0.6.0 is not released yet: every crate of the build takes oxirush-utils
-# from this revision until its release.
-[patch.crates-io]
-oxirush-utils = { git = "https://github.com/linouxis9/oxirush-utils", rev = "686cbdbf292a9f2b9982686ecd27d667294c25b9" }
 
 [[example]]
 name = "inspect"

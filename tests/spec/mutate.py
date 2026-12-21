@@ -46,6 +46,13 @@ def utils_source():
     return os.path.dirname(package['manifest_path'])
 
 
+def utils_from(directory):
+    """The arguments with which cargo takes oxirush-utils from a directory, whatever Cargo.toml says."""
+    sources = ['crates-io', '"https://github.com/linouxis9/oxirush-utils"']
+    return [text for source in sources
+            for text in ('--config', f'patch.{source}.oxirush-utils.path="{directory}"')]
+
+
 def utils_copy():
     """A fresh copy of the sources of oxirush-utils, its build and its target left out."""
     shutil.rmtree(UTILS_COPY, ignore_errors=True)
@@ -65,11 +72,11 @@ def main():
         if path.startswith(UTILS):
             utils_copy()
             target = os.path.join(UTILS_COPY, path[len(UTILS):])
-            command += ['--config', f'patch.crates-io.oxirush-utils.path="{UTILS_COPY}"']
+            command += utils_from(UTILS_COPY)
         else:
             target = os.path.join(COPY, path)
-            # The copy builds with the oxirush-utils of the crate, wherever its patch says
-            command += ['--config', f'patch.crates-io.oxirush-utils.path="{utils_source()}"']
+            # The copy builds with the oxirush-utils of the crate
+            command += utils_from(utils_source())
         text = open(target, encoding='utf-8').read()
         if text.count(old) != 1:
             sys.exit(f'{name}: the text is in {path} {text.count(old)} times, and must be once')
