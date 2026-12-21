@@ -156,7 +156,7 @@ gtpv2c_ies! {
 
 gtpv2c_table! {
     /// Echo Request (TS 29.274, Table 7.1.1-1).
-    message EchoRequest = 1, "Echo Request", "7.1.1-1" {
+    message EchoRequest = 1, "Echo Request", "Table 7.1.1-1" {
         recovery: "Recovery" M Recovery 0 [],
         sending_node_features: "Sending Node Features" CO NodeFeatures 0 [],
     }
@@ -164,7 +164,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Echo Response (TS 29.274, Table 7.1.2-1).
-    message EchoResponse = 2, "Echo Response", "7.1.2-1" {
+    message EchoResponse = 2, "Echo Response", "Table 7.1.2-1" {
         recovery: "Recovery" M Recovery 0 [],
         sending_node_features: "Sending Node Features" CO NodeFeatures 0 [],
     }
@@ -172,7 +172,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Create Session Request (TS 29.274, Table 7.2.1-1).
-    message CreateSessionRequest = 32, "Create Session Request", "7.2.1-1" {
+    message CreateSessionRequest = 32, "Create Session Request", "Table 7.2.1-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         msisdn: "MSISDN" CO Msisdn<'a> 0 [],
         me_identity: "ME Identity (MEI)" CO Mei<'a> 0 [],
@@ -244,7 +244,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context to be created within Create Session Request (TS 29.274, Table 7.2.1-2).
-    group BearerContextToBeCreatedInCreateSessionRequest = 93, "Bearer Context", "7.2.1-2" {
+    group BearerContextToBeCreatedInCreateSessionRequest = 93, "Bearer Context", "Table 7.2.1-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         tft: "TFT" O EpsBearerLevelTrafficFlowTemplate<'a> 0 [],
         s1_u_enodeb_f_teid: "S1-U eNodeB F-TEID" CO FTeid 0 [],
@@ -261,7 +261,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context to be removed within Create Session Request (TS 29.274, Table 7.2.1-3).
-    group BearerContextToBeRemovedInCreateSessionRequest = 93, "Bearer Context", "7.2.1-3" {
+    group BearerContextToBeRemovedInCreateSessionRequest = 93, "Bearer Context", "Table 7.2.1-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         s4_u_sgsn_f_teid: "S4-U SGSN F-TEID" C FTeid 0 [],
     }
@@ -269,7 +269,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Create Session Request (TS 29.274, Table 7.2.1-4).
-    group OverloadControlInformationInCreateSessionRequest = 180, "Overload Control Information", "7.2.1-4" {
+    group OverloadControlInformationInCreateSessionRequest = 180, "Overload Control Information", "Table 7.2.1-4" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -278,7 +278,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Remote UE Context Connected within Create Session Request (TS 29.274, Table 7.2.1-5).
-    group RemoteUeContextConnectedInCreateSessionRequest = 191, "Remote UE Context", "7.2.1-5" {
+    group RemoteUeContextConnectedInCreateSessionRequest = 191, "Remote UE Context", "Table 7.2.1-5" {
         remote_user_id: "Remote User ID" M RemoteUserId<'a> 0 [],
         remote_ue_ip_information: "Remote UE IP Information" M RemoteUeIpInformation<'a> 0 [],
     }
@@ -286,7 +286,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Create Session Response (TS 29.274, Table 7.2.2-1).
-    message CreateSessionResponse = 33, "Create Session Response", "7.2.2-1" {
+    message CreateSessionResponse = 33, "Create Session Response", "Table 7.2.2-1" {
         cause: "Cause" M Cause 0 [],
         change_reporting_action: "Change Reporting Action" C ChangeReportingAction<'a> 0 [],
         csg_information_reporting_action: "CSG Information Reporting Action" CO CsgInformationReportingAction<'a> 0 [],
@@ -331,7 +331,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context Created within Create Session Response (TS 29.274, Table 7.2.2-2).
-    group BearerContextCreatedInCreateSessionResponse = 93, "Bearer Context", "7.2.2-2" {
+    group BearerContextCreatedInCreateSessionResponse = 93, "Bearer Context", "Table 7.2.2-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
         s1_u_sgw_f_teid: "S1-U SGW F-TEID" C FTeid 0 [],
@@ -349,7 +349,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context marked for removal within a Create Session Response (TS 29.274, Table 7.2.2-3).
-    group BearerContextMarkedForRemovalInACreateSessionResponse = 93, "Bearer Context", "7.2.2-3" {
+    group BearerContextMarkedForRemovalInACreateSessionResponse = 93, "Bearer Context", "Table 7.2.2-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
     }
@@ -357,7 +357,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Create Session Response (TS 29.274, Table 7.2.2-4).
-    group LoadControlInformationInCreateSessionResponse = 181, "Load Control Information", "7.2.2-4" {
+    group LoadControlInformationInCreateSessionResponse = 181, "Load Control Information", "Table 7.2.2-4" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
         list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
@@ -366,7 +366,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Create Session Response (TS 29.274, Table 7.2.2-5).
-    group OverloadControlInformationInCreateSessionResponse = 180, "Overload Control Information", "7.2.2-5" {
+    group OverloadControlInformationInCreateSessionResponse = 180, "Overload Control Information", "Table 7.2.2-5" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -376,7 +376,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Change Info within Create Session Response (TS 29.274, Table 7.2.2-6).
-    group PgwChangeInfoInCreateSessionResponse = 214, "PGW Change Info", "7.2.2-6" {
+    group PgwChangeInfoInCreateSessionResponse = 214, "PGW Change Info", "Table 7.2.2-6" {
         pgw_set_fqdn: "PGW Set FQDN" C PgwFqdn<'a> 0 [],
         alternative_pgw_c_smf_ip_address: "Alternative PGW-C/SMF IP Address" C* IpAddress<'a> 0 [],
         alternative_pgw_c_smf_fqdn: "Alternative PGW-C/SMF FQDN" C* PgwFqdn<'a> 1 [],
@@ -386,7 +386,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Create Bearer Request (TS 29.274, Table 7.2.3-1).
-    message CreateBearerRequest = 95, "Create Bearer Request", "7.2.3-1" {
+    message CreateBearerRequest = 95, "Create Bearer Request", "Table 7.2.3-1" {
         procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId<'a> 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" M Ebi 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" O Pco<'a> 0 [],
@@ -411,7 +411,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Create Bearer Request (TS 29.274, Table 7.2.3-2).
-    group BearerContextInCreateBearerRequest = 93, "Bearer Context", "7.2.3-2" {
+    group BearerContextInCreateBearerRequest = 93, "Bearer Context", "Table 7.2.3-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         tft: "TFT" M EpsBearerLevelTrafficFlowTemplate<'a> 0 [],
         s1_u_sgw_f_teid: "S1-U SGW F-TEID" C FTeid 0 [],
@@ -431,7 +431,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Create Bearer Request (TS 29.274, Table 7.2.3-3).
-    group LoadControlInformationInCreateBearerRequest = 181, "Load Control Information", "7.2.3-3" {
+    group LoadControlInformationInCreateBearerRequest = 181, "Load Control Information", "Table 7.2.3-3" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
         list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
@@ -440,7 +440,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Create Bearer Request (TS 29.274, Table 7.2.3-4).
-    group OverloadControlInformationInCreateBearerRequest = 180, "Overload Control Information", "7.2.3-4" {
+    group OverloadControlInformationInCreateBearerRequest = 180, "Overload Control Information", "Table 7.2.3-4" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -450,7 +450,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Change Info within Create Bearer Request (TS 29.274, Table 7.2.3-5).
-    group PgwChangeInfoInCreateBearerRequest = 214, "PGW Change Info", "7.2.3-5" {
+    group PgwChangeInfoInCreateBearerRequest = 214, "PGW Change Info", "Table 7.2.3-5" {
         pgw_set_fqdn: "PGW Set FQDN" O PgwFqdn<'a> 0 [],
         alternative_pgw_c_smf_ip_address: "Alternative PGW-C/SMF IP Address" O* IpAddress<'a> 0 [],
         alternative_pgw_c_smf_fqdn: "Alternative PGW-C/SMF FQDN" O* PgwFqdn<'a> 1 [],
@@ -465,7 +465,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Create Bearer Response (TS 29.274, Table 7.2.4-1).
-    message CreateBearerResponse = 96, "Create Bearer Response", "7.2.4-1" {
+    message CreateBearerResponse = 96, "Create Bearer Response", "Table 7.2.4-1" {
         cause: "Cause" M Cause 0 [],
         bearer_contexts: "Bearer Contexts" M* BearerContextInCreateBearerResponse<'a> 0 [],
         recovery: "Recovery" C Recovery 0 [],
@@ -493,7 +493,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Create Bearer Response (TS 29.274, Table 7.2.4-2).
-    group BearerContextInCreateBearerResponse = 93, "Bearer Context", "7.2.4-2" {
+    group BearerContextInCreateBearerResponse = 93, "Bearer Context", "Table 7.2.4-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
         s1_u_enodeb_f_teid: "S1-U eNodeB F-TEID" C FTeid 0 [],
@@ -516,7 +516,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Create Bearer Response (TS 29.274, Table 7.2.4-3).
-    group OverloadControlInformationInCreateBearerResponse = 180, "Overload Control Information", "7.2.4-3" {
+    group OverloadControlInformationInCreateBearerResponse = 180, "Overload Control Information", "Table 7.2.4-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -525,7 +525,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Resource Command (TS 29.274, Table 7.2.5-1).
-    message BearerResourceCommand = 68, "Bearer Resource Command", "7.2.5-1" {
+    message BearerResourceCommand = 68, "Bearer Resource Command", "Table 7.2.5-1" {
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" M Ebi 0 [],
         procedure_transaction_id: "Procedure Transaction Id (PTI)" M ProcedureTransactionId<'a> 0 [],
         flow_quality_of_service: "Flow Quality of Service (Flow QoS)" C FlowQualityOfService<'a> 0 [],
@@ -550,7 +550,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Bearer Resource Command (TS 29.274, Table 7.2.5-2).
-    group OverloadControlInformationInBearerResourceCommand = 180, "Overload Control Information", "7.2.5-2" {
+    group OverloadControlInformationInBearerResourceCommand = 180, "Overload Control Information", "Table 7.2.5-2" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -559,7 +559,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Resource Failure Indication (TS 29.274, Table 7.2.6-1).
-    message BearerResourceFailureIndication = 69, "Bearer Resource Failure Indication", "7.2.6-1" {
+    message BearerResourceFailureIndication = 69, "Bearer Resource Failure Indication", "Table 7.2.6-1" {
         cause: "Cause" M Cause 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID" M Ebi 0 [],
         procedure_transaction_id: "Procedure Transaction ID (PTI)" M ProcedureTransactionId<'a> 0 [],
@@ -573,7 +573,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Bearer Resource Failure Indication (TS 29.274, Table 7.2.6-2).
-    group OverloadControlInformationInBearerResourceFailureIndication = 180, "Overload Control Information", "7.2.6-2" {
+    group OverloadControlInformationInBearerResourceFailureIndication = 180, "Overload Control Information", "Table 7.2.6-2" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -583,7 +583,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Modify Bearer Request (TS 29.274, Table 7.2.7-1).
-    message ModifyBearerRequest = 34, "Modify Bearer Request", "7.2.7-1" {
+    message ModifyBearerRequest = 34, "Modify Bearer Request", "Table 7.2.7-1" {
         me_identity: "ME Identity (MEI)" O Mei<'a> 0 [],
         user_location_information: "User Location Information (ULI)" CO Uli 0 [],
         serving_network: "Serving Network" CO ServingNetwork 0 [],
@@ -624,7 +624,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context to be modified within Modify Bearer Request (TS 29.274, Table 7.2.7-2).
-    group BearerContextToBeModifiedInModifyBearerRequest = 93, "Bearer Context", "7.2.7-2" {
+    group BearerContextToBeModifiedInModifyBearerRequest = 93, "Bearer Context", "Table 7.2.7-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         s1_enodeb_f_teid: "S1 eNodeB F-TEID" C FTeid 0 [],
         s5_8_u_sgw_f_teid: "S5/8-U SGW F-TEID" C FTeid 1 [],
@@ -636,14 +636,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context to be removed within Modify Bearer Request (TS 29.274, Table 7.2.7-3).
-    group BearerContextToBeRemovedInModifyBearerRequest = 93, "Bearer Context", "7.2.7-3" {
+    group BearerContextToBeRemovedInModifyBearerRequest = 93, "Bearer Context", "Table 7.2.7-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Overload Control Information within Modify Bearer Request (TS 29.274, Table 7.2.7-4).
-    group OverloadControlInformationInModifyBearerRequest = 180, "Overload Control Information", "7.2.7-4" {
+    group OverloadControlInformationInModifyBearerRequest = 180, "Overload Control Information", "Table 7.2.7-4" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -652,7 +652,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Modify Bearer Response (TS 29.274, Table 7.2.8-1).
-    message ModifyBearerResponse = 35, "Modify Bearer Response", "7.2.8-1" {
+    message ModifyBearerResponse = 35, "Modify Bearer Response", "Table 7.2.8-1" {
         cause: "Cause" M Cause 0 [],
         msisdn: "MSISDN" C Msisdn<'a> 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID" C Ebi 0 [],
@@ -684,7 +684,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context modified within Modify Bearer Response (TS 29.274, Table 7.2.8-2).
-    group BearerContextModifiedInModifyBearerResponse = 93, "Bearer Context", "7.2.8-2" {
+    group BearerContextModifiedInModifyBearerResponse = 93, "Bearer Context", "Table 7.2.8-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
         s1_u_sgw_f_teid: "S1-U SGW F-TEID" C FTeid 0 [],
@@ -698,7 +698,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context marked for removal within Modify Bearer Response (TS 29.274, Table 7.2.8-3).
-    group BearerContextMarkedForRemovalInModifyBearerResponse = 93, "Bearer Context", "7.2.8-3" {
+    group BearerContextMarkedForRemovalInModifyBearerResponse = 93, "Bearer Context", "Table 7.2.8-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
     }
@@ -706,7 +706,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Modify Bearer Response (TS 29.274, Table 7.2.8-4).
-    group LoadControlInformationInModifyBearerResponse = 181, "Load Control Information", "7.2.8-4" {
+    group LoadControlInformationInModifyBearerResponse = 181, "Load Control Information", "Table 7.2.8-4" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
         list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
@@ -715,7 +715,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Modify Bearer Response (TS 29.274, Table 7.2.8-5).
-    group OverloadControlInformationInModifyBearerResponse = 180, "Overload Control Information", "7.2.8-5" {
+    group OverloadControlInformationInModifyBearerResponse = 180, "Overload Control Information", "Table 7.2.8-5" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -725,7 +725,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Change Info within Modify Bearer Response (TS 29.274, Table 7.2.8-6).
-    group PgwChangeInfoInModifyBearerResponse = 214, "PGW Change Info", "7.2.8-6" {
+    group PgwChangeInfoInModifyBearerResponse = 214, "PGW Change Info", "Table 7.2.8-6" {
         pgw_set_fqdn: "PGW Set FQDN" C PgwFqdn<'a> 0 [],
         alternative_pgw_c_smf_ip_address: "Alternative PGW-C/SMF IP Address" C* IpAddress<'a> 0 [],
         alternative_pgw_c_smf_fqdn: "Alternative PGW-C/SMF FQDN" C* PgwFqdn<'a> 1 [],
@@ -735,7 +735,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete Session Request (TS 29.274, Table 7.2.9.1-1).
-    message DeleteSessionRequest = 36, "Delete Session Request", "7.2.9.1-1" {
+    message DeleteSessionRequest = 36, "Delete Session Request", "Table 7.2.9.1-1" {
         cause: "Cause" CO Cause 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" C Ebi 0 [],
         user_location_information: "User Location Information (ULI)" CO Uli 0 [],
@@ -764,7 +764,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Delete Session Request (TS 29.274, Table 7.2.9.1-2).
-    group OverloadControlInformationInDeleteSessionRequest = 180, "Overload Control Information", "7.2.9.1-2" {
+    group OverloadControlInformationInDeleteSessionRequest = 180, "Overload Control Information", "Table 7.2.9.1-2" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -773,7 +773,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete Bearer Request (TS 29.274, Table 7.2.9.2-1).
-    message DeleteBearerRequest = 99, "Delete Bearer Request", "7.2.9.2-1" {
+    message DeleteBearerRequest = 99, "Delete Bearer Request", "Table 7.2.9.2-1" {
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" CO* Ebi 0 [],
         eps_bearer_ids: "EPS Bearer IDs" C* Ebi 1 [],
         failed_bearer_contexts: "Failed Bearer Contexts" O BearerContextInDeleteBearerRequest<'a> 0 [],
@@ -798,7 +798,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Delete Bearer Request (TS 29.274, Table 7.2.9.2-2).
-    group BearerContextInDeleteBearerRequest = 93, "Bearer Context", "7.2.9.2-2" {
+    group BearerContextInDeleteBearerRequest = 93, "Bearer Context", "Table 7.2.9.2-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
     }
@@ -806,7 +806,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Delete Bearer Request (TS 29.274, Table 7.2.9.2-3).
-    group LoadControlInformationInDeleteBearerRequest = 181, "Load Control Information", "7.2.9.2-3" {
+    group LoadControlInformationInDeleteBearerRequest = 181, "Load Control Information", "Table 7.2.9.2-3" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
         list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
@@ -815,7 +815,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Delete Bearer Request (TS 29.274, Table 7.2.9.2-4).
-    group OverloadControlInformationInDeleteBearerRequest = 180, "Overload Control Information", "7.2.9.2-4" {
+    group OverloadControlInformationInDeleteBearerRequest = 180, "Overload Control Information", "Table 7.2.9.2-4" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -825,7 +825,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Change Info within Delete Bearer Request (TS 29.274, Table 7.2.9.2-5).
-    group PgwChangeInfoInDeleteBearerRequest = 214, "PGW Change Info", "7.2.9.2-5" {
+    group PgwChangeInfoInDeleteBearerRequest = 214, "PGW Change Info", "Table 7.2.9.2-5" {
         pgw_set_fqdn: "PGW Set FQDN" O PgwFqdn<'a> 0 [],
         alternative_pgw_c_smf_ip_address: "Alternative PGW-C/SMF IP Address" O* IpAddress<'a> 0 [],
         alternative_pgw_c_smf_fqdn: "Alternative PGW-C/SMF FQDN" O* PgwFqdn<'a> 1 [],
@@ -840,7 +840,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete Session Response (TS 29.274, Table 7.2.10.1-1).
-    message DeleteSessionResponse = 37, "Delete Session Response", "7.2.10.1-1" {
+    message DeleteSessionResponse = 37, "Delete Session Response", "Table 7.2.10.1-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" C Recovery 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
@@ -857,7 +857,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Delete Session Response (TS 29.274, Table 7.2.10.1-2).
-    group LoadControlInformationInDeleteSessionResponse = 181, "Load Control Information", "7.2.10.1-2" {
+    group LoadControlInformationInDeleteSessionResponse = 181, "Load Control Information", "Table 7.2.10.1-2" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
         list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
@@ -866,7 +866,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Delete Session Response (TS 29.274, Table 7.2.10.1-3).
-    group OverloadControlInformationInDeleteSessionResponse = 180, "Overload Control Information", "7.2.10.1-3" {
+    group OverloadControlInformationInDeleteSessionResponse = 180, "Overload Control Information", "Table 7.2.10.1-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -876,7 +876,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete Bearer Response (TS 29.274, Table 7.2.10.2-1).
-    message DeleteBearerResponse = 100, "Delete Bearer Response", "7.2.10.2-1" {
+    message DeleteBearerResponse = 100, "Delete Bearer Response", "Table 7.2.10.2-1" {
         cause: "Cause" M Cause 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" CO* Ebi 0 [],
         bearer_contexts: "Bearer Contexts" C* BearerContextInDeleteBearerResponse<'a> 0 [],
@@ -907,7 +907,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Delete Bearer Response (TS 29.274, Table 7.2.10.2-2).
-    group BearerContextInDeleteBearerResponse = 93, "Bearer Context", "7.2.10.2-2" {
+    group BearerContextInDeleteBearerResponse = 93, "Bearer Context", "Table 7.2.10.2-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
@@ -918,7 +918,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Delete Bearer Response (TS 29.274, Table 7.2.10.2-3).
-    group OverloadControlInformationInDeleteBearerResponse = 180, "Overload Control Information", "7.2.10.2-3" {
+    group OverloadControlInformationInDeleteBearerResponse = 180, "Overload Control Information", "Table 7.2.10.2-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -927,7 +927,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Downlink Data Notification (TS 29.274, Table 7.2.11.1-1).
-    message DownlinkDataNotification = 176, "Downlink Data Notification", "7.2.11.1-1" {
+    message DownlinkDataNotification = 176, "Downlink Data Notification", "Table 7.2.11.1-1" {
         cause: "Cause" CO Cause 0 [],
         eps_bearer_id: "EPS Bearer ID" CO* Ebi 0 [],
         allocation_retention_priority: "Allocation/Retention Priority" CO Arp 0 [],
@@ -943,7 +943,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Downlink Data Notification (TS 29.274, Table 7.2.11.1-2).
-    group LoadControlInformationInDownlinkDataNotification = 181, "Load Control Information", "7.2.11.1-2" {
+    group LoadControlInformationInDownlinkDataNotification = 181, "Load Control Information", "Table 7.2.11.1-2" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
     }
@@ -951,7 +951,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Downlink Data Notification (TS 29.274, Table 7.2.11.1-3).
-    group OverloadControlInformationInDownlinkDataNotification = 180, "Overload Control Information", "7.2.11.1-3" {
+    group OverloadControlInformationInDownlinkDataNotification = 180, "Overload Control Information", "Table 7.2.11.1-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -960,7 +960,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Downlink Data Notification Acknowledge (TS 29.274, Table 7.2.11.2-1).
-    message DownlinkDataNotificationAcknowledge = 177, "Downlink Data Notification Acknowledge", "7.2.11.2-1" {
+    message DownlinkDataNotificationAcknowledge = 177, "Downlink Data Notification Acknowledge", "Table 7.2.11.2-1" {
         cause: "Cause" M Cause 0 [],
         data_notification_delay: "Data Notification Delay" C DelayValue 0 [],
         recovery: "Recovery" C Recovery 0 [],
@@ -973,7 +973,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Downlink Data Notification Failure Indication (TS 29.274, Table 7.2.11.3-1).
-    message DownlinkDataNotificationFailureIndication = 70, "Downlink Data Notification Failure Indication", "7.2.11.3-1" {
+    message DownlinkDataNotificationFailureIndication = 70, "Downlink Data Notification Failure Indication", "Table 7.2.11.3-1" {
         cause: "Cause" M Cause 0 [],
         originating_node: "Originating Node" CO NodeType 0 [],
         imsi: "IMSI" CO Imsi<'a> 0 [],
@@ -982,13 +982,13 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Delete Indirect Data Forwarding Tunnel Request (TS 29.274, Table 7.2.12-1).
-    message DeleteIndirectDataForwardingTunnelRequest = 168, "Delete Indirect Data Forwarding Tunnel Request", "7.2.12-1" {
+    message DeleteIndirectDataForwardingTunnelRequest = 168, "Delete Indirect Data Forwarding Tunnel Request", "Table 7.2.12-1" {
     }
 }
 
 gtpv2c_table! {
     /// Information Element in Delete Indirect Data Forwarding Tunnel Response (TS 29.274, Table 7.2.13-1).
-    message DeleteIndirectDataForwardingTunnelResponse = 169, "Delete Indirect Data Forwarding Tunnel Response", "7.2.13-1" {
+    message DeleteIndirectDataForwardingTunnelResponse = 169, "Delete Indirect Data Forwarding Tunnel Response", "Table 7.2.13-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" C Recovery 0 [],
     }
@@ -996,7 +996,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Modify Bearer Command (TS 29.274, Table 7.2.14.1-1).
-    message ModifyBearerCommand = 64, "Modify Bearer Command", "7.2.14.1-1" {
+    message ModifyBearerCommand = 64, "Modify Bearer Command", "Table 7.2.14.1-1" {
         apn_aggregate_maximum_bit_rate: "APN-Aggregate Maximum Bit Rate (APN-AMBR)" M Ambr 0 [],
         bearer_context: "Bearer Context" M BearerContextInModifyBearerCommand<'a> 0 [],
         mme_s4_sgsn_s_overload_control_information: "MME/S4-SGSN's Overload Control Information" O OverloadControlInformationInModifyBearerCommand<'a> 0 [],
@@ -1008,7 +1008,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Modify Bearer Command (TS 29.274, Table 7.2.14.1-2).
-    group BearerContextInModifyBearerCommand = 93, "Bearer Context", "7.2.14.1-2" {
+    group BearerContextInModifyBearerCommand = 93, "Bearer Context", "Table 7.2.14.1-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         bearer_level_qos: "Bearer Level QoS" CO BearerLevelQualityOfService 0 [],
     }
@@ -1016,7 +1016,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Modify Bearer Command (TS 29.274, Table 7.2.14-3).
-    group OverloadControlInformationInModifyBearerCommand = 180, "Overload Control Information", "7.2.14-3" {
+    group OverloadControlInformationInModifyBearerCommand = 180, "Overload Control Information", "Table 7.2.14-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1025,7 +1025,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Modify Bearer Failure Indication (TS 29.274, Table 7.2.14.2-1).
-    message ModifyBearerFailureIndication = 65, "Modify Bearer Failure Indication", "7.2.14.2-1" {
+    message ModifyBearerFailureIndication = 65, "Modify Bearer Failure Indication", "Table 7.2.14.2-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" C Recovery 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1036,7 +1036,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Modify Bearer Failure Indication (TS 29.274, Table 7.2.14-2).
-    group OverloadControlInformationInModifyBearerFailureIndication = 180, "Overload Control Information", "7.2.14-2" {
+    group OverloadControlInformationInModifyBearerFailureIndication = 180, "Overload Control Information", "Table 7.2.14-2" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1046,7 +1046,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Update Bearer Request (TS 29.274, Table 7.2.15-1).
-    message UpdateBearerRequest = 97, "Update Bearer Request", "7.2.15-1" {
+    message UpdateBearerRequest = 97, "Update Bearer Request", "Table 7.2.15-1" {
         bearer_contexts: "Bearer Contexts" M* BearerContextInUpdateBearerRequest<'a> 0 [],
         procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId<'a> 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
@@ -1071,7 +1071,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Update Bearer Request (TS 29.274, Table 7.2.15-2).
-    group BearerContextInUpdateBearerRequest = 93, "Bearer Context", "7.2.15-2" {
+    group BearerContextInUpdateBearerRequest = 93, "Bearer Context", "Table 7.2.15-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         tft: "TFT" C EpsBearerLevelTrafficFlowTemplate<'a> 0 [],
         bearer_level_qos: "Bearer Level QoS" C BearerLevelQualityOfService 0 [],
@@ -1085,7 +1085,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Update Bearer Request (TS 29.274, Table 7.2.15-3).
-    group LoadControlInformationInUpdateBearerRequest = 181, "Load Control Information", "7.2.15-3" {
+    group LoadControlInformationInUpdateBearerRequest = 181, "Load Control Information", "Table 7.2.15-3" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
         list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
@@ -1094,7 +1094,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Update Bearer Request (TS 29.274, Table 7.2.15-4).
-    group OverloadControlInformationInUpdateBearerRequest = 180, "Overload Control Information", "7.2.15-4" {
+    group OverloadControlInformationInUpdateBearerRequest = 180, "Overload Control Information", "Table 7.2.15-4" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1104,7 +1104,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Change Info within Update Bearer Request (TS 29.274, Table 7.2.15-5).
-    group PgwChangeInfoInUpdateBearerRequest = 214, "PGW Change Info", "7.2.15-5" {
+    group PgwChangeInfoInUpdateBearerRequest = 214, "PGW Change Info", "Table 7.2.15-5" {
         pgw_set_fqdn: "PGW Set FQDN" O PgwFqdn<'a> 0 [],
         alternative_pgw_c_smf_ip_address: "Alternative PGW-C/SMF IP Address" O* IpAddress<'a> 0 [],
         alternative_pgw_c_smf_fqdn: "Alternative PGW-C/SMF FQDN" O* PgwFqdn<'a> 1 [],
@@ -1119,7 +1119,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Update Bearer Response (TS 29.274, Table 7.2.16-1).
-    message UpdateBearerResponse = 98, "Update Bearer Response", "7.2.16-1" {
+    message UpdateBearerResponse = 98, "Update Bearer Response", "Table 7.2.16-1" {
         cause: "Cause" M Cause 0 [],
         bearer_contexts: "Bearer Contexts" M* BearerContextInUpdateBearerResponse<'a> 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
@@ -1148,7 +1148,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Update Bearer Response (TS 29.274, Table 7.2.16-2).
-    group BearerContextInUpdateBearerResponse = 93, "Bearer Context", "7.2.16-2" {
+    group BearerContextInUpdateBearerResponse = 93, "Bearer Context", "Table 7.2.16-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
         s4_u_sgsn_f_teid: "S4-U SGSN F-TEID" C FTeid 0 [],
@@ -1161,7 +1161,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Update Bearer Response (TS 29.274, Table 7.2.16-3).
-    group OverloadControlInformationInUpdateBearerResponse = 180, "Overload Control Information", "7.2.16-3" {
+    group OverloadControlInformationInUpdateBearerResponse = 180, "Overload Control Information", "Table 7.2.16-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1170,7 +1170,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete Bearer Command (TS 29.274, Table 7.2.17.1-1).
-    message DeleteBearerCommand = 66, "Delete Bearer Command", "7.2.17.1-1" {
+    message DeleteBearerCommand = 66, "Delete Bearer Command", "Table 7.2.17.1-1" {
         bearer_contexts: "Bearer Contexts" M* BearerContextInDeleteBearerCommand<'a> 0 [],
         user_location_information: "User Location Information (ULI)" CO Uli 0 [],
         uli_timestamp: "ULI Timestamp" CO UliTimestamp<'a> 0 [],
@@ -1185,7 +1185,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Delete Bearer Command (TS 29.274, Table 7.2.17.1-2).
-    group BearerContextInDeleteBearerCommand = 93, "Bearer Context", "7.2.17.1-2" {
+    group BearerContextInDeleteBearerCommand = 93, "Bearer Context", "Table 7.2.17.1-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         bearer_flags: "Bearer Flags" CO BearerFlags 0 [],
         ran_nas_release_cause: "RAN/NAS Release Cause" CO* RanNasCause<'a> 0 [],
@@ -1194,7 +1194,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Delete Bearer Command (TS 29.274, Table 7.2.17.1-3).
-    group OverloadControlInformationInDeleteBearerCommand = 180, "Overload Control Information", "7.2.17.1-3" {
+    group OverloadControlInformationInDeleteBearerCommand = 180, "Overload Control Information", "Table 7.2.17.1-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1203,7 +1203,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete Bearer Failure Indication (TS 29.274, Table 7.2.17.2-1).
-    message DeleteBearerFailureIndication = 67, "Delete Bearer Failure Indication", "7.2.17.2-1" {
+    message DeleteBearerFailureIndication = 67, "Delete Bearer Failure Indication", "Table 7.2.17.2-1" {
         cause: "Cause" M Cause 0 [],
         bearer_context: "Bearer Context" M* BearerContextInDeleteBearerFailureIndication<'a> 0 [],
         recovery: "Recovery" C Recovery 0 [],
@@ -1215,7 +1215,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Delete Bearer Failure Indication (TS 29.274, Table 7.2.17.2-2).
-    group BearerContextInDeleteBearerFailureIndication = 93, "Bearer Context", "7.2.17.2-2" {
+    group BearerContextInDeleteBearerFailureIndication = 93, "Bearer Context", "Table 7.2.17.2-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
     }
@@ -1223,7 +1223,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Delete Bearer Failure Indication (TS 29.274, Table 7.2.17-3).
-    group OverloadControlInformationInDeleteBearerFailureIndication = 180, "Overload Control Information", "7.2.17-3" {
+    group OverloadControlInformationInDeleteBearerFailureIndication = 180, "Overload Control Information", "Table 7.2.17-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1233,7 +1233,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Create Indirect Data Forwarding Tunnel Request (TS 29.274, Table 7.2.18-1).
-    message CreateIndirectDataForwardingTunnelRequest = 166, "Create Indirect Data Forwarding Tunnel Request", "7.2.18-1" {
+    message CreateIndirectDataForwardingTunnelRequest = 166, "Create Indirect Data Forwarding Tunnel Request", "Table 7.2.18-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         me_identity: "ME Identity (MEI)" C Mei<'a> 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1245,7 +1245,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Create Indirect Data Forwarding Tunnel Request (TS 29.274, Table 7.2.18-2).
-    group BearerContextInCreateIndirectDataForwardingTunnelRequest = 93, "Bearer Context", "7.2.18-2" {
+    group BearerContextInCreateIndirectDataForwardingTunnelRequest = 93, "Bearer Context", "Table 7.2.18-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         enodeb_f_teid_for_dl_data_forwarding: "eNodeB F-TEID for DL data forwarding" CO FTeid 0 [],
         sgw_upf_f_teid_for_dl_data_forwarding: "SGW/UPF F-TEID for DL data forwarding" CO FTeid 1 [],
@@ -1259,7 +1259,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Create Indirect Data Forwarding Tunnel Response (TS 29.274, Table 7.2.19-1).
-    message CreateIndirectDataForwardingTunnelResponse = 167, "Create Indirect Data Forwarding Tunnel Response", "7.2.19-1" {
+    message CreateIndirectDataForwardingTunnelResponse = 167, "Create Indirect Data Forwarding Tunnel Response", "Table 7.2.19-1" {
         cause: "Cause" M Cause 0 [],
         sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" C FTeid 0 [],
         bearer_contexts: "Bearer Contexts" M* BearerContextInCreateIndirectDataForwardingTunnelResponse<'a> 0 [],
@@ -1269,7 +1269,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Create Indirect Data Forwarding Tunnel Response (TS 29.274, Table 7.2.19-2).
-    group BearerContextInCreateIndirectDataForwardingTunnelResponse = 93, "Bearer Context", "7.2.19-2" {
+    group BearerContextInCreateIndirectDataForwardingTunnelResponse = 93, "Bearer Context", "Table 7.2.19-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
         s1_u_sgw_f_teid_for_dl_data_forwarding: "S1-U SGW F-TEID for DL data forwarding" C FTeid 0 [],
@@ -1283,7 +1283,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Release Access Bearers Request (TS 29.274, Table 7.2.21-1).
-    message ReleaseAccessBearersRequest = 170, "Release Access Bearers Request", "7.2.21-1" {
+    message ReleaseAccessBearersRequest = 170, "Release Access Bearers Request", "Table 7.2.21-1" {
         list_of_rabs: "List of RABs" C* Ebi 0 [],
         originating_node: "Originating Node" CO NodeType 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1294,7 +1294,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Release Access Bearers Response (TS 29.274, Table 7.2.22-1).
-    message ReleaseAccessBearersResponse = 171, "Release Access Bearers Response", "7.2.22-1" {
+    message ReleaseAccessBearersResponse = 171, "Release Access Bearers Response", "Table 7.2.22-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" O Recovery 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1305,7 +1305,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Release Access Bearers Response (TS 29.274, Table 7.2.22-2).
-    group LoadControlInformationInReleaseAccessBearersResponse = 181, "Load Control Information", "7.2.22-2" {
+    group LoadControlInformationInReleaseAccessBearersResponse = 181, "Load Control Information", "Table 7.2.22-2" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
     }
@@ -1313,7 +1313,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Release Access Bearers Response (TS 29.274, Table 7.2.22-3).
-    group OverloadControlInformationInReleaseAccessBearersResponse = 180, "Overload Control Information", "7.2.22-3" {
+    group OverloadControlInformationInReleaseAccessBearersResponse = 180, "Overload Control Information", "Table 7.2.22-3" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1322,14 +1322,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Stop Paging Indication (TS 29.274, Table 7.2.23-1).
-    message StopPagingIndication = 73, "Stop Paging Indication", "7.2.23-1" {
+    message StopPagingIndication = 73, "Stop Paging Indication", "Table 7.2.23-1" {
         imsi: "IMSI" CO Imsi<'a> 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Modify Access Bearers Request (TS 29.274, Table 7.2.24-1).
-    message ModifyAccessBearersRequest = 211, "Modify Access Bearers Request", "7.2.24-1" {
+    message ModifyAccessBearersRequest = 211, "Modify Access Bearers Request", "Table 7.2.24-1" {
         indication_flags: "Indication Flags" C Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" C FTeid 0 [],
         delay_downlink_packet_notification_request: "Delay Downlink Packet Notification Request" C DelayValue 0 [],
@@ -1343,7 +1343,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context to be modified within Modify Access Bearers Request (TS 29.274, Table 7.2.24-2).
-    group BearerContextToBeModifiedInModifyAccessBearersRequest = 93, "Bearer Context", "7.2.24-2" {
+    group BearerContextToBeModifiedInModifyAccessBearersRequest = 93, "Bearer Context", "Table 7.2.24-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         s1_u_enodeb_f_teid: "S1-U eNodeB F-TEID" C FTeid 0 [],
         s11_u_mme_f_teid: "S11-U MME F-TEID" CO FTeid 1 [],
@@ -1352,14 +1352,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context to be removed within Modify Access Bearers Request (TS 29.274, Table 7.2.24-3).
-    group BearerContextToBeRemovedInModifyAccessBearersRequest = 93, "Bearer Context", "7.2.24-3" {
+    group BearerContextToBeRemovedInModifyAccessBearersRequest = 93, "Bearer Context", "Table 7.2.24-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Modify Access Bearers Response (TS 29.274, Table 7.2.25-1).
-    message ModifyAccessBearersResponse = 212, "Modify Access Bearers Response", "7.2.25-1" {
+    message ModifyAccessBearersResponse = 212, "Modify Access Bearers Response", "Table 7.2.25-1" {
         cause: "Cause" M Cause 0 [],
         bearer_contexts_modified: "Bearer Contexts modified" C* BearerContextModifiedInModifyAccessBearersResponse<'a> 0 [],
         bearer_contexts_marked_for_removal: "Bearer Contexts marked for removal" C* BearerContextMarkedForRemovalInModifyAccessBearersResponse<'a> 1 [],
@@ -1372,7 +1372,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context modified within Modify Access Bearers Response (TS 29.274, Table 7.2.25-2).
-    group BearerContextModifiedInModifyAccessBearersResponse = 93, "Bearer Context", "7.2.25-2" {
+    group BearerContextModifiedInModifyAccessBearersResponse = 93, "Bearer Context", "Table 7.2.25-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
         s1_u_sgw_f_teid: "S1-U SGW F-TEID" C FTeid 0 [],
@@ -1382,7 +1382,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context marked for removal within Modify Access Bearers Response (TS 29.274, Table 7.2.25-3).
-    group BearerContextMarkedForRemovalInModifyAccessBearersResponse = 93, "Bearer Context", "7.2.25-3" {
+    group BearerContextMarkedForRemovalInModifyAccessBearersResponse = 93, "Bearer Context", "Table 7.2.25-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         cause: "Cause" M Cause 0 [],
     }
@@ -1390,7 +1390,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Load Control Information within Modify Access Bearers Response (TS 29.274, Table 7.2.25-4).
-    group LoadControlInformationInModifyAccessBearersResponse = 181, "Load Control Information", "7.2.25-4" {
+    group LoadControlInformationInModifyAccessBearersResponse = 181, "Load Control Information", "Table 7.2.25-4" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
     }
@@ -1398,7 +1398,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Overload Control Information within Modify Access Bearers Response (TS 29.274, Table 7.2.25-5).
-    group OverloadControlInformationInModifyAccessBearersResponse = 180, "Overload Control Information", "7.2.25-5" {
+    group OverloadControlInformationInModifyAccessBearersResponse = 180, "Overload Control Information", "Table 7.2.25-5" {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
@@ -1407,7 +1407,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Remote UE Report Notification (TS 29.274, Table 7.2.26-1).
-    message RemoteUeReportNotification = 40, "Remote UE Report Notification", "7.2.26-1" {
+    message RemoteUeReportNotification = 40, "Remote UE Report Notification", "Table 7.2.26-1" {
         remote_ue_context_connected: "Remote UE Context Connected" C* RemoteUeContextConnectedInRemoteUeReportNotification<'a> 0 [],
         remote_ue_context_disconnected: "Remote UE Context Disconnected" C* RemoteUeContextDisconnectedInRemoteUeReportNotification<'a> 1 [],
     }
@@ -1415,7 +1415,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Remote UE Context Connected within Remote UE Report Notification (TS 29.274, Table 7.2.26-2).
-    group RemoteUeContextConnectedInRemoteUeReportNotification = 191, "Remote UE Context", "7.2.26-2" {
+    group RemoteUeContextConnectedInRemoteUeReportNotification = 191, "Remote UE Context", "Table 7.2.26-2" {
         remote_user_id: "Remote User ID" M RemoteUserId<'a> 0 [],
         remote_ue_ip_information: "Remote UE IP Information" M RemoteUeIpInformation<'a> 0 [],
     }
@@ -1423,21 +1423,21 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Remote UE Context Disconnected with Remote UE Report Notification (TS 29.274, Table 7.2.26-3).
-    group RemoteUeContextDisconnectedInRemoteUeReportNotification = 191, "Remote UE Context", "7.2.26-3" {
+    group RemoteUeContextDisconnectedInRemoteUeReportNotification = 191, "Remote UE Context", "Table 7.2.26-3" {
         remote_user_id: "Remote User ID" M RemoteUserId<'a> 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Remote UE Report Acknowledge (TS 29.274, Table 7.2.27-1).
-    message RemoteUeReportAcknowledge = 41, "Remote UE Report Acknowledge", "7.2.27-1" {
+    message RemoteUeReportAcknowledge = 41, "Remote UE Report Acknowledge", "Table 7.2.27-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Forward Relocation Request (TS 29.274, Table 7.3.1-1).
-    message ForwardRelocationRequest = 133, "Forward Relocation Request", "7.3.1-1" {
+    message ForwardRelocationRequest = 133, "Forward Relocation Request", "Table 7.3.1-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         sender_s_f_teid_for_control_plane: "Sender's F-TEID for Control Plane" M FTeid 0 [],
         mme_sgsn_amf_ue_eps_pdn_connections: "MME/SGSN/AMF UE EPS PDN Connections" C* MmeSgsnAmfUeEpsPdnConnectionsInForwardRelocationRequest<'a> 0 [],
@@ -1500,7 +1500,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MME/SGSN/AMF UE EPS PDN Connections within Forward Relocation Request (TS 29.274, Table 7.3.1-2).
-    group MmeSgsnAmfUeEpsPdnConnectionsInForwardRelocationRequest = 109, "PDN Connection", "7.3.1-2" {
+    group MmeSgsnAmfUeEpsPdnConnectionsInForwardRelocationRequest = 109, "PDN Connection", "Table 7.3.1-2" {
         apn: "APN" M Apn<'a> 0 [],
         apn_restriction: "APN Restriction" C ApnRestriction 0 [],
         selection_mode: "Selection Mode" CO SelectionMode 0 [],
@@ -1533,7 +1533,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within MME/SGSN/AMF UE EPS PDN Connections within Forward Relocation Request (TS 29.274, Table 7.3.1-3).
-    group BearerContextInMmeSgsnAmfUeEpsPdnConnectionsInForwardRelocationRequest = 93, "Bearer Context", "7.3.1-3" {
+    group BearerContextInMmeSgsnAmfUeEpsPdnConnectionsInForwardRelocationRequest = 93, "Bearer Context", "Table 7.3.1-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         tft: "TFT" C EpsBearerLevelTrafficFlowTemplate<'a> 0 [],
         sgw_s1_s4_s12_ip_address_and_teid_for_user_plane: "SGW S1/S4/S12 IP Address and TEID for user plane" M FTeid 0 [],
@@ -1548,7 +1548,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Remote UE Context Connected within MME/SGSN UE EPS PDN Connections within Forward Relocation Request (TS 29.274, Table 7.3.1-4).
-    group RemoteUeContextConnectedInMmeSgsnUeEpsPdnConnectionsInForwardRelocationRequest = 191, "Remote UE Context", "7.3.1-4" {
+    group RemoteUeContextConnectedInMmeSgsnUeEpsPdnConnectionsInForwardRelocationRequest = 191, "Remote UE Context", "Table 7.3.1-4" {
         remote_user_id: "Remote User ID" M RemoteUserId<'a> 0 [],
         remote_ue_ip_information: "Remote UE IP Information" M RemoteUeIpInformation<'a> 0 [],
     }
@@ -1556,7 +1556,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MME UE SCEF PDN Connections within Forward Relocation Request (TS 29.274, Table 7.3.1-5).
-    group MmeUeScefPdnConnectionsInForwardRelocationRequest = 195, "SCEF PDN Connection", "7.3.1-5" {
+    group MmeUeScefPdnConnectionsInForwardRelocationRequest = 195, "SCEF PDN Connection", "Table 7.3.1-5" {
         apn: "APN" M Apn<'a> 0 [],
         default_eps_bearer_id: "Default EPS Bearer ID" M Ebi 0 [],
         scef_id: "SCEF ID" M NodeIdentifier<'a> 0 [],
@@ -1565,7 +1565,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Subscribed V2X Information within Forward Relocation Request (TS 29.274, Table 7.3.1-6).
-    group SubscribedV2xInformationInForwardRelocationRequest = 208, "V2X Context", "7.3.1-6" {
+    group SubscribedV2xInformationInForwardRelocationRequest = 208, "V2X Context", "Table 7.3.1-6" {
         lte_v2x_services_authorized: "LTE V2X Services Authorized" C ServicesAuthorized<'a> 0 [],
         nr_v2x_services_authorized: "NR V2X Services Authorized" C ServicesAuthorized<'a> 1 [],
         lte_ue_sidelink_aggregate_maximum_bit_rate: "LTE UE Sidelink Aggregate Maximum Bit Rate" C BitRate<'a> 0 [],
@@ -1576,7 +1576,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PC5 QoS Parameters within Forward Relocation Request (TS 29.274, Table 7.3.1-7).
-    group Pc5QosParametersInForwardRelocationRequest = 209, "PC5 QoS Parameters", "7.3.1-7" {
+    group Pc5QosParametersInForwardRelocationRequest = 209, "PC5 QoS Parameters", "Table 7.3.1-7" {
         pc5_qos_flows: "PC5 QoS Flows" M* Pc5QosFlow<'a> 0 [],
         pc5_link_aggregated_bit_rates: "PC5 Link Aggregated Bit Rates" O BitRate<'a> 0 [],
     }
@@ -1584,7 +1584,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Change Info with Forward Relocation Request (TS 29.274, Table 7.3.1-8).
-    group PgwChangeInfoInForwardRelocationRequest = 214, "PGW Change Info", "7.3.1-8" {
+    group PgwChangeInfoInForwardRelocationRequest = 214, "PGW Change Info", "Table 7.3.1-8" {
         pgw_set_fqdn: "PGW Set FQDN" CO PgwFqdn<'a> 0 [],
         alternative_pgw_c_smf_ip_address: "Alternative PGW-C/SMF IP Address" CO* IpAddress<'a> 0 [],
         alternative_pgw_c_smf_fqdn: "Alternative PGW-C/SMF FQDN" CO* PgwFqdn<'a> 1 [],
@@ -1594,7 +1594,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Forward Relocation Response (TS 29.274, Table 7.3.2-1).
-    message ForwardRelocationResponse = 134, "Forward Relocation Response", "7.3.2-1" {
+    message ForwardRelocationResponse = 134, "Forward Relocation Response", "Table 7.3.2-1" {
         cause: "Cause" M Cause 0 [],
         sender_s_f_teid_for_control_plane: "Sender's F-TEID for Control Plane" C FTeid 0 [] if |s| accepted(&s.cause),
         indication_flags: "Indication Flags" C Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1625,7 +1625,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context (TS 29.274, Table 7.3.2-2).
-    group BearerContextT7_3_2_2 = 93, "Bearer Context", "7.3.2-2" {
+    group BearerContextT7_3_2_2 = 93, "Bearer Context", "Table 7.3.2-2" {
         eps_bearer_id: "EPS Bearer ID" C Ebi 0 [],
         packet_flow_id: "Packet Flow ID" C PacketFlowId<'a> 0 [],
         enodeb_gnodeb_f_teid_for_dl_data_forwarding: "eNodeB/gNodeB F-TEID for DL data forwarding" C FTeid 0 [],
@@ -1639,14 +1639,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Forward Relocation Complete Notification (TS 29.274, Table 7.3.3-1).
-    message ForwardRelocationCompleteNotification = 135, "Forward Relocation Complete Notification", "7.3.3-1" {
+    message ForwardRelocationCompleteNotification = 135, "Forward Relocation Complete Notification", "Table 7.3.3-1" {
         indication_flags: "Indication Flags" C Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
     }
 }
 
 gtpv2c_table! {
     /// Forward Relocation Complete Acknowledge (TS 29.274, Table 7.3.4-1).
-    message ForwardRelocationCompleteAcknowledge = 136, "Forward Relocation Complete Acknowledge", "7.3.4-1" {
+    message ForwardRelocationCompleteAcknowledge = 136, "Forward Relocation Complete Acknowledge", "Table 7.3.4-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" O Recovery 0 [],
         secondary_rat_usage_data_report: "Secondary RAT Usage Data Report" CO* SecondaryRatUsageDataReport<'a> 0 [],
@@ -1656,7 +1656,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Context Request (TS 29.274, Table 7.3.5-1).
-    message ContextRequest = 130, "Context Request", "7.3.5-1" {
+    message ContextRequest = 130, "Context Request", "Table 7.3.5-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         guti: "GUTI" CO Guti<'a> 0 [],
         routeing_area_identity: "Routeing Area Identity(RAI)" CO Uli 0 [],
@@ -1681,7 +1681,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Context Response (TS 29.274, Table 7.3.6-1).
-    message ContextResponse = 131, "Context Response", "7.3.6-1" {
+    message ContextResponse = 131, "Context Response", "Table 7.3.6-1" {
         cause: "Cause" M Cause 0 [],
         imsi: "IMSI" C Imsi<'a> 0 [],
         mme_sgsn_amf_ue_mm_context_gsm_triplets: "MME/SGSN/AMF UE MM Context (GSM Key and Triplets)" C MmContextGsmKeyAndTriplets<'a> 0 [],
@@ -1729,7 +1729,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MME/SGSN/AMF UE EPS PDN Connections within Context Response (TS 29.274, Table 7.3.6-2).
-    group MmeSgsnAmfUeEpsPdnConnectionsInContextResponse = 109, "PDN Connection", "7.3.6-2" {
+    group MmeSgsnAmfUeEpsPdnConnectionsInContextResponse = 109, "PDN Connection", "Table 7.3.6-2" {
         apn: "APN" M Apn<'a> 0 [],
         apn_restriction: "APN Restriction" C ApnRestriction 0 [],
         selection_mode: "Selection Mode" CO SelectionMode 0 [],
@@ -1762,7 +1762,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within MME/SGSN/AMF UE EPS PDN Connections within Context Response (TS 29.274, Table 7.3.6-3).
-    group BearerContextInMmeSgsnAmfUeEpsPdnConnectionsInContextResponse = 93, "Bearer Context", "7.3.6-3" {
+    group BearerContextInMmeSgsnAmfUeEpsPdnConnectionsInContextResponse = 93, "Bearer Context", "Table 7.3.6-3" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         tft: "TFT" C EpsBearerLevelTrafficFlowTemplate<'a> 0 [],
         sgw_s1_s4_s12_s11_ip_address_and_teid_for_user_plane: "SGW S1/S4/S12/S11 IP Address and TEID for user plane" C FTeid 0 [],
@@ -1776,7 +1776,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Remote UE Context Connected within MME/SGSN UE EPS PDN Connections within Context Response (TS 29.274, Table 7.3.6-4).
-    group RemoteUeContextConnectedInMmeSgsnUeEpsPdnConnectionsInContextResponse = 191, "Remote UE Context", "7.3.6-4" {
+    group RemoteUeContextConnectedInMmeSgsnUeEpsPdnConnectionsInContextResponse = 191, "Remote UE Context", "Table 7.3.6-4" {
         remote_user_id: "Remote User ID" M RemoteUserId<'a> 0 [],
         remote_ue_ip_information: "Remote UE IP Information" M RemoteUeIpInformation<'a> 0 [],
     }
@@ -1784,7 +1784,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MME/SGSN UE SCEF PDN Connections within Context Response (TS 29.274, Table 7.3.6-5).
-    group MmeSgsnUeScefPdnConnectionsInContextResponse = 195, "SCEF PDN Connection", "7.3.6-5" {
+    group MmeSgsnUeScefPdnConnectionsInContextResponse = 195, "SCEF PDN Connection", "Table 7.3.6-5" {
         apn: "APN" M Apn<'a> 0 [],
         default_eps_bearer_id: "Default EPS Bearer ID" M Ebi 0 [],
         scef_id: "SCEF ID" M NodeIdentifier<'a> 0 [],
@@ -1793,7 +1793,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Change Info with Context Response (TS 29.274, Table 7.3.6-6).
-    group PgwChangeInfoInContextResponse = 214, "PGW Change Info", "7.3.6-6" {
+    group PgwChangeInfoInContextResponse = 214, "PGW Change Info", "Table 7.3.6-6" {
         pgw_set_fqdn: "PGW Set FQDN" CO PgwFqdn<'a> 0 [],
         alternative_pgw_c_smf_ip_address: "Alternative PGW-C/SMF IP Address" CO* IpAddress<'a> 0 [],
         alternative_pgw_c_smf_fqdn: "Alternative PGW-C/SMF FQDN" CO* PgwFqdn<'a> 1 [],
@@ -1803,7 +1803,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Context Acknowledge (TS 29.274, Table 7.3.7-1).
-    message ContextAcknowledge = 132, "Context Acknowledge", "7.3.7-1" {
+    message ContextAcknowledge = 132, "Context Acknowledge", "Table 7.3.7-1" {
         cause: "Cause" M Cause 0 [],
         indication_flags: "Indication flags" C Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         forwarding_f_teid: "Forwarding F-TEID" CO FTeid 0 [],
@@ -1817,7 +1817,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Bearer Context within Context Acknowledge (TS 29.274, Table 7.3.7-2).
-    group BearerContextInContextAcknowledge = 93, "Bearer Context", "7.3.7-2" {
+    group BearerContextInContextAcknowledge = 93, "Bearer Context", "Table 7.3.7-2" {
         eps_bearer_id: "EPS Bearer ID" M Ebi 0 [],
         forwarding_f_teid: "Forwarding F-TEID" M FTeid 0 [],
     }
@@ -1825,7 +1825,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Identification Request (TS 29.274, Table 7.3.8-1).
-    message IdentificationRequest = 128, "Identification Request", "7.3.8-1" {
+    message IdentificationRequest = 128, "Identification Request", "Table 7.3.8-1" {
         guti: "GUTI" C Guti<'a> 0 [],
         routeing_area_identity: "Routeing Area Identity(RAI)" C Uli 0 [],
         packet_tmsi: "Packet TMSI(P-TMSI)" C PTmsi<'a> 0 [],
@@ -1840,7 +1840,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Identification Response (TS 29.274, Table 7.3.9-1).
-    message IdentificationResponse = 129, "Identification Response", "7.3.9-1" {
+    message IdentificationResponse = 129, "Identification Response", "Table 7.3.9-1" {
         cause: "Cause" M Cause 0 [],
         imsi: "IMSI" C Imsi<'a> 0 [],
         mme_sgsn_ue_mm_context_gsm_triplets: "MME/SGSN UE MM Context (GSM Key and Triplets)" C MmContextGsmKeyAndTriplets<'a> 0 [],
@@ -1860,7 +1860,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Forward Access Context Notification (TS 29.274, Table 7.3.10-1).
-    message ForwardAccessContextNotification = 137, "Forward Access Context Notification", "7.3.10-1" {
+    message ForwardAccessContextNotification = 137, "Forward Access Context Notification", "Table 7.3.10-1" {
         rab_contexts: "RAB Contexts" C* RabContext<'a> 0 [],
         source_rnc_pdcp_context_info: "Source RNC PDCP context Info" C SourceRncPdcpContextInfo<'a> 0 [],
         pdu_numbers: "PDU Numbers" C PduNumbers<'a> 0 [],
@@ -1871,14 +1871,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Forward Access Context Acknowledge (TS 29.274, Table 7.3.11-1).
-    message ForwardAccessContextAcknowledge = 138, "Forward Access Context Acknowledge", "7.3.11-1" {
+    message ForwardAccessContextAcknowledge = 138, "Forward Access Context Acknowledge", "Table 7.3.11-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Detach Notification (TS 29.274, Table 7.3.12-1).
-    message DetachNotification = 149, "Detach Notification", "7.3.12-1" {
+    message DetachNotification = 149, "Detach Notification", "Table 7.3.12-1" {
         cause: "Cause" M Cause 0 [],
         detach_type: "Detach Type" CO DetachType<'a> 0 [],
     }
@@ -1886,7 +1886,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Detach Acknowledge (TS 29.274, Table 7.3.13-1).
-    message DetachAcknowledge = 150, "Detach Acknowledge", "7.3.13-1" {
+    message DetachAcknowledge = 150, "Detach Acknowledge", "Table 7.3.13-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" O Recovery 0 [],
     }
@@ -1894,7 +1894,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Change Notification Request (TS 29.274, Table 7.3.14-1).
-    message ChangeNotificationRequest = 38, "Change Notification Request", "7.3.14-1" {
+    message ChangeNotificationRequest = 38, "Change Notification Request", "Table 7.3.14-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         me_identity: "ME Identity (MEI)" C Mei<'a> 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1912,7 +1912,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Change Notification Response (TS 29.274, Table 7.3.15-1).
-    message ChangeNotificationResponse = 39, "Change Notification Response", "7.3.15-1" {
+    message ChangeNotificationResponse = 39, "Change Notification Response", "Table 7.3.15-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         me_identity: "ME Identity (MEI)" C Mei<'a> 0 [],
         cause: "Cause" M Cause 0 [],
@@ -1924,7 +1924,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Relocation Cancel Request (TS 29.274, Table 7.3.16-1).
-    message RelocationCancelRequest = 139, "Relocation Cancel Request", "7.3.16-1" {
+    message RelocationCancelRequest = 139, "Relocation Cancel Request", "Table 7.3.16-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         me_identity: "ME Identity (MEI)" C Mei<'a> 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1934,14 +1934,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Relocation Cancel Response (TS 29.274, Table 7.3.17-1).
-    message RelocationCancelResponse = 140, "Relocation Cancel Response", "7.3.17-1" {
+    message RelocationCancelResponse = 140, "Relocation Cancel Response", "Table 7.3.17-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Configuration Transfer Tunnel Message (TS 29.274, Table 7.3.18-1).
-    message ConfigurationTransferTunnelMessage = 141, "Configuration Transfer Tunnel Message", "7.3.18-1" {
+    message ConfigurationTransferTunnelMessage = 141, "Configuration Transfer Tunnel Message", "Table 7.3.18-1" {
         e_utran_transparent_container_en_dc_container_inter_system_son_container: "E-UTRAN Transparent Container / EN-DC Container / Inter-system SON Container" M FContainer<'a> 0 [],
         target_enodeb_id_en_gnb_id_gnb_id: "Target eNodeB ID / en-gNB ID / gnB ID" M TargetIdentification<'a> 0 [],
         connected_target_enodeb_id: "Connected Target eNodeB ID" CO TargetIdentification<'a> 1 [],
@@ -1950,7 +1950,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// RAN Information Relay (TS 29.274, Table 7.3.19-1).
-    message RanInformationRelay = 152, "RAN Information Relay", "7.3.19-1" {
+    message RanInformationRelay = 152, "RAN Information Relay", "Table 7.3.19-1" {
         bss_container: "BSS Container" M FContainer<'a> 0 [],
         rim_routing_address: "RIM Routing Address" C TargetIdentification<'a> 0 [],
     }
@@ -1958,21 +1958,21 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// ISR Status Indication (TS 29.274, Table 7.3.20-1).
-    message IsrStatusIndication = 157, "ISR Status Indication", "7.3.20-1" {
+    message IsrStatusIndication = 157, "ISR Status Indication", "Table 7.3.20-1" {
         action_indication: "Action Indication" M ActionIndication<'a> 0 [],
     }
 }
 
 gtpv2c_table! {
     /// UE Registration Query Request (TS 29.274, Table 7.3.21-1).
-    message UeRegistrationQueryRequest = 158, "UE Registration Query Request", "7.3.21-1" {
+    message UeRegistrationQueryRequest = 158, "UE Registration Query Request", "Table 7.3.21-1" {
         imsi: "IMSI" M Imsi<'a> 0 [],
     }
 }
 
 gtpv2c_table! {
     /// UE Registration Query Response (TS 29.274, Table 7.3.22-1).
-    message UeRegistrationQueryResponse = 159, "UE Registration Query Response", "7.3.22-1" {
+    message UeRegistrationQueryResponse = 159, "UE Registration Query Response", "Table 7.3.22-1" {
         cause: "Cause" M Cause 0 [],
         imsi: "IMSI" M Imsi<'a> 0 [],
         selected_core_network_operator_identifier: "Selected Core Network Operator Identifier" M PlmnId<'a> 0 [],
@@ -1981,7 +1981,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Suspend Notification (TS 29.274, Table 7.4.1-1).
-    message SuspendNotification = 162, "Suspend Notification", "7.4.1-1" {
+    message SuspendNotification = 162, "Suspend Notification", "Table 7.4.1-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         routeing_area_identity: "Routeing Area Identity(RAI)" CO Uli 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" CO Ebi 0 [],
@@ -1996,14 +1996,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Suspend Acknowledge (TS 29.274, Table 7.4.2-1).
-    message SuspendAcknowledge = 163, "Suspend Acknowledge", "7.4.2-1" {
+    message SuspendAcknowledge = 163, "Suspend Acknowledge", "Table 7.4.2-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Information Element in Resume Notification (TS 29.274, Table 7.4.3-1).
-    message ResumeNotification = 164, "Resume Notification", "7.4.3-1" {
+    message ResumeNotification = 164, "Resume Notification", "Table 7.4.3-1" {
         imsi: "IMSI" M Imsi<'a> 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" CO Ebi 0 [],
         originating_node: "Originating Node" CO NodeType 0 [],
@@ -2013,14 +2013,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Resume Acknowledge (TS 29.274, Table 7.4.4-1).
-    message ResumeAcknowledge = 165, "Resume Acknowledge", "7.4.4-1" {
+    message ResumeAcknowledge = 165, "Resume Acknowledge", "Table 7.4.4-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Information Element in CS Paging Indication (TS 29.274, Table 7.4.5-1).
-    message CsPagingIndication = 151, "CS Paging Indication", "7.4.5-1" {
+    message CsPagingIndication = 151, "CS Paging Indication", "Table 7.4.5-1" {
         imsi: "IMSI" M Imsi<'a> 0 [],
         vlr_name: "VLR Name" M Fqdn<'a> 0 [],
         tmsi: "TMSI" O Tmsi<'a> 0 [],
@@ -2034,40 +2034,40 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Information Element in Alert MME Notification (TS 29.274, Table 7.4.6-1).
-    message AlertMmeNotification = 153, "Alert MME Notification", "7.4.6-1" {
+    message AlertMmeNotification = 153, "Alert MME Notification", "Table 7.4.6-1" {
     }
 }
 
 gtpv2c_table! {
     /// Alert MME Acknowledge (TS 29.274, Table 7.4.7-1).
-    message AlertMmeAcknowledge = 154, "Alert MME Acknowledge", "7.4.7-1" {
+    message AlertMmeAcknowledge = 154, "Alert MME Acknowledge", "Table 7.4.7-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Information Element in UE Activity Notification (TS 29.274, Table 7.4.8-1).
-    message UeActivityNotification = 155, "UE Activity Notification", "7.4.8-1" {
+    message UeActivityNotification = 155, "UE Activity Notification", "Table 7.4.8-1" {
     }
 }
 
 gtpv2c_table! {
     /// UE Activity Acknowledge (TS 29.274, Table 7.4.9-1).
-    message UeActivityAcknowledge = 156, "UE Activity Acknowledge", "7.4.9-1" {
+    message UeActivityAcknowledge = 156, "UE Activity Acknowledge", "Table 7.4.9-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Create Forwarding Tunnel Request (TS 29.274, Table 7.5.1-1).
-    message CreateForwardingTunnelRequest = 160, "Create Forwarding Tunnel Request", "7.5.1-1" {
+    message CreateForwardingTunnelRequest = 160, "Create Forwarding Tunnel Request", "Table 7.5.1-1" {
         s103_pdn_data_forwarding_info: "S103 PDN Data Forwarding Info" M* S103pdf<'a> 0 [],
     }
 }
 
 gtpv2c_table! {
     /// Create Forwarding Tunnel Response (TS 29.274, Table 7.5.2-1).
-    message CreateForwardingTunnelResponse = 161, "Create Forwarding Tunnel Response", "7.5.2-1" {
+    message CreateForwardingTunnelResponse = 161, "Create Forwarding Tunnel Response", "Table 7.5.2-1" {
         cause: "Cause" M Cause 0 [],
         s1_u_data_forwarding_info: "S1-U Data Forwarding Info" C* S1udf<'a> 0 [],
     }
@@ -2075,7 +2075,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete PDN Connection Set Request (TS 29.274, Table 7.9.1-1).
-    message DeletePdnConnectionSetRequest = 101, "Delete PDN Connection Set Request", "7.9.1-1" {
+    message DeletePdnConnectionSetRequest = 101, "Delete PDN Connection Set Request", "Table 7.9.1-1" {
         mme_fq_csid: "MME-FQ-CSID" C FqCsid 0 [],
         sgw_fq_csid: "SGW-FQ-CSID" C FqCsid 1 [],
         pgw_fq_csid: "PGW-FQ-CSID" C FqCsid 2 [],
@@ -2086,7 +2086,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Delete PDN Connection Set Response (TS 29.274, Table 7.9.2-1).
-    message DeletePdnConnectionSetResponse = 102, "Delete PDN Connection Set Response", "7.9.2-1" {
+    message DeletePdnConnectionSetResponse = 102, "Delete PDN Connection Set Response", "Table 7.9.2-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" CO Recovery 0 [],
     }
@@ -2094,7 +2094,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Update PDN Connection Set Request (TS 29.274, Table 7.9.3-1).
-    message UpdatePdnConnectionSetRequest = 200, "Update PDN Connection Set Request", "7.9.3-1" {
+    message UpdatePdnConnectionSetRequest = 200, "Update PDN Connection Set Request", "Table 7.9.3-1" {
         mme_fq_csid: "MME-FQ-CSID" C FqCsid 0 [],
         sgw_fq_csid: "SGW-FQ-CSID" C FqCsid 1 [],
     }
@@ -2102,7 +2102,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Update PDN Connection Set Response (TS 29.274, Table 7.9.4-1).
-    message UpdatePdnConnectionSetResponse = 201, "Update PDN Connection Set Response", "7.9.4-1" {
+    message UpdatePdnConnectionSetResponse = 201, "Update PDN Connection Set Response", "Table 7.9.4-1" {
         cause: "Cause" M Cause 0 [],
         pgw_fq_csid: "PGW-FQ-CSID" C FqCsid 0 [],
         recovery: "Recovery" CO Recovery 0 [],
@@ -2111,7 +2111,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Restart Notification (TS 29.274, Table 7.9.5-1).
-    message PgwRestartNotification = 179, "PGW Restart Notification", "7.9.5-1" {
+    message PgwRestartNotification = 179, "PGW Restart Notification", "Table 7.9.5-1" {
         pgw_s5_s8_ip_address_for_control_plane_or_pmip: "PGW S5/S8 IP Address for Control Plane or PMIP" M IpAddress<'a> 0 [],
         sgw_s11_s4_ip_address_for_control_plane: "SGW S11/S4 IP Address for Control Plane" M IpAddress<'a> 1 [],
         cause: "Cause" CO Cause 0 [],
@@ -2120,14 +2120,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Restart Notification Acknowledge (TS 29.274, Table 7.9.6-1).
-    message PgwRestartNotificationAcknowledge = 180, "PGW Restart Notification Acknowledge", "7.9.6-1" {
+    message PgwRestartNotificationAcknowledge = 180, "PGW Restart Notification Acknowledge", "Table 7.9.6-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
     /// PGW Downlink Triggering Notification (TS 29.274, Table 7.9.7-1).
-    message PgwDownlinkTriggeringNotification = 103, "PGW Downlink Triggering Notification", "7.9.7-1" {
+    message PgwDownlinkTriggeringNotification = 103, "PGW Downlink Triggering Notification", "Table 7.9.7-1" {
         imsi: "IMSI" M Imsi<'a> 0 [],
         mme_s4_sgsn_identifier: "MME/S4-SGSN identifier" C IpAddress<'a> 0 [],
         pgw_s5_f_teid_for_gtp_or_pmip_control_plane: "PGW S5 F-TEID for GTP or PMIP Control Plane" O FTeid 0 [],
@@ -2136,7 +2136,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// PGW Downlink Triggering Acknowledge (TS 29.274, Table 7.9.8-1).
-    message PgwDownlinkTriggeringAcknowledge = 104, "PGW Downlink Triggering Acknowledge", "7.9.8-1" {
+    message PgwDownlinkTriggeringAcknowledge = 104, "PGW Downlink Triggering Acknowledge", "Table 7.9.8-1" {
         cause: "Cause" M Cause 0 [],
         imsi: "IMSI" C Imsi<'a> 0 [],
         mme_s4_sgsn_identifier: "MME/S4-SGSN identifier" C IpAddress<'a> 0 [],
@@ -2145,7 +2145,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Trace Session Activation (TS 29.274, Table 7.12.1-1).
-    message TraceSessionActivation = 71, "Trace Session Activation", "7.12.1-1" {
+    message TraceSessionActivation = 71, "Trace Session Activation", "Table 7.12.1-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         trace_information: "Trace Information" M TraceInformation<'a> 0 [],
         me_identity: "ME Identity (MEI)" CO Mei<'a> 0 [],
@@ -2155,14 +2155,14 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// Trace Session Deactivation (TS 29.274, Table 7.12.2-1).
-    message TraceSessionDeactivation = 72, "Trace Session Deactivation", "7.12.2-1" {
+    message TraceSessionDeactivation = 72, "Trace Session Deactivation", "Table 7.12.2-1" {
         trace_reference: "Trace Reference" M TraceReference<'a> 0 [],
     }
 }
 
 gtpv2c_table! {
     /// MBMS Session Start Request (TS 29.274, Table 7.13.1-1).
-    message MbmsSessionStartRequest = 231, "MBMS Session Start Request", "7.13.1-1" {
+    message MbmsSessionStartRequest = 231, "MBMS Session Start Request", "Table 7.13.1-1" {
         sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" M FTeid 0 [],
         temporary_mobile_group_identity: "Temporary Mobile Group Identity (TMGI)" M Tmgi<'a> 0 [],
         mbms_session_duration: "MBMS Session Duration" M MbmsSessionDuration<'a> 0 [],
@@ -2182,7 +2182,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MBMS Session Start Response (TS 29.274, Table 7.13.2-1).
-    message MbmsSessionStartResponse = 232, "MBMS Session Start Response", "7.13.2-1" {
+    message MbmsSessionStartResponse = 232, "MBMS Session Start Response", "Table 7.13.2-1" {
         cause: "Cause" M Cause 0 [],
         sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" M FTeid 0 [],
         mbms_distribution_acknowledge: "MBMS Distribution Acknowledge" C MbmsDistributionAcknowledge<'a> 0 [],
@@ -2193,7 +2193,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MBMS Session Update Request (TS 29.274, Table 7.13.3-1).
-    message MbmsSessionUpdateRequest = 233, "MBMS Session Update Request", "7.13.3-1" {
+    message MbmsSessionUpdateRequest = 233, "MBMS Session Update Request", "Table 7.13.3-1" {
         mbms_service_area: "MBMS Service Area" C MbmsServiceArea<'a> 0 [],
         temporary_mobile_group_identity: "Temporary Mobile Group Identity (TMGI)" M Tmgi<'a> 0 [],
         sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" O FTeid 0 [],
@@ -2209,7 +2209,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MBMS Session Update Response (TS 29.274, Table 7.13.4-1).
-    message MbmsSessionUpdateResponse = 234, "MBMS Session Update Response", "7.13.4-1" {
+    message MbmsSessionUpdateResponse = 234, "MBMS Session Update Response", "Table 7.13.4-1" {
         cause: "Cause" M Cause 0 [],
         mbms_distribution_acknowledge: "MBMS Distribution Acknowledge" C MbmsDistributionAcknowledge<'a> 0 [],
         sn_u_sgsn_f_teid: "Sn-U SGSN F-TEID" C FTeid 0 [],
@@ -2219,7 +2219,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MBMS Session Stop Request (TS 29.274, Table 7.13.5-1).
-    message MbmsSessionStopRequest = 235, "MBMS Session Stop Request", "7.13.5-1" {
+    message MbmsSessionStopRequest = 235, "MBMS Session Stop Request", "Table 7.13.5-1" {
         mbms_flow_identifier: "MBMS Flow Identifier" C MbmsFlowIdentifier<'a> 0 [],
         mbms_data_transfer_stop: "MBMS Data Transfer Stop" CO AbsoluteTimeOfMbmsDataTransfer<'a> 0 [],
         mbms_flags: "MBMS Flags" CO MbmsFlags<'a> 0 [],
@@ -2228,7 +2228,7 @@ gtpv2c_table! {
 
 gtpv2c_table! {
     /// MBMS Session Stop Response (TS 29.274, Table 7.13.6-1).
-    message MbmsSessionStopResponse = 236, "MBMS Session Stop Response", "7.13.6-1" {
+    message MbmsSessionStopResponse = 236, "MBMS Session Stop Response", "Table 7.13.6-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" CO Recovery 0 [],
     }

@@ -61,20 +61,6 @@ impl oxirush_utils::fields::IntoOwned for RawIe<'_> {
 /// A [`RawIe`] that owns its octets, for a struct that keeps it.
 pub type OwnedRawIe = RawIe<'static>;
 
-/// Whether an IE of this type can hold a key or a password: an MM Context (types 103 to
-/// 108), an F-Container (118), a PCO (78, 163 and 197), a Complete Request Message (116), or
-/// a grouped IE that can contain one.
-pub(crate) fn holds_secret(ie_type: u16) -> bool {
-    if matches!(ie_type, 78 | 103..=108 | 116 | 118 | 163 | 197) {
-        return true;
-    }
-    let Some(info) = crate::registry::ie_type_info(ie_type) else {
-        return false;
-    };
-    let mut rows = info.tables.iter().flat_map(|table| table.rows.iter());
-    rows.any(|row| row.ie_type.0 != ie_type && holds_secret(row.ie_type.0))
-}
-
 impl core::fmt::Debug for RawIe<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         let mut debug = f.debug_struct("RawIe");
@@ -82,7 +68,7 @@ impl core::fmt::Debug for RawIe<'_> {
             .field("ie_type", &self.ie_type)
             .field("instance", &self.instance)
             .field("length", &self.length);
-        match holds_secret(self.ie_type) {
+        match oxirush_utils::tables::holds_secret::<crate::Gtpv2c>(self.ie_type) {
             true => debug.field("octets", &format_args!("{} octets", self.octets.len())),
             false => debug.field("octets", &self.octets),
         };

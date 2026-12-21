@@ -218,9 +218,13 @@ fn the_debug_of_an_ie_hides_a_password_and_a_key() {
         };
     }
     let pap = hex::decode("80c0230110010100100475736572067333637265740000").unwrap();
-    let marked = format!("{:?}", &b"s3cret"[..]);
-    let marked = marked.trim_matches(['[', ']']);
-    assert!(format!("{pap:?}").contains(marked));
+    let shows = |text: &str| {
+        // As text, as hexadecimal digits and as a list of numbers
+        let marks = ["s3c", "733363", "115, 51, 99"];
+        marks.iter().any(|mark| text.contains(mark))
+    };
+    assert!(shows(&format!("{pap:?}")));
+    assert!(shows(&format!("{:?}", RawIe::new(255, 0, &pap[..]))));
 
     let values = [
         (78, shown!(Pco, &pap)),
@@ -237,6 +241,12 @@ fn the_debug_of_an_ie_hides_a_password_and_a_key() {
     for (ie_type, value) in values {
         assert!(value.contains("(23 octets)"), "IE type {ie_type}: {value}");
         let kept = format!("{:?}", RawIe::new(ie_type, 0, &pap[..]));
-        assert!(!kept.contains(marked), "IE type {ie_type}: {kept}");
+        assert!(!shows(&kept), "IE type {ie_type}: {kept}");
+    }
+    // An MM Context with fields of their own, a Bearer Context and a PDN Connection, which
+    // can contain an F-Container
+    for ie_type in [107, 93, 109] {
+        let kept = format!("{:?}", RawIe::new(ie_type, 0, &pap[..]));
+        assert!(!shows(&kept), "IE type {ie_type}: {kept}");
     }
 }

@@ -168,10 +168,6 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
     fn placeable((ie_type, octet): (u16, u8), content: &[u8]) -> bool {
         !content.is_empty() && octet <= 0x0f && ie_type != 255
     }
-
-    fn holds_secret(ie_type: u16) -> bool {
-        ie::holds_secret(ie_type)
-    }
 }
 
 /// Why a message does not decode or encode, or does not have what you ask for.
