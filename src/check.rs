@@ -196,81 +196,62 @@ impl fmt::Display for Deviation {
         };
         match &self.kind {
             DeviationKind::MandatoryMissing { ie } => {
-                write!(f, "the mandatory {} is missing", name(*ie))
+                write!(f, "missing mandatory {}", name(*ie))
             }
             DeviationKind::MandatoryIncorrect { ie } => {
-                write!(f, "the mandatory {} does not decode", name(*ie))
+                write!(f, "invalid mandatory {}", name(*ie))
             }
             DeviationKind::ConditionalMissing { ie } => {
-                write!(f, "{} is missing where its condition holds", name(*ie))
+                write!(f, "missing conditional {}", name(*ie))
             }
             DeviationKind::ConditionalIncorrect { ie } => {
-                write!(f, "the conditional {} does not decode", name(*ie))
+                write!(f, "invalid conditional {}", name(*ie))
             }
             DeviationKind::NullLength { ie } => {
-                write!(
-                    f,
-                    "{} has a null length where it needs its value",
-                    name(*ie)
-                )
+                write!(f, "{} has no content", name(*ie))
             }
             DeviationKind::Incorrect { ie } => {
-                write!(f, "{} does not decode, and is taken as absent", name(*ie))
+                write!(f, "invalid {}, which the receiver ignores", name(*ie))
             }
             DeviationKind::Repeated { ie } => {
-                write!(
-                    f,
-                    "{} is present more times than its table allows",
-                    name(*ie)
-                )
+                write!(f, "repeated {}", name(*ie))
             }
-            DeviationKind::Unexpected { ie } => write!(f, "{} is no IE of this table", name(*ie)),
+            DeviationKind::Unexpected { ie } => write!(f, "unexpected {}", name(*ie)),
             DeviationKind::Excluded { ie } => {
-                write!(f, "{} is present but its condition is not met", name(*ie))
+                write!(f, "unexpected {}: its condition is not met", name(*ie))
             }
             DeviationKind::WithRejection { ie } => {
-                write!(f, "{} accompanies a rejection", name(*ie))
+                write!(f, "unexpected {} in a rejection", name(*ie))
             }
-            DeviationKind::InvalidLength { ie } => write!(
-                f,
-                "{} has a Length that is not the length of its content",
-                name(*ie)
-            ),
+            DeviationKind::InvalidLength { ie } => write!(f, "wrong Length of {}", name(*ie)),
             DeviationKind::FixedLength { ie, length } => {
-                write!(
-                    f,
-                    "{} has {length} octets, fewer than its fixed length",
-                    name(*ie)
-                )
+                write!(f, "{} too short: only {length} octets", name(*ie))
             }
             DeviationKind::UnknownType { ie } => {
-                write!(f, "IE type {} is in no table of Release 19", ie.0)
+                write!(f, "unknown IE type {}", ie.0)
             }
             DeviationKind::UnknownMessage { message_type } => {
-                write!(
-                    f,
-                    "message type {message_type} is in no table of Release 19"
-                )
+                write!(f, "unknown message type {message_type}")
             }
-            DeviationKind::SpareBits => write!(f, "spare bits are not zero"),
-            DeviationKind::SpareValue { value } => write!(f, "{value} is a spare value"),
-            DeviationKind::ReservedValue { value } => write!(f, "{value} is a reserved value"),
+            DeviationKind::SpareBits => write!(f, "spare bits are not 0"),
+            DeviationKind::SpareValue { value } => write!(f, "spare value {value}"),
+            DeviationKind::ReservedValue { value } => write!(f, "reserved value {value}"),
             DeviationKind::ReadAs { value, read } => {
-                write!(f, "{value} is no value to send, and is read as {read}")
+                write!(f, "value {value} must not be sent, and is read as {read}")
             }
             DeviationKind::Inconsistent { field } => {
                 write!(
                     f,
-                    "{field} disagrees with the flags or the other fields of its IE"
+                    "{field} does not match the flags or other fields of its IE"
                 )
             }
             DeviationKind::Rule(rule) => write!(f, "{rule}"),
         }?;
-        write!(f, " (TS 29.274 {}), at {}", self.clause, self.path)?;
+        write!(f, " (TS 29.274 {}", self.clause)?;
         if let Some(cause) = self.cause {
-            write!(f, ": the answer is \"{cause}\"")?;
+            write!(f, ", answered with \"{cause}\"")?;
         }
-        Ok(())
+        write!(f, ") at {}", self.path)
     }
 }
 

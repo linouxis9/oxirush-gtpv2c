@@ -65,7 +65,7 @@ const EXPECTED: &[(usize, &str)] = &[
     // it to 0 in each Downlink Data Notification Acknowledge
     (
         4,
-        "Downlink Data Notification Acknowledge: Delay Value accompanies a rejection (TS 29.274 6.1.1), at /gtpv2c/Data Notification Delay",
+        "Downlink Data Notification Acknowledge: unexpected Delay Value in a rejection (TS 29.274 6.1.1) at /gtpv2c/Data Notification Delay",
     ),
 ];
 

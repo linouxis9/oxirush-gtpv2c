@@ -191,7 +191,7 @@ impl<'a> Codec<'a> for Uli {
             found.push(Deviation::new(path, "8.21", DeviationKind::SpareBits));
         }
         if self.locations[RAI].is_some_and(|rai| rai.spare != 0) {
-            let rule = DeviationKind::Rule("octet c+6 of an RAI is not all 1's");
+            let rule = DeviationKind::Rule("invalid RAI: the bits of its last octet are not all 1");
             found.push(Deviation::new(path, "8.21.3", rule));
         }
     }

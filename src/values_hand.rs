@@ -140,7 +140,7 @@ impl<'a> Codec<'a> for Cause {
             found.push(Deviation::new(
                 path,
                 "8.4",
-                DeviationKind::Rule("the Length of the offending IE is not 0"),
+                DeviationKind::Rule("invalid offending IE: expected a Length of 0"),
             ));
         }
         // A Cause has 2 or 6 octets (§8.4).
@@ -148,7 +148,7 @@ impl<'a> Codec<'a> for Cause {
             found.push(Deviation::new(
                 path,
                 "8.4",
-                DeviationKind::Rule("a Cause of neither 2 nor 6 octets"),
+                DeviationKind::Rule("invalid length: expected 2 or 6 octets"),
             ));
         }
     }

@@ -316,8 +316,10 @@ fn check(
     }
     // Operations 2 and 6 have no packet filters. The others have at least one.
     match (operation, filters.is_empty()) {
-        (2 | 6, false) => found.push(rule("packet filters of an operation that has none")),
-        (1 | 3 | 4 | 5, true) => found.push(rule("no packet filter of an operation that has some")),
+        (2 | 6, false) => found.push(rule("unexpected packet filters: this operation has none")),
+        (1 | 3 | 4 | 5, true) => found.push(rule(
+            "missing packet filters: this operation needs at least 1",
+        )),
         _ => {}
     }
     let spare = filters.iter().any(|filter| match operation {
@@ -441,7 +443,7 @@ fn from_tree(
                     (None, Some(_)) => {
                         return Err(r.refuse(
                             oxirush_utils::tree::ErrorKind::Value,
-                            "contents without a precedence",
+                            "expected a precedence with the contents",
                         ));
                     }
                 };

@@ -371,34 +371,31 @@ impl<'a> Message<'a> {
         let path = known && is_path(message_type);
         let tunnel = known && !path;
         let wide = header.overflow().map(|(field, _)| match field {
-            "Version" => ("/header/Version", "a version of more than 3 bits"),
-            "Spare" => (
-                "/header/Spare",
-                "spare bits of octet 1 of more than their bits",
-            ),
+            "Version" => ("/header/Version", "version too large: expected at most 7"),
+            "Spare" => ("/header/Spare", "spare bits of octet 1 are too large"),
             "Sequence Number" => (
                 "/header/Sequence Number",
-                "a sequence number of more than 24 bits",
+                "sequence number too large: expected at most 16777215",
             ),
             "Message Priority" => (
                 "/header/Message Priority",
-                "a message priority of more than 4 bits",
+                "message priority too large: expected at most 15",
             ),
             _ => (
                 "/header/Spare octet",
-                "spare bits of the last octet of more than its bits",
+                "spare bits of the last octet are too large",
             ),
         });
         let (wide_field, too_wide) = wide.unwrap_or_default();
         #[rustfmt::skip]
         let rules = [
-            (header.version != 2, "/header/Version", "5.5.1", Rule("the version is not 2")),
+            (header.version != 2, "/header/Version", "5.5.1", Rule("invalid version: expected 2")),
             (wide.is_some(), wide_field, "5.5.1", Rule(too_wide)),
             (header.spare != 0, "/header/Spare", "5.5.1", DeviationKind::SpareBits),
             (header.spare_last != 0, "/header/Spare octet", "5.5.1", DeviationKind::SpareBits),
-            (path && header.teid.is_some(), "/header/TEID", "5.5.1", Rule("a message of path management has the T flag")),
-            (tunnel && header.teid.is_none(), "/header/TEID", "5.5.1", Rule("an EPC specific message has no TEID")),
-            (path && header.piggybacked, "/header/P", "5.5.1", Rule("a message of path management has the P flag")),
+            (path && header.teid.is_some(), "/header/TEID", "5.5.1", Rule("unexpected TEID: an Echo message or a Version Not Supported Indication has none")),
+            (tunnel && header.teid.is_none(), "/header/TEID", "5.5.1", Rule("missing TEID")),
+            (path && header.piggybacked, "/header/P", "5.5.1", Rule("unexpected P flag: this message cannot have it")),
         ];
         let broken = rules.into_iter().filter(|(broken, ..)| *broken);
         let mut found: Vec<Deviation> = broken
@@ -410,7 +407,7 @@ impl<'a> Message<'a> {
             .length
             .is_some_and(|length| usize::from(length) != after)
         {
-            let rule = Rule("a Message Length other than the octets after the first four");
+            let rule = Rule("wrong Message Length");
             let mut deviation = Deviation::new("/header/Message Length", "7.7.3", rule);
             deviation.cause = context.invalid_length();
             found.push(deviation);
@@ -496,7 +493,7 @@ pub(crate) mod forms {
                             Some(info) => Err(reading.refuse(
                                 tree::ErrorKind::Value,
                                 alloc::format!(
-                                    "message type {code} is the {}, which goes by its name",
+                                    "expected the name \"{}\", found its number {code}",
                                     info.name()
                                 ),
                             )),

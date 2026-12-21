@@ -626,12 +626,12 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
     fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
         let rule = |what| Deviation::new(path, "8.38", DeviationKind::Rule(what));
         if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
-            found.push(rule(
-                "the Security Mode of an EPS security context is not 4 (Table 8.38-1)",
-            ));
+            found.push(rule("invalid Security Mode: expected 4 (Table 8.38-1)"));
         }
         if self.quadruplets.len() > 5 || self.quintuplets.len() > 5 {
-            found.push(rule("more than 5 authentication vectors of a kind"));
+            found.push(rule(
+                "too many authentication vectors: expected at most 5 of each kind",
+            ));
         }
         let spare_nh = self.nh.is_some_and(|next| next.spare != 0);
         let spare_a = self.later.octet_a.is_some_and(|octet| octet > 0x07);
@@ -925,23 +925,26 @@ mod tree_form {
                 }
                 (None, None) => None,
                 (None, Some(_)) => {
-                    return Err(reading.refuse(tree::ErrorKind::Value, "an NCC without its NH"));
+                    return Err(
+                        reading.refuse(tree::ErrorKind::Value, "expected an NH with the NCC")
+                    );
                 }
             };
-            let pair =
-                |up: &'static str,
-                 down: &'static str,
-                 reading: &mut Reading|
-                 -> Result<Option<(u32, u32)>, Refused> {
-                    let up = reading.optional(&read, up, |v, r| n(r, v, u32::MAX.into()))?;
-                    let down = reading.optional(&read, down, |v, r| n(r, v, u32::MAX.into()))?;
-                    match (up, down) {
-                        (Some(up), Some(down)) => Ok(Some((up as u32, down as u32))),
-                        (None, None) => Ok(None),
-                        _ => Err(reading
-                            .refuse(tree::ErrorKind::Value, "an AMBR of one direction alone")),
-                    }
-                };
+            let pair = |up: &'static str,
+                        down: &'static str,
+                        reading: &mut Reading|
+             -> Result<Option<(u32, u32)>, Refused> {
+                let up = reading.optional(&read, up, |v, r| n(r, v, u32::MAX.into()))?;
+                let down = reading.optional(&read, down, |v, r| n(r, v, u32::MAX.into()))?;
+                match (up, down) {
+                    (Some(up), Some(down)) => Ok(Some((up as u32, down as u32))),
+                    (None, None) => Ok(None),
+                    _ => Err(reading.refuse(
+                        tree::ErrorKind::Value,
+                        "expected the uplink and the downlink AMBR, found one of them",
+                    )),
+                }
+            };
             ctx.subscribed_ue_ambr = pair(
                 "Uplink Subscribed UE AMBR",
                 "Downlink Subscribed UE AMBR",

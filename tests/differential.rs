@@ -50,7 +50,7 @@ fn the_rac_of_a_rai_is_its_first_octet() {
     let found: Vec<String> = rai.deviations().iter().map(|d| d.to_string()).collect();
     assert_eq!(
         found,
-        ["octet c+6 of an RAI is not all 1's (TS 29.274 8.21.3), at "]
+        ["invalid RAI: the bits of its last octet are not all 1 (TS 29.274 8.21.3) at "]
     );
     // An RAC is one octet
     let mut wide = uli("0421f354111144ff");
@@ -141,7 +141,7 @@ fn an_extendable_ie_shorter_than_its_fixed_octets_is_told() {
 /// malformed; the crate read it with an octet after the flags and told nothing of it.
 #[test]
 fn a_cause_of_neither_two_nor_six_octets_is_told() {
-    let rule = DeviationKind::Rule("a Cause of neither 2 nor 6 octets");
+    let rule = DeviationKind::Rule("invalid length: expected 2 or 6 octets");
     for (octets, told) in [
         ("1000", false),
         ("10000a000000", false),

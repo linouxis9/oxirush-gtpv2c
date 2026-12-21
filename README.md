@@ -105,8 +105,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Remove the RAT Type, which is mandatory
     request.clear_rat_type();
     let found = Message::tunnel(0, 2, request).check();
-    let missing = "the mandatory RAT Type is missing (TS 29.274 7.7.6), at /gtpv2c/RAT Type: \
-                   the answer is \"Mandatory IE missing\"";
+    let missing = "missing mandatory RAT Type (TS 29.274 7.7.6, \
+                   answered with \"Mandatory IE missing\") at /gtpv2c/RAT Type";
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].to_string(), missing);
     assert_eq!(found[0].cause, Some(CauseValue::MandatoryIeMissing));
