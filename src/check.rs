@@ -113,7 +113,7 @@ pub enum DeviationKind {
         /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE is shorter than its fixed length.
+    /// An IE has fewer octets than Table 8.1-1 requires (§7.7.7).
     FixedLength {
         /// The IE type and the instance.
         ie: (u16, u8),
@@ -177,6 +177,7 @@ impl Deviation {
         let ie = match self.kind {
             DeviationKind::MandatoryMissing { ie }
             | DeviationKind::MandatoryIncorrect { ie }
+            | DeviationKind::NullLength { ie }
             | DeviationKind::ConditionalMissing { ie }
             | DeviationKind::ConditionalIncorrect { ie }
             | DeviationKind::InvalidLength { ie }
@@ -312,6 +313,12 @@ impl Context {
         self.request.then_some(CauseValue::InvalidLength)
     }
 
+    /// The Cause of an answer to a mandatory or conditional IE of the scope that has fewer
+    /// octets than its fixed number (§7.7.7).
+    fn too_short(self) -> Option<CauseValue> {
+        self.cause(false).and(Some(CauseValue::InvalidLength))
+    }
+
     /// The Cause of an answer to a conditional IE of the scope that is missing where its
     /// condition holds (§7.7.6).
     pub(crate) fn conditional_cause(self) -> Option<CauseValue> {
@@ -346,8 +353,8 @@ impl oxirush_utils::fields::Deviate for Deviation {
 }
 
 /// The deviations of the value of an IE, without those of the IEs in a grouped IE. An
-/// invalid value gets the Cause of a mandatory or conditional IE (§7.7.8). Spare values
-/// and spare bits get none.
+/// invalid value gets the Cause of a mandatory or conditional IE (§7.7.7, §7.7.8). Spare
+/// values and spare bits get none.
 #[cold]
 #[inline(never)]
 fn value_deviations(
@@ -373,9 +380,27 @@ fn value_deviations(
                 | DeviationKind::Rule(_)
         );
         if invalid && matches!(presence, Presence::Mandatory | Presence::Conditional) {
-            deviation.cause = context.cause(false);
+            deviation.cause = match deviation.kind {
+                DeviationKind::FixedLength { .. } => context.too_short(),
+                _ => context.cause(false),
+            };
         }
     }
+}
+
+/// Whether the value of an IE does not decode.
+fn incorrect(kind: &DeviationKind) -> bool {
+    matches!(
+        kind,
+        DeviationKind::MandatoryIncorrect { .. }
+            | DeviationKind::ConditionalIncorrect { .. }
+            | DeviationKind::Incorrect { .. }
+    )
+}
+
+/// The number of octets that an IE of this type has at least (Table 8.1-1).
+fn fixed_octets(ie_type: u16) -> Option<u16> {
+    ie_type_info(ie_type)?.fixed
 }
 
 /// The IE types that every rejection can have beside the Cause (§6.1.1): PCO, Recovery,
@@ -465,7 +490,13 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
                 DeviationKind::ConditionalMissing { ie },
                 context.conditional_cause(),
             ),
-            TableFinding::NullLength(ie) => (table.id, DeviationKind::NullLength { ie }, None),
+            TableFinding::NullLength(ie) => {
+                let kind = DeviationKind::NullLength { ie };
+                match fixed_octets(ie.0) {
+                    Some(1..) => ("7.7.7", kind, context.too_short()),
+                    _ => ("7.7.8", kind, context.cause(false)),
+                }
+            }
             TableFinding::Repeated(ie) => ("7.7.10", DeviationKind::Repeated { ie }, None),
             TableFinding::Excluded(ie) => (table.id, DeviationKind::Excluded { ie }, None),
             TableFinding::Unexpected(ie) | TableFinding::NotOnInterface(ie) => {
@@ -517,7 +548,7 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         from: usize,
     ) {
         let key = row.ie_type;
-        let fixed = T::FIXED.or_else(|| ie_type_info(T::IE_TYPE).and_then(|info| info.fixed));
+        let fixed = T::FIXED.or_else(|| fixed_octets(T::IE_TYPE));
         if let Some(fixed) = fixed {
             let length = value.encoded_len();
             if length < usize::from(fixed) {
@@ -532,38 +563,61 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         }
     }
 
-    /// An IE of length 0 whose type has a fixed length (§7.7.7). A mandatory IE already has
-    /// a deviation for it.
+    /// An IE that is kept as octets because it has fewer than its fixed number (§7.7.7). The
+    /// check of the table calls it incorrect, and says nothing of an empty one that is not
+    /// mandatory.
     fn check_scope_more<'a, S: oxirush_utils::tables::Scope<'a, P = Self>>(
         scope: &S,
         path: &Path<'_>,
-        _context: Context,
+        context: Context,
         found: &mut Vec<Deviation>,
         from: usize,
     ) {
         let raws = scope.raw();
-        let short = |ie: &RawIe| {
-            ie.is_null()
-                && ie.has_true_length()
-                && S::TABLE.row_of(ie.key()).is_some()
-                && ie_type_info(ie.ie_type)
-                    .and_then(|info| info.fixed)
-                    .is_some_and(|fixed| fixed > 0)
+        let short_row = |ie: &RawIe| {
+            let fixed = usize::from(fixed_octets(ie.ie_type)?);
+            let short = ie.octets.len() < fixed && ie.has_true_length();
+            short.then(|| S::TABLE.row_of(ie.key())).flatten()
         };
-        if !raws.iter().any(short) {
+        if !raws.iter().any(|ie| short_row(ie).is_some()) {
             return;
         }
         let positions = oxirush_utils::tables::kept_positions(scope);
-        for (at, ie) in raws.iter().enumerate().filter(|(_, ie)| short(ie)) {
-            let key = ie.key();
-            let told = found[from..]
-                .iter()
-                .any(|deviation| deviation.kind == DeviationKind::NullLength { ie: key });
-            if !told {
-                let here = oxirush_utils::tables::kept_path(scope, &positions, at, path);
-                let kind = DeviationKind::FixedLength { ie: key, length: 0 };
-                found.push(Deviation::new(&here, "7.7.7", kind));
+        for (at, ie) in raws.iter().enumerate() {
+            let Some(row) = short_row(ie) else { continue };
+            let (key, length) = (ie.key(), ie.octets.len());
+            let kind = DeviationKind::FixedLength { ie: key, length };
+            let here = oxirush_utils::tables::kept_path(scope, &positions, at, path);
+            // The path of a mandatory IE has no position
+            let alone = Path::Row {
+                parent: path,
+                row: row.name,
+                nth: None,
+            };
+            let alone = format!("{alone}");
+            let mut told = found[from..]
+                .iter_mut()
+                .filter(|deviation| deviation.path == here || deviation.path == alone);
+            if let Some(told) = told.find(|deviation| incorrect(&deviation.kind)) {
+                told.kind = kind;
+                told.clause = "7.7.7";
+                told.cause = told.cause.and(Some(CauseValue::InvalidLength));
+                continue;
             }
+            let mut told = found[from..].iter();
+            if told.any(|deviation| {
+                deviation.path == here && matches!(deviation.kind, DeviationKind::Repeated { .. })
+                    || deviation.path == alone
+                        && matches!(deviation.kind, DeviationKind::NullLength { .. })
+            }) {
+                continue;
+            }
+            let mut deviation = Deviation::new(&here, "7.7.7", kind);
+            let presence = oxirush_utils::tables::presence(row, context);
+            if matches!(presence, Presence::Mandatory | Presence::Conditional) {
+                deviation.cause = context.too_short();
+            }
+            found.push(deviation);
         }
     }
 
