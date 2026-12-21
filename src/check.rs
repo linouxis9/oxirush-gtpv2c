@@ -87,7 +87,8 @@ pub enum DeviationKind {
         /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE appears more often than its table allows. The receiver uses the first one.
+    /// An IE appears more often than its table allows. The receiver ignores those
+    /// after the allowed number.
     Repeated {
         /// The IE type and the instance.
         ie: (u16, u8),

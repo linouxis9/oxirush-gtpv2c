@@ -185,8 +185,10 @@ pub enum Error {
     },
     /// The Message Length is not the length of the octets.
     ///
-    /// A receiver discards the message. If the Message Length of a request is too small, it
-    /// answers with the Cause "Invalid Length" (§7.7.3).
+    /// A receiver discards a response. It answers a request with the Cause "Invalid length",
+    /// except for an Echo Request, whose response has no Cause (§7.7.3). For a request that
+    /// follows a response in one datagram, the Cause is
+    /// [`InvalidOverallLength`](CauseValue::InvalidOverallLength).
     MessageLength {
         /// The header.
         header: Header,
