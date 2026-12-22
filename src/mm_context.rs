@@ -177,12 +177,21 @@ impl AccessRestriction {
     }
 }
 
+/// The aggregate maximum bit rate of a UE (UE-AMBR), in kbps.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UeAmbr {
+    /// The bit rate from the UE.
+    pub uplink: u32,
+    /// The bit rate to the UE.
+    pub downlink: u32,
+}
+
 /// The last fields of an MM Context, which later releases added.
 ///
 /// A sender of an earlier release leaves them out. A field that is `None` before one that is
 /// `Some` is written with a length of 0, and decodes as empty octets (§8.38).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Later<'a> {
+pub struct MmContextLaterFields<'a> {
     /// Voice Domain Preference and UE's Usage Setting (TS 24.008, 10.5.5.28).
     pub voice_domain_preference: Option<Octets<'a>>,
     /// UE Radio Capability for Paging information.
@@ -234,10 +243,10 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     pub drx_parameter: Option<[u8; 2]>,
     /// NH and NCC.
     pub nh: Option<NextHop>,
-    /// The subscribed UE-AMBR, uplink and downlink, in kbps.
-    pub subscribed_ue_ambr: Option<(u32, u32)>,
-    /// The used UE-AMBR, uplink and downlink, in kbps.
-    pub used_ue_ambr: Option<(u32, u32)>,
+    /// The UE-AMBR of the subscription.
+    pub subscribed_ue_ambr: Option<UeAmbr>,
+    /// The UE-AMBR that the MME used.
+    pub used_ue_ambr: Option<UeAmbr>,
     /// UE Network Capability (TS 24.301, 9.9.3.34).
     pub ue_network_capability: Octets<'a>,
     /// MS Network Capability (TS 24.008, 10.5.5.12).
@@ -249,7 +258,7 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     /// The old EPS security context.
     pub old_security_context: Option<OldSecurityContext>,
     /// The fields that later releases added.
-    pub later: Later<'a>,
+    pub later: MmContextLaterFields<'a>,
     /// Octets of a later release.
     pub extra: Octets<'a>,
 }
@@ -275,7 +284,7 @@ impl Default for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
             mei: Octets::default(),
             access_restriction: AccessRestriction::default(),
             old_security_context: None,
-            later: Later::default(),
+            later: MmContextLaterFields::default(),
             extra: Octets::default(),
         }
     }
@@ -346,10 +355,10 @@ impl Quintuplet<'_> {
 /// A [`Quintuplet`] that owns its octets, for a struct that keeps it.
 pub type OwnedQuintuplet = Quintuplet<'static>;
 
-impl IntoOwned for Later<'_> {
-    type Owned = Later<'static>;
-    fn into_owned(self) -> Later<'static> {
-        Later {
+impl IntoOwned for MmContextLaterFields<'_> {
+    type Owned = MmContextLaterFields<'static>;
+    fn into_owned(self) -> MmContextLaterFields<'static> {
+        MmContextLaterFields {
             voice_domain_preference: IntoOwned::into_owned(self.voice_domain_preference),
             ue_radio_capability_for_paging: IntoOwned::into_owned(
                 self.ue_radio_capability_for_paging,
@@ -367,16 +376,16 @@ impl IntoOwned for Later<'_> {
     }
 }
 
-impl Later<'_> {
-    /// Copies the borrowed octets and returns a `Later<'static>`.
+impl MmContextLaterFields<'_> {
+    /// Copies the borrowed octets and returns a `MmContextLaterFields<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
-    pub fn into_owned(self) -> Later<'static> {
+    pub fn into_owned(self) -> MmContextLaterFields<'static> {
         IntoOwned::into_owned(self)
     }
 }
 
-/// A [`Later`] that owns its octets, for a struct that keeps it.
-pub type OwnedLater = Later<'static>;
+/// A [`MmContextLaterFields`] that owns its octets, for a struct that keeps it.
+pub type OwnedMmContextLaterFields = MmContextLaterFields<'static>;
 
 impl IntoOwned for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
     type Owned = MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>;
@@ -438,6 +447,10 @@ impl<'a> Reader<'a> {
     }
     fn u32(&mut self) -> Option<u32> {
         self.array::<4>().map(u32::from_be_bytes)
+    }
+    fn ue_ambr(&mut self) -> Option<UeAmbr> {
+        let (uplink, downlink) = (self.u32()?, self.u32()?);
+        Some(UeAmbr { uplink, downlink })
     }
     fn lv8<'o, M: oxirush_utils::fields::MakeOctets<'a, 'o>>(&mut self) -> Option<Octets<'o>> {
         let length = self.octet()?;
@@ -525,16 +538,8 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         } else {
             None
         };
-        value.subscribed_ue_ambr = if sambri {
-            Some((r.u32()?, r.u32()?))
-        } else {
-            None
-        };
-        value.used_ue_ambr = if uambri {
-            Some((r.u32()?, r.u32()?))
-        } else {
-            None
-        };
+        value.subscribed_ue_ambr = if sambri { Some(r.ue_ambr()?) } else { None };
+        value.used_ue_ambr = if uambri { Some(r.ue_ambr()?) } else { None };
         value.ue_network_capability = r.lv8::<M>()?;
         value.ms_network_capability = r.lv8::<M>()?;
         value.mei = r.lv8::<M>()?;
@@ -630,12 +635,10 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
             out.extend_from_slice(&next.nh.0);
             out.push(next.spare << 3 | next.ncc);
         }
-        for (uplink, downlink) in [self.subscribed_ue_ambr, self.used_ue_ambr]
-            .into_iter()
-            .flatten()
-        {
-            out.extend_from_slice(&uplink.to_be_bytes());
-            out.extend_from_slice(&downlink.to_be_bytes());
+        let ambrs = [self.subscribed_ue_ambr, self.used_ue_ambr];
+        for ambr in ambrs.into_iter().flatten() {
+            out.extend_from_slice(&ambr.uplink.to_be_bytes());
+            out.extend_from_slice(&ambr.downlink.to_be_bytes());
         }
         lv8("UE Network Capability", &self.ue_network_capability, out)?;
         lv8("MS Network Capability", &self.ms_network_capability, out)?;
@@ -692,7 +695,7 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
     }
 }
 
-impl<'a> Later<'a> {
+impl<'a> MmContextLaterFields<'a> {
     /// Writes the fields in order. A missing field before the last one is written with a
     /// length of 0 (§8.38).
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
@@ -877,13 +880,13 @@ mod tree_form {
                 m.put("NH", tree::octets(&next.nh.0));
                 m.put("NCC", n(u32::from(next.spare) << 3 | u32::from(next.ncc)));
             }
-            if let Some((uplink, downlink)) = self.subscribed_ue_ambr {
-                m.put("Uplink Subscribed UE AMBR", n(uplink));
-                m.put("Downlink Subscribed UE AMBR", n(downlink));
+            if let Some(ambr) = self.subscribed_ue_ambr {
+                m.put("Uplink Subscribed UE AMBR", n(ambr.uplink));
+                m.put("Downlink Subscribed UE AMBR", n(ambr.downlink));
             }
-            if let Some((uplink, downlink)) = self.used_ue_ambr {
-                m.put("Uplink Used UE AMBR", n(uplink));
-                m.put("Downlink Used UE AMBR", n(downlink));
+            if let Some(ambr) = self.used_ue_ambr {
+                m.put("Uplink Used UE AMBR", n(ambr.uplink));
+                m.put("Downlink Used UE AMBR", n(ambr.downlink));
             }
             m.put(
                 "UE Network Capability",
@@ -1012,11 +1015,14 @@ mod tree_form {
             let pair = |up: &'static str,
                         down: &'static str,
                         reading: &mut Reading|
-             -> Result<Option<(u32, u32)>, Refused> {
+             -> Result<Option<UeAmbr>, Refused> {
                 let up = reading.optional(&read, up, |v, r| n(r, v, u32::MAX.into()))?;
                 let down = reading.optional(&read, down, |v, r| n(r, v, u32::MAX.into()))?;
                 match (up, down) {
-                    (Some(up), Some(down)) => Ok(Some((up as u32, down as u32))),
+                    (Some(up), Some(down)) => Ok(Some(UeAmbr {
+                        uplink: up as u32,
+                        downlink: down as u32,
+                    })),
                     (None, None) => Ok(None),
                     _ => Err(reading.refuse(
                         tree::ErrorKind::Value,
@@ -1059,7 +1065,7 @@ mod tree_form {
                     })
                 })?;
             let mut later = |name| reading.optional(&read, name, octets);
-            ctx.later = Later {
+            ctx.later = MmContextLaterFields {
                 voice_domain_preference: later("Voice Domain Preference and UE's Usage Setting")?,
                 ue_radio_capability_for_paging: later(
                     "UE Radio Capability for Paging information",
