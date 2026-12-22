@@ -22,8 +22,8 @@
 //! tables of TS 29.274. Write a `/` in a name as `~1`.
 //!
 //! An IE that appears more than once is a list. An IE that the crate keeps as octets is
-//! `{"octets": "...", "Instance": 0}`. Its name is the one of its type, or the number if
-//! the type is unknown.
+//! `{"octets": "...", "Instance": 0}`. Its name is the one of its type. It is the number if
+//! the type is unknown, or if an IE of another type has this name in the table.
 //!
 //! A value with spare bits is an object, such as `{"value": 5, "Spare": 1}` instead of `5`.
 //! A path can name these members in both cases.

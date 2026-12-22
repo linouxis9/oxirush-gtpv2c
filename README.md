@@ -8,7 +8,7 @@ Encode, decode and check GTPv2-C messages in Rust (3GPP TS 29.274 V19.6.0).
   encodes back to the same octets.
 - A check that says what is wrong with a message, and how to answer it.
 - Messages as JSON trees, which you can edit by path.
-- `no_std`, and no `unsafe` code.
+- `no_std` with `alloc`, and no `unsafe` code.
 
 GTPv2-C is the control protocol of a 4G core. The MME, the SGW and the PGW use
 it to create sessions for phones. A 4G and a 5G core use it on the N26
@@ -51,17 +51,22 @@ hex = "0.4" # for the examples on this page
 | `tree` | Messages as JSON trees, and paths to read and edit them |
 
 No feature is enabled by default. The minimum supported Rust version is 1.88.
+`cargo doc --open -p oxirush-gtpv2c` shows the API.
 
 ## Terms
 
 | Term | Meaning |
 |------|---------|
+| UE | The phone |
 | MME, AMF | The nodes that control phones, in a 4G core and in a 5G core |
 | SGW, PGW | The gateways that carry the data of phones |
 | TEID | A number that a node gives to a tunnel. Its peer writes it in each message |
 | F-TEID | A TEID with the address of its node |
 | Bearer, EBI | A connection for the data of a phone, and its number |
+| QCI, priority level | The class of a bearer, and its rank when resources are short |
 | APN | The name of the network that a phone connects to |
+| RAT Type | The radio technology of the phone, such as E-UTRAN for 4G |
+| NAS COUNT | The number of a protected message between the phone and the core |
 | Cause | The IE that says whether a request was accepted, and why not |
 | Instance | A number that tells apart two IEs of one type in a message |
 
@@ -80,8 +85,9 @@ and `check()` reports it. Decoding fails if the lengths do not fit the octets.
 
 ## Build a message and check it
 
-`new()` takes the mandatory IEs. `with_` methods add the others. `check()`
-returns everything that is wrong, with the Cause for the answer.
+`new()` takes the mandatory IEs. `with_` methods add the others. `encode()` does
+not check a message: call `check()` first. It returns what is wrong, with the
+Cause for the answer.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -96,10 +102,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ebi::new(5),
         BearerLevelQualityOfService::new(9, 8),
     );
+    let apn = Apn::new("internet.mnc093.mcc208.gprs")?;
     let mut request =
-        CreateSessionRequest::new(RatType::new(RatTypeValue::Eutran), mme, Apn::new("internet")?, [bearer])
+        CreateSessionRequest::new(RatType::new(RatTypeValue::Eutran), mme, apn, [bearer])
             .with_imsi(Imsi::new("208930000000001")?)
             .with_pdn_type(PdnType::new(PdnTypeValue::Ipv4));
+    // TEID 0, because the SGW has not given one yet, and sequence number 2
     assert!(Message::tunnel(0, 2, request.clone()).check().is_empty());
 
     // Remove the RAT Type, which is mandatory
@@ -110,25 +118,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].to_string(), missing);
     assert_eq!(found[0].cause, Some(CauseValue::MandatoryIeMissing));
-    // The type and the instance of the RAT Type
-    assert_eq!(found[0].offending_ie(), Some((82, 0)));
 
-    // The SGW rejects the request
-    let response = Message::tunnel(1, 2, CreateSessionResponse::rejected(CauseValue::MandatoryIeMissing));
+    // The SGW rejects the request. answer() is the Cause, with the type and the instance of
+    // the RAT Type
+    let cause = found[0].answer().unwrap();
+    let response = Message::tunnel(1, 2, CreateSessionResponse::rejected(cause));
     assert!(response.check().is_empty());
     assert_eq!(response.to_string(), "Create Session Response (TEID 0x1, sequence 2)");
     Ok(())
 }
 ```
 
-`check()` looks at one message only. It cannot know a condition that depends on
-an earlier message, and it does not look into IEs that the crate keeps as
-octets.
+If several things are wrong, the one to answer comes first. `check()` looks at
+one message only. It does not know when most conditional IEs are required, and it
+does not look into IEs that the crate keeps as octets.
 
 ## Read and change a message
 
-Each IE has a method that returns it, or an error if it is missing. `set_`,
-`push_` and `clear_` methods change a message.
+Each IE has a method that returns it, or an error if it is missing or does not
+decode. For an IE of one value, such as Recovery, the method returns the value,
+here a `u8`. `set_`, `push_` and `clear_` methods change a message.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -177,36 +186,60 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Receive messages
 
-A decoded message borrows from the buffer. Call `into_owned()` to keep it after
-the next datagram.
+GTPv2-C uses UDP port 2123. A decoded message borrows from the buffer. Call
+`into_owned()` to keep it after the next datagram.
 
 ```rust
 use std::net::UdpSocket;
 
 use oxirush_gtpv2c::*;
 
+/// The answer of an SGW to a datagram, or `None` if there is none.
+fn answer(datagram: &[u8]) -> Option<OwnedMessage> {
+    let message = match Message::decode(datagram) {
+        Ok(message) => message,
+        Err(error) => {
+            // A Create Session Request (type 32) that does not decode gets a Cause too
+            let cause = error.answer()?;
+            let Error::Ies { header, message_type: 32, .. } = error else { return None };
+            let rejection = CreateSessionResponse::rejected(cause);
+            return Some(Message::tunnel(0, header.sequence, rejection));
+        }
+    };
+    let sequence = message.header.sequence;
+    if message.as_echo_request().is_ok() {
+        return Some(Message::path(sequence, EchoResponse::new(Recovery::new(9))));
+    }
+    let request = message.as_create_session_request().ok()?;
+    let mme = request.sender_f_teid_for_control_plane().map_or(0, |mme| mme.teid);
+    // Reject a wrong request with its Cause, and any other because this SGW has no resources
+    let wrong = message.check().first().and_then(Deviation::answer);
+    let cause = wrong.unwrap_or(CauseValue::NoResourcesAvailable.into());
+    Some(Message::tunnel(mme, sequence, CreateSessionResponse::rejected(cause)))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // An MME sends an Echo Request and a Create Session Request to an SGW
+    // An MME sends an Echo Request, a datagram that is no message, and a request without IEs
     let sgw = UdpSocket::bind("127.0.0.1:0")?;
     let mme = UdpSocket::bind("127.0.0.1:0")?;
-    mme.send_to(&Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?, sgw.local_addr()?)?;
-    let request = CreateSessionRequest::default().with_imsi(Imsi::new("208930000000001")?);
-    mme.send_to(&Message::tunnel(0, 2, request).encode()?, sgw.local_addr()?)?;
+    let echo = Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?;
+    let request = Message::tunnel(0, 2, CreateSessionRequest::default()).encode()?;
+    for datagram in [&echo[..], b"hello", &request] {
+        mme.send_to(datagram, sgw.local_addr()?)?;
+    }
 
-    // The SGW uses one buffer for every datagram, so it copies the message that it keeps
+    // The SGW answers the two messages, and ignores the other datagram
     let mut buffer = vec![0; 65_535];
-    let mut kept: Vec<OwnedMessage> = Vec::new();
-    for _ in 0..2 {
-        let (length, _peer) = sgw.recv_from(&mut buffer)?;
-        let message = Message::decode(&buffer[..length])?;
-        if let Ok(request) = message.as_create_session_request() {
-            assert_eq!(request.imsi()?.text().as_deref(), Some("208930000000001"));
-            kept.push(message.into_owned());
-        } else {
-            assert_eq!(message.recovery(), Some(5));
+    for _ in 0..3 {
+        let (length, peer) = sgw.recv_from(&mut buffer)?;
+        if let Some(message) = answer(&buffer[..length]) {
+            sgw.send_to(&message.encode()?, peer)?;
         }
     }
-    assert_eq!(kept[0].to_string(), "Create Session Request (TEID 0x0, sequence 2)");
+    let (length, _) = mme.recv_from(&mut buffer)?;
+    assert_eq!(Message::decode(&buffer[..length])?.to_string(), "Echo Response (sequence 1)");
+    let (length, _) = mme.recv_from(&mut buffer)?;
+    assert_eq!(Message::decode(&buffer[..length])?.cause(), Some(CauseValue::MandatoryIeMissing));
     Ok(())
 }
 ```
@@ -214,7 +247,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Edit a message as JSON
 
 This needs the feature `tree`. IEs have the names that the specification gives
-them.
+them. In a path, `/gtpv2c` is the IEs of the message and `/header` its header. The
+tree has the keys and the passwords of the message in clear.
 
 ```rust
 use oxirush_gtpv2c::*;
@@ -245,7 +279,6 @@ use oxirush_gtpv2c::*;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The security of the UE: its algorithms, its NAS COUNTs and its keys
     let context = MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
-        security_mode: SecurityMode::EpsSecurityContextAndQuadruplets,
         ksi_asme: 1,
         used_nas_integrity: NasIntegrity::Eia2,
         used_nas_cipher: NasCipher::None,
@@ -258,6 +291,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     };
     let amf = FTeid::ipv4(InterfaceType::N26AmfGtpC, 0x1001, Ipv4Addr::new(10, 0, 0, 1));
+    // new() does not take the MM Context, which is mandatory too: it has a method for each type
     let request = ForwardRelocationRequest::new(amf).with_mme_sgsn_amf_ue_mm_context_eps(context);
     let octets = Message::tunnel(0, 7, request).encode()?;
 
@@ -280,8 +314,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - This is a codec. It does not send messages again, and has no timers. You
   choose the sequence numbers and the TEIDs.
-- Some IEs are kept as octets, such as the GUTI and the F-Container. Their
+- Most IE types are kept as octets, such as the GUTI and the F-Container. Their
   documentation says so.
+- An IE whose header has spare bits is kept as octets too. Its method says that
+  it is missing.
 - The crate was tested with messages of one core, Open5GS v2.8.0, and with the
   test messages of go-gtp. No AMF or MME has received its N26 messages yet.
 

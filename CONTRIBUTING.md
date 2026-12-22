@@ -22,7 +22,7 @@ specification, and why. For a new release of the specification,
 ## Fuzzing
 
 ```sh
-python3 fuzz/seeds.py
+mkdir -p fuzz/corpus/decode && cp fuzz/seeds/* fuzz/corpus/decode/
 cargo +nightly fuzz run decode -- -max_total_time=60
 ```
 
@@ -32,11 +32,11 @@ The targets of [cargo-fuzz](https://crates.io/crates/cargo-fuzz):
 |--------|-------|
 | `decode` | Any octets decode or fail. A decoded message encodes to the same octets |
 | `owned` | `decode_owned` gives the same message as `decode` |
-| `tree` | A message converted to a tree and back encodes to the same octets |
+| `tree` | A message converted to a tree and back has the same IEs |
 | `paths` | Any path and any value, on the tree of a message |
 
-`seeds.py` writes the first inputs of the targets, from the fixtures. CI runs
-each target for a minute at each push, and for longer each day.
+`fuzz/seeds.py` writes the seeds from the fixtures. CI runs each target for a
+minute at each push, and for longer each day.
 
 ## Pull requests
 

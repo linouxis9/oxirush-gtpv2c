@@ -77,7 +77,7 @@ pub enum DeviationKind {
         /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// A required IE has a length of 0.
+    /// An IE has a length of 0.
     NullLength {
         /// The IE type and the instance.
         ie: (u16, u8),
@@ -105,7 +105,7 @@ pub enum DeviationKind {
         /// The IE type and the instance.
         ie: (u16, u8),
     },
-    /// An IE is present, and another IE of the message says that it must not be.
+    /// An IE is present, and its condition does not hold.
     Excluded {
         /// The IE type and the instance.
         ie: (u16, u8),
