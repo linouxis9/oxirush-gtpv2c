@@ -21,7 +21,7 @@ use oxirush_gtpv2c::*;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An MME asks an SGW whether it is alive. The message has sequence number 1, and
     // the restart counter of the MME, 5
-    let octets = Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?;
+    let octets = Message::path(1, EchoRequest::new(5)).encode()?;
     assert_eq!(hex::encode(&octets), "40010009000001000300010005");
 
     // The SGW decodes the message and reads its IE
@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(message.as_echo_request()?.recovery()?, 5);
 
     // The SGW answers with the same sequence number, and its own restart counter
-    let response = Message::path(message.header.sequence, EchoResponse::new(Recovery::new(9)));
+    let response = Message::path(message.header.sequence, EchoResponse::new(9));
     assert_eq!(hex::encode(response.encode()?), "40020009000001000300010009");
     Ok(())
 }
@@ -85,9 +85,10 @@ and `check()` reports it. Decoding fails if the lengths do not fit the octets.
 
 ## Build a message and check it
 
-`new()` takes the mandatory IEs. `with_` methods add the others. `encode()` does
-not check a message: call `check()` first. It returns what is wrong, with the
-Cause for the answer.
+`new()` takes the mandatory IEs. `with_` methods add the others. An IE of one
+value, such as the EPS Bearer ID or the RAT Type, takes the value itself.
+`encode()` does not check a message: call `check()` first. It returns what is
+wrong, with the Cause for the answer.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -98,15 +99,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An MME asks an SGW for a session. FTeid is the MME's end of the tunnel. The default
     // bearer has the ID 5, the QCI 9 and the priority level 8
     let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, Ipv4Addr::new(10, 0, 0, 1));
-    let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(
-        Ebi::new(5),
-        BearerLevelQualityOfService::new(9, 8),
-    );
+    let qos = BearerLevelQualityOfService::new(9, 8);
+    let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(5, qos);
     let apn = Apn::new("internet.mnc093.mcc208.gprs")?;
-    let mut request =
-        CreateSessionRequest::new(RatType::new(RatTypeValue::Eutran), mme, apn, [bearer])
-            .with_imsi(Imsi::new("208930000000001")?)
-            .with_pdn_type(PdnType::new(PdnTypeValue::Ipv4));
+    let phone = Uli::default().with_tai(Plmn::new("208", "93")?, 1);
+    let mut request = CreateSessionRequest::new(RatTypeValue::Eutran, mme, apn, [bearer])
+        .with_imsi(Imsi::new("208930000000001")?)
+        .with_user_location_information(phone)
+        .with_pdn_type(PdnTypeValue::Ipv4);
     // TEID 0, because the SGW has not given one yet, and sequence number 2
     assert!(Message::tunnel(0, 2, request.clone()).check().is_empty());
 
@@ -149,9 +149,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // for the data of bearer 5 (S1-U)
     let sgw = Ipv4Addr::new(10, 0, 0, 2);
     let s1u = FTeid::ipv4(InterfaceType::S1uSgwGtpU, 0x2001, sgw);
-    let created = BearerContextCreatedInCreateSessionResponse::new(Ebi::new(5), Cause::new(CauseValue::RequestAccepted))
+    let created = BearerContextCreatedInCreateSessionResponse::new(5, CauseValue::RequestAccepted)
         .with_s1_u_sgw_f_teid(s1u);
-    let response = CreateSessionResponse::new(Cause::new(CauseValue::RequestAccepted), [created])
+    let response = CreateSessionResponse::new(CauseValue::RequestAccepted, [created])
         .with_sender_f_teid_for_control_plane(FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 0x1001, sgw));
     let octets = Message::tunnel(1, 2, response).encode()?;
 
@@ -164,11 +164,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Change the message: another Cause, a second bearer, no address for signalling
     let response = message.as_create_session_response_mut()?;
-    response.set_cause(Cause::new(CauseValue::RequestAcceptedPartially));
-    response.push_bearer_contexts_created(BearerContextCreatedInCreateSessionResponse::new(
-        Ebi::new(6),
-        Cause::new(CauseValue::NoResourcesAvailable),
-    ));
+    response.set_cause(CauseValue::RequestAcceptedPartially);
+    let refused = BearerContextCreatedInCreateSessionResponse::new(6, CauseValue::NoResourcesAvailable);
+    response.push_bearer_contexts_created(refused);
     response.clear_sender_f_teid_for_control_plane();
     let found: Vec<String> = message.check().iter().map(ToString::to_string).collect();
     assert_eq!(found, Vec::<String>::new());
@@ -208,7 +206,7 @@ fn answer(datagram: &[u8]) -> Option<OwnedMessage> {
     };
     let sequence = message.header.sequence;
     if message.as_echo_request().is_ok() {
-        return Some(Message::path(sequence, EchoResponse::new(Recovery::new(9))));
+        return Some(Message::path(sequence, EchoResponse::new(9)));
     }
     let request = message.as_create_session_request().ok()?;
     let mme = request.sender_f_teid_for_control_plane().map_or(0, |mme| mme.teid);
@@ -222,7 +220,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An MME sends an Echo Request, a datagram that is no message, and a request without IEs
     let sgw = UdpSocket::bind("127.0.0.1:0")?;
     let mme = UdpSocket::bind("127.0.0.1:0")?;
-    let echo = Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?;
+    let echo = Message::path(1, EchoRequest::new(5)).encode()?;
     let request = Message::tunnel(0, 2, CreateSessionRequest::default()).encode()?;
     for datagram in [&echo[..], b"hello", &request] {
         mme.send_to(datagram, sgw.local_addr()?)?;
@@ -254,7 +252,7 @@ tree has the keys and the passwords of the message in clear.
 use oxirush_gtpv2c::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let echo = Message::path(1, EchoRequest::new(Recovery::new(5)));
+    let echo = Message::path(1, EchoRequest::new(5));
     let mut tree = echo.to_tree();
     let json = r#"{"message":"Echo Request","header":{"Sequence Number":1},"ies":{"Recovery":5}}"#;
     assert_eq!(tree.to_string(), json);
