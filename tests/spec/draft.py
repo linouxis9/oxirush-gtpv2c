@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Draft the registry of the crate from the fixtures of TS 29.274 (tests/spec/*.tsv, with
-errata.tsv): the IE types (src/registry_tables.rs, one line each), the tables of clause 7
-(one row each), the message types (src/message_types.rs), and a layout of the octets of
+errata.tsv): the IE types (src/ie_types.rs, one line each), the tables of clause 7
+(src/registry_tables.rs, one row each), the message types (src/message_types.rs), and a layout of the octets of
 each IE type that src/values.rs does not lay out (src/values_octets.rs). The draft is
 reviewed and formatted with `cargo fmt`, and the test `spec` compares the crate with the
 fixtures.
 
     python3 tests/spec/draft.py . 1 2 3 ...   # the IE types that src/values.rs lays out
 """
+import glob
 import re
 import sys
+import textwrap
 from collections import OrderedDict
 
 crate = sys.argv[1]
@@ -31,10 +33,15 @@ KEYWORDS = {'type', 'ref', 'match', 'self', 'mod', 'use', 'in', 'as', 'fn', 'mov
 
 
 def snake(text):
-    words = re.findall(r'[A-Za-z0-9]+', text.replace('(e)', 'e'))
+    words = re.findall(r'[A-Za-z0-9]+', text.replace('(e)', 'e').replace("'s ", ' '))
     out = '_'.join(w.lower() for w in words)
     out = re.sub(r'^(\d)', r'n\1', out)
     return out + '_' if out in KEYWORDS else out
+
+
+def wrapped(text):
+    """The lines of a documentation comment."""
+    return ['    /// ' + line for line in textwrap.wrap(text, 88, break_on_hyphens=False)]
 
 
 def norm(text):
@@ -232,7 +239,35 @@ for number in order:
     used.add(name)
     rust_names[number] = name
 
+# The tables of one content have one type, which errata.tsv names: of the first of them
+shares, summaries = {}, {}
+for kind, first, others, name, summary in tsv('errata.tsv'):
+    if kind != 'type':
+        continue
+    rust_names[first], summaries[first] = name, summary
+    for number in others.split():
+        same = [[(row['name'], row['type'], row['instance'], row['presence'], row['several']) for row in tables[n]['rows']]
+                for n in (first, number)]
+        if same[0] != same[1]:
+            sys.exit(f'Tables {first} and {number} have other rows')
+        rust_names[number] = name
+        shares[number] = first
+assert len(set(rust_names.values())) == len(order) - len(shares)
+
 conditions = [line for line in tsv('conditions.tsv')]
+
+# The types that borrow from the octets of the message: a struct with a lifetime, and a line
+# `Type "Name" "clause"` of the macros that write such structs
+borrows = {info['rust'] for number, info in types.items() if number not in laid_out} | set(rust_names.values())
+for source in glob.glob(f'{crate}/src/*.rs'):
+    text = open(source, encoding='utf-8').read()
+    borrows |= set(re.findall(r"^ *pub struct (\w+)<'a>", text, re.M))
+    borrows |= set(re.findall(r'^ *(\w+) "[^"]+" "', text, re.M))
+
+
+def lifetime(rust):
+    return rust + "<'a>" if rust in borrows else rust
+
 
 placed = {}
 messages = []
@@ -252,6 +287,10 @@ for number in order:
     if number == '7.3.1-1':
         lines[1] += ' `new()` does not take the MM'
         lines.insert(2, '    /// Context: add the one of its type, which the message needs.')
+    also = [n for n in order if shares.get(n) == number]
+    if also:
+        lines[1:2] = [f'    /// {summaries[number]} (TS 29.274, Table {number}).', '    ///',
+                      *wrapped(f'Tables {", ".join(also)} have the same rows.')]
     fields = set()
     for row in table['rows']:
         field = row.get('field') or snake(re.sub(r'\s*\([^)]*\)', '', row['name']))
@@ -282,9 +321,10 @@ for number in order:
             if table_of in ('*', number) and row_name == row['name'] and not condition:
                 expression = expression.replace('{field}', field)
                 condition = f' if |s| {expression}' if kind == 'if' else f' absent(|s| {expression})'
-        lines.append(f'        {field}: "{name}" {row["presence"]}{repeat} {ty} {row["instance"]} []{roles}{condition},')
+        lines.append(f'        {field}: "{name}" {row["presence"]}{repeat} {lifetime(ty)} {row["instance"]} []{roles}{condition},')
     lines += ['    }', '}', '']
-    blocks.append('\n'.join(lines))
+    if number not in shares:
+        blocks.append('\n'.join(lines))
 
 # A message of the header alone, of errata.tsv: a table of no rows
 for kind, clause, _, code, _ in tsv('errata.tsv'):
@@ -303,7 +343,8 @@ for number in unplaced:
 contents = OrderedDict()
 for number in order:
     if tables[number]['prelude'].isdigit():
-        contents.setdefault(int(tables[number]['prelude']), []).append(rust_names[number])
+        if number not in shares:
+            contents.setdefault(int(tables[number]['prelude']), []).append(lifetime(rust_names[number]))
 
 out = ['gtpv2c_ies! {']
 for number, info in types.items():
@@ -311,10 +352,9 @@ for number, info in types.items():
         out.append(f'    {number} "{info["name"]}" grouped "{info["clause"]}" => {", ".join(contents[number])};')
     else:
         fixed = f'({info["fixed"]})' if info['fixed'] else ''
-        out.append(f'    {number} "{info["name"]}" {info["form"]}{fixed} "{info["clause"]}" => {info["rust"]};')
-out += ['}', '']
-out += blocks
-open(f'{crate}/src/registry_tables.rs', 'w').write('\n'.join(out) + '\n')
+        out.append(f'    {number} "{info["name"]}" {info["form"]}{fixed} "{info["clause"]}" => {lifetime(info["rust"])};')
+open(f'{crate}/src/ie_types.rs', 'w').write('\n'.join([*out, '}']) + '\n')
+open(f'{crate}/src/registry_tables.rs', 'w').write('\n'.join(blocks) + '\n')
 initial = sorted(int(n) for n, name, first, *_ in tsv('message-types.tsv') if first.strip() == 'X' and n.isdigit())
 listed = ['/// Returns whether the type is an initial message (Table 6.1-1).',
           'pub fn is_initial(message_type: u8) -> bool {',
@@ -327,7 +367,7 @@ for number in order:
     for row in table['rows']:
         if row['type'] == 2 and row['instance'] == '0' and not row['several']:
             with_cause.append((rust_names[number], snake(re.sub(r'\s*\([^)]*\)', '', row['name']))))
-listed += ['impl Body {', '    /// Returns the Cause of the message, if it has one.',
+listed += ["impl Body<'_> {", '    /// Returns the Cause of the message, if it has one.',
            '    pub fn cause(&self) -> Option<CauseValue> {', '        let cause = match self {']
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_cause]
 listed += ['            _ => return None,', '        };', '        cause.as_ref().map(|cause| cause.value)', '    }', '}', '']
@@ -339,11 +379,11 @@ for number in order:
     for row in table['rows']:
         if row['type'] == 3 and row['instance'] == '0' and not row['several']:
             with_recovery.append((rust_names[number], snake(re.sub(r'\s*\([^)]*\)', '', row['name']))))
-listed += ['impl Body {', '    /// Returns the Restart Counter of the message, if it has a Recovery.',
+listed += ["impl Body<'_> {", '    /// Returns the Restart Counter of the message, if it has a Recovery.',
            '    pub fn recovery(&self) -> Option<u8> {', '        let recovery = match self {']
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_recovery]
 listed += ['            _ => return None,', '        };', '        recovery.as_ref().map(|recovery| recovery.value)', '    }', '}', '']
-listed += ['impl Body {', '    /// Whether the message lacks the MM Context that it needs, of any type (§8.38).',
+listed += ["impl Body<'_> {", '    /// Whether the message lacks the MM Context that it needs, of any type (§8.38).',
            '    pub(crate) fn lacks_mm_context(&self) -> bool {', '        match self {']
 for number, fields in one_of.items():
     accepted = ['crate::registry::accepted(&body.cause)'] if number == WITH_ACCEPTED else []
@@ -358,14 +398,14 @@ for ty, field in with_cause:
     if ty == 'UeRegistrationQueryResponse':
         only = ['    /// Creates a response that rejects the request. It has only the Cause: add the',
                 '    /// IMSI of the request (§6.1.1).']
-    listed += [f'impl crate::registry::{ty} {{', *only,
+    listed += [f"impl crate::registry::{ty}<'_> {{", *only,
                '    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {',
                f'        Self {{ {field}: Some(cause.into()), ..Self::default() }}',
                '    }', '}', '']
 listed += ['gtpv2c_messages! {'] + [f'    {code} {name} [],' for code, name in sorted(messages)] + ['}']
 open(f'{crate}/src/message_types.rs', 'w').write('\n'.join(listed) + '\n')
 
-vals = ['gtpv2c_layout! {']
+vals = ['crate::macros::gtpv2c_octets! {']
 for number, info in types.items():
     if number in grouped_types or number in laid_out:
         continue
@@ -375,13 +415,8 @@ for number, info in types.items():
     vals.append(f'    /// {info["name"]} ({clause}), as octets.{kept}')
     # `Debug` does not print these octets: the PCO, the APCO, the ePCO and a Complete Request
     # Message can hold a password, an MM Context and an F-Container hold keys
-    kind = 'SecretRest' if number in {78, *range(103, 109), 116, 118, 163, 197} else 'Rest'
-    vals.append(f'    pub struct {info["rust"]} "{info["clause"]}" {{ fields {{ octets "{info["name"]}": {kind} }} }}')
+    secret = ', secret' if number in {78, *range(103, 109), 116, 118, 163, 197} else ''
+    vals.append(f'    {info["rust"].removesuffix("<\'a>")} "{info["name"]}" "{info["clause"]}"{secret};')
 vals.append('}')
-values = [types[n]['rust'] for n in types if n not in grouped_types]
-vals.append('')
-vals.append('listed_value!(')
-vals += [f'    {v},' for v in values]
-vals.append(');')
 open(f'{crate}/src/values_octets.rs', 'w').write('\n'.join(vals) + '\n')
 print(f'{len(types)} IE types, {len(tables)} tables, {sum(len(t["rows"]) for t in tables.values())} rows, {len(messages)} messages', file=sys.stderr)
