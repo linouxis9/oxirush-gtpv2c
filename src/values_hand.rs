@@ -21,7 +21,7 @@ use alloc::vec::Vec;
 use core::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::Error;
-use crate::check::{Deviation, DeviationKind, Path};
+use crate::check::{Deviation, DeviationKind, Path, refused};
 use crate::enums::{CauseValue, PdnTypeValue};
 use crate::ie::Codec;
 use oxirush_utils::fields::Extra;
@@ -33,8 +33,22 @@ pub struct OffendingIe {
     pub ie_type: u8,
     /// The Length, which is 0.
     pub length: u16,
-    /// The instance in bits 4 to 1, and spare bits.
+    /// The instance.
     pub instance: u8,
+    /// The spare bits beside the instance.
+    pub spare: u8,
+}
+
+impl OffendingIe {
+    /// Creates the offending IE from its type and its instance.
+    pub const fn new(ie_type: u8, instance: u8) -> Self {
+        Self {
+            ie_type,
+            length: 0,
+            instance,
+            spare: 0,
+        }
+    }
 }
 
 /// Cause (§8.4): whether a request was accepted, or why it was rejected.
@@ -64,6 +78,19 @@ impl Cause {
             ..Self::default()
         }
     }
+
+    /// Adds the IE that is wrong or missing.
+    #[must_use]
+    pub fn with_offending_ie(mut self, ie: OffendingIe) -> Self {
+        self.offending_ie = Some(ie);
+        self
+    }
+}
+
+impl From<CauseValue> for Cause {
+    fn from(value: CauseValue) -> Self {
+        Self::new(value)
+    }
 }
 
 impl<'a> Codec<'a> for Cause {
@@ -88,7 +115,8 @@ impl<'a> Codec<'a> for Cause {
                 cause.offending_ie = Some(OffendingIe {
                     ie_type: *ie_type,
                     length: u16::from_be_bytes([*l0, *l1]),
-                    instance: *instance,
+                    instance: instance & 0x0f,
+                    spare: instance >> 4,
                 });
                 after
             }
@@ -99,11 +127,14 @@ impl<'a> Codec<'a> for Cause {
     }
 
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        let too_large = |field| Error::FieldLength { ie: "Cause", field };
         if self.spare > 0x1f {
-            return Err(Error::FieldLength {
-                ie: "Cause",
-                field: "Spare",
-            });
+            return Err(too_large("Spare"));
+        }
+        if let Some(ie) = self.offending_ie
+            && (ie.instance > 0x0f || ie.spare > 0x0f)
+        {
+            return Err(too_large("the instance of the offending IE"));
         }
         // Four or more extra octets would decode as an offending IE.
         if self.offending_ie.is_none() && self.extra.len() >= 4 {
@@ -120,7 +151,7 @@ impl<'a> Codec<'a> for Cause {
         if let Some(ie) = &self.offending_ie {
             out.push(ie.ie_type);
             out.extend_from_slice(&ie.length.to_be_bytes());
-            out.push(ie.instance);
+            out.push(ie.spare << 4 | ie.instance);
         }
         out.extend_from_slice(&self.extra);
         Ok(())
@@ -132,7 +163,7 @@ impl<'a> Codec<'a> for Cause {
 
     fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
         oxirush_utils::fields::Field::check(&self.value, path, "8.4", found);
-        let spare = self.spare != 0 || self.offending_ie.is_some_and(|ie| ie.instance > 0x0f);
+        let spare = self.spare != 0 || self.offending_ie.is_some_and(|ie| ie.spare != 0);
         if spare {
             found.push(Deviation::new(path, "8.4", DeviationKind::SpareBits));
         }
@@ -141,6 +172,15 @@ impl<'a> Codec<'a> for Cause {
                 path,
                 "8.4",
                 DeviationKind::Rule("invalid offending IE: expected a Length of 0"),
+            ));
+        }
+        // "Mandatory IE incorrect", "Mandatory IE missing" and "Conditional IE missing" come
+        // with the IE. "Invalid length" can be about the message (§7.7.3)
+        if matches!(self.value.value(), 69 | 70 | 103) && self.offending_ie.is_none() {
+            found.push(Deviation::new(
+                path,
+                "8.4",
+                DeviationKind::Rule("missing offending IE: this Cause names the IE that is wrong"),
             ));
         }
         // A Cause has 2 or 6 octets (§8.4).
@@ -168,6 +208,57 @@ pub struct Paa {
     pub ipv4: Option<Ipv4Addr>,
     /// The octets that follow.
     pub extra: Extra,
+}
+
+impl Paa {
+    /// Creates the PAA of a UE with an IPv4 address.
+    pub fn ipv4(address: Ipv4Addr) -> Self {
+        Self {
+            pdn_type: PdnTypeValue::Ipv4,
+            ipv4: Some(address),
+            ..Self::default()
+        }
+    }
+
+    /// Creates the PAA of a UE with an IPv6 prefix, of 64 bits (§8.14).
+    pub fn ipv6(address: Ipv6Addr) -> Self {
+        Self {
+            pdn_type: PdnTypeValue::Ipv6,
+            ipv6: Some((64, address)),
+            ..Self::default()
+        }
+    }
+
+    /// Creates the PAA of a UE with an IPv4 address and an IPv6 prefix, of 64 bits (§8.14).
+    pub fn dual(ipv4: Ipv4Addr, ipv6: Ipv6Addr) -> Self {
+        Self {
+            pdn_type: PdnTypeValue::Ipv4v6,
+            ipv4: Some(ipv4),
+            ipv6: Some((64, ipv6)),
+            ..Self::default()
+        }
+    }
+
+    /// Whether the value fits its fields, and the addresses are those of the PDN Type.
+    fn fits(&self) -> Result<(), Error> {
+        const IE: &str = "PDN Address Allocation (PAA)";
+        let pdn_type = self.pdn_type.value();
+        let too_large = |field| Err(Error::FieldLength { ie: IE, field });
+        match () {
+            _ if pdn_type > 7 => too_large("PDN Type"),
+            _ if self.spare > 0x1f => too_large("Spare"),
+            _ if self.ipv6.is_some() != matches!(pdn_type, 2 | 3)
+                || self.ipv4.is_some() != matches!(pdn_type, 1 | 3) =>
+            {
+                Err(Error::Inconsistent {
+                    ie: IE,
+                    field: "PDN Address and Prefix",
+                    clause: "8.14",
+                })
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 impl<'a> Codec<'a> for Paa {
@@ -198,23 +289,7 @@ impl<'a> Codec<'a> for Paa {
     }
 
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        let (v6, v4) = (
-            matches!(self.pdn_type.value(), 2 | 3),
-            matches!(self.pdn_type.value(), 1 | 3),
-        );
-        if self.pdn_type.value() > 7 || self.spare > 0x1f {
-            return Err(Error::FieldLength {
-                ie: "PDN Address Allocation (PAA)",
-                field: "PDN Type",
-            });
-        }
-        if self.ipv6.is_some() != v6 || self.ipv4.is_some() != v4 {
-            return Err(Error::Inconsistent {
-                ie: "PDN Address Allocation (PAA)",
-                field: "PDN Address and Prefix",
-                clause: "8.14",
-            });
-        }
+        self.fits()?;
         out.push(self.spare << 3 | self.pdn_type.value());
         if let Some((length, address)) = &self.ipv6 {
             out.push(*length);
@@ -235,7 +310,8 @@ impl<'a> Codec<'a> for Paa {
         if self.spare != 0 {
             found.push(Deviation::new(path, "8.14", DeviationKind::SpareBits));
         }
-        if !(1..=5).contains(&self.pdn_type.value()) {
+        refused(path, "8.14", self.fits(), found);
+        if matches!(self.pdn_type.value(), 0 | 6 | 7) {
             found.push(Deviation::new(
                 path,
                 "8.14",
@@ -275,6 +351,18 @@ pub struct FqCsid {
     pub extra: Extra,
 }
 
+impl FqCsid {
+    /// The number of connection sets, which has 4 bits.
+    fn count(&self) -> Result<u8, Error> {
+        let count = u8::try_from(self.csids.len()).ok();
+        let count = count.filter(|count| *count < 16);
+        count.ok_or(Error::FieldLength {
+            ie: "FQ-CSID",
+            field: "Number of CSIDs",
+        })
+    }
+}
+
 impl<'a> Codec<'a> for FqCsid {
     type P = crate::Gtpv2c;
 
@@ -310,13 +398,7 @@ impl<'a> Codec<'a> for FqCsid {
     }
 
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        let count = u8::try_from(self.csids.len())
-            .ok()
-            .filter(|count| *count < 16);
-        let count = count.ok_or(Error::FieldLength {
-            ie: "FQ-CSID",
-            field: "Number of CSIDs",
-        })?;
+        let count = self.count()?;
         let kind = match self.node_id {
             NodeId::Ipv4(_) => 0,
             NodeId::Ipv6(_) => 1,
@@ -341,6 +423,10 @@ impl<'a> Codec<'a> for FqCsid {
             _ => 4,
         };
         1 + node + 2 * self.csids.len() + self.extra.len()
+    }
+
+    fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
+        refused(path, "8.62", self.count().map(|_| ()), found);
     }
 }
 
@@ -416,9 +502,9 @@ mod tree_form {
                 if ie.length != 0 {
                     e.put("Length", tree::unsigned(ie.length.into()));
                 }
-                e.put("Instance", tree::unsigned((ie.instance & 0x0f).into()));
-                if ie.instance > 0x0f {
-                    e.put("Spare", tree::unsigned((ie.instance >> 4).into()));
+                e.put("Instance", tree::unsigned(ie.instance.into()));
+                if ie.spare != 0 {
+                    e.put("Spare", tree::unsigned(ie.spare.into()));
                 }
                 m.put("Offending IE", e.finish());
             }
@@ -450,7 +536,8 @@ mod tree_form {
                         length: r
                             .optional(&e, "Length", |v, r| r.unsigned(v, 0, 65535))?
                             .unwrap_or(0) as u16,
-                        instance: spare << 4 | instance,
+                        instance,
+                        spare,
                     })
                 })?,
                 extra: extra(&read, reading)?,
