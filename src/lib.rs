@@ -171,6 +171,12 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
         let empty = content.is_empty() && ie_type != 187;
         !empty && octet <= 0x0f && ie_type != 255
     }
+
+    // The receiver ignores bits 8 to 5 of octet 4 (§8.1)
+    #[inline]
+    fn row_key((ie_type, octet): (u16, u8)) -> (u16, u8) {
+        (ie_type, octet & 0x0f)
+    }
 }
 
 /// Why a message does not decode or encode, or does not have what you ask for.

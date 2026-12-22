@@ -105,7 +105,7 @@ fn each_ie_has_the_tree_of_its_octets() {
         let mut seen = std::collections::BTreeMap::<(u16, u8), usize>::new();
         for ie in ies {
             let ie = ie.expect("framed");
-            let key = (ie.ie_type, ie.spare << 4 | ie.instance);
+            let key = (ie.ie_type, ie.instance);
             let nth = seen.entry(key).or_default();
             let Some(row) = table.row_of(key) else {
                 continue;
@@ -139,4 +139,48 @@ fn each_ie_has_the_tree_of_its_octets() {
         walk(table, ies, &message.to_tree(), "/gtpv2c", &mut count);
     }
     assert!(count > 9_000, "{count} IEs");
+}
+
+/// `paths::select` accepts the path of each deviation, also below a grouped IE that has spare
+/// bits in its header. Each IE of each message has an instance that no table has, and spare
+/// bits, as have the grouped IEs around it.
+#[cfg(feature = "tree")]
+#[test]
+fn the_path_of_each_deviation_is_in_the_tree() {
+    /// For each IE, the places of the octet 4 of the grouped IEs around it, and its own.
+    fn headers(octets: &[u8], ies: framing::Ies<'_>, around: &[usize], out: &mut Vec<Vec<usize>>) {
+        for ie in ies.flatten() {
+            let value = ie.value.as_ptr() as usize - octets.as_ptr() as usize;
+            let places = [around, &[value - 1]].concat();
+            let info = ie_type_info(ie.ie_type);
+            if info.is_some_and(|info| info.form == table::Form::Grouped) {
+                headers(octets, ie.ies(), &places, out);
+            }
+            out.push(places);
+        }
+    }
+    let mut seen = 0;
+    for (run, number, octets) in messages() {
+        let mut places = Vec::new();
+        let (_, _, ies) = framing::message_ies(&octets).unwrap();
+        headers(&octets, ies, &[], &mut places);
+        for places in places {
+            let mut octets = octets.clone();
+            places.iter().for_each(|at| octets[*at] |= 0x20);
+            let message = Message::decode(&octets).unwrap();
+            let tree = message.to_tree();
+            let again = Message::from_tree(&tree).unwrap();
+            assert_eq!(again.encode().unwrap(), octets, "{run} {number}: {tree}");
+
+            octets[*places.last().unwrap()] |= 0x0f;
+            let message = Message::decode(&octets).unwrap();
+            let tree = message.to_tree();
+            for found in message.check() {
+                let held = paths::select(&tree, &found.path);
+                assert!(held.is_ok(), "{run} {number}: {held:?}: {found}: {tree}");
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 10_000, "{seen}");
 }

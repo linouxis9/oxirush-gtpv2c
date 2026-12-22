@@ -73,19 +73,21 @@ fn echo_request_without_recovery() {
 
 #[test]
 fn an_instance_of_no_row_and_spare_bits_are_kept() {
-    // Echo Request: Recovery 5, a Recovery of instance 1, and one whose spare bits are set
+    // Echo Request: Recovery 5, one whose spare bits are set, and a Recovery of instance 1
     let octets = [
         0x40, 0x01, 0x00, 0x13, 0x00, 0x00, 0x01, 0x00, //
         0x03, 0x00, 0x01, 0x00, 0x05, //
-        0x03, 0x00, 0x01, 0x01, 0x06, //
-        0x03, 0x00, 0x01, 0x10, 0x07,
+        0x03, 0x00, 0x01, 0x10, 0x07, //
+        0x03, 0x00, 0x01, 0x01, 0x06,
     ];
     let message = round_trip(&octets);
     let Body::EchoRequest(echo) = &message.body else {
         panic!("{message}")
     };
     assert_eq!(echo.raw.len(), 2);
-    assert_eq!((echo.raw[0].instance, echo.raw[1].instance), (1, 0x10));
+    // The second one repeats the first, as the spare bits do not count
+    let kept: Vec<_> = echo.raw.iter().map(|ie| (ie.instance, ie.spare)).collect();
+    assert_eq!(kept, [(0, 1), (1, 0)]);
     let found = message.check();
     let kinds: Vec<_> = found
         .iter()
@@ -532,4 +534,30 @@ fn a_message_full_of_unknown_ies_is_checked() {
         (paths[0], paths[IES - 1]),
         ("/gtpv2c/249/0", "/gtpv2c/249/15999")
     );
+}
+
+/// Octets under the name of a row have the instance of the row, and no other.
+#[cfg(feature = "tree")]
+#[test]
+fn octets_in_a_tree_have_the_instance_of_their_row() {
+    let read = |bearer: tree::Value| {
+        Message::from_tree(&tree!({
+            "message": "Modify Bearer Request",
+            "header": {"TEID": 1, "Sequence Number": 1},
+            "ies": {"Bearer Contexts to be removed": [bearer]},
+        }))
+    };
+    // A Bearer Context of instance 1, with an EPS Bearer ID
+    let octets = "4900010005";
+    let expected = "482200110000000100000100".to_owned() + "5d000501" + octets;
+    for bearer in [
+        tree!({"octets": octets}),
+        tree!({"octets": octets, "Instance": 1}),
+    ] {
+        let message = read(bearer).unwrap();
+        assert_eq!(hex::encode(message.encode().unwrap()), expected);
+    }
+    let error = read(tree!({"octets": octets, "Instance": 0})).unwrap_err();
+    let error = error.to_string();
+    assert!(error.contains("expected the key (93, 1)"), "{error}");
 }

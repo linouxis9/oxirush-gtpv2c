@@ -391,7 +391,7 @@ def read_where(dissection, crate):
     discarded = {int(found) for found in re.findall(
         r"(?:Unexpected|Repeated|Excluded|UnknownType) \{ ie: \((\d+), \d+\)", told)}
     order = ["the crate discards it", "the crate stops there",
-             "the crate keeps it out of its row, for the spare bits of its header", "the crate keeps it as octets",
+             "the crate keeps it as octets",
              "the crate reads its IEs", "the crate decodes it", "the crate has no IE there"]
 
     def reading(types, offset, outer):
@@ -402,8 +402,6 @@ def read_where(dissection, crate):
             return "the crate stops there"
         if mine is None:
             return "the crate has no IE there"
-        if mine.get("spare"):
-            return "the crate keeps it out of its row, for the spare bits of its header"
         if mine.get("grouped"):
             return "the crate reads its IEs"
         if mine.get("tree") is None:

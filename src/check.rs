@@ -385,7 +385,7 @@ impl Context {
 }
 
 /// A finding of a field of oxirush-utils, as a deviation that the receiver ignores: spare
-/// bits by §8.2.1.
+/// bits by §8.1.
 impl oxirush_utils::fields::Deviate for Deviation {
     fn found(
         path: &Path<'_>,
@@ -442,10 +442,8 @@ fn value_deviations(
     }
 }
 
-/// Removes the deviations of missing IEs that are none:
-///
-/// - the IE is there, with spare bits in octet 4, which a receiver does not evaluate (§8.2.1);
-/// - the Cause of the grouped IE rejects, so the other IEs are not needed (§6.1.1).
+/// Removes the deviations of the missing IEs of a grouped IE whose Cause rejects: it needs no
+/// other IE (§6.1.1).
 #[cold]
 fn forgive_missing<'a, S: Scope<'a, P = crate::Gtpv2c>>(
     scope: &S,
@@ -454,9 +452,7 @@ fn forgive_missing<'a, S: Scope<'a, P = crate::Gtpv2c>>(
     from: usize,
 ) {
     let grouped = matches!(path, Path::Row { .. });
-    let rejected = grouped && cause_of(scope).is_some_and(CauseValue::rejects);
-    let spare = |ie: &&RawIe| ie.instance > 0x0f && !ie.octets.is_empty();
-    if !rejected && !scope.raw().iter().any(|ie| spare(&ie)) {
+    if !grouped || !cause_of(scope).is_some_and(CauseValue::rejects) {
         return;
     }
     let own = found.split_off(from);
@@ -466,16 +462,44 @@ fn forgive_missing<'a, S: Scope<'a, P = crate::Gtpv2c>>(
         else {
             return true;
         };
-        let mut with_spare = scope.raw().iter().filter(spare);
-        let there = with_spare.any(|raw| (raw.ie_type, raw.instance & 0x0f) == ie);
         // An IE of a grouped IE in the scope has a longer path
         let of_scope = S::TABLE.row_of(ie).is_some_and(|row| {
             let parent = path;
             let (row, nth) = (row.name, None);
             deviation.path == format!("{}", Path::Row { parent, row, nth })
         });
-        !(of_scope && (there || rejected && ie.0 != 2))
+        !of_scope || ie.0 == 2
     }));
+}
+
+/// Reports the IEs of the table that have spare bits beside their instance. The receiver
+/// ignores the bits, and reads the IEs (§8.1).
+#[cold]
+fn spare_bits<'a, S: Scope<'a, P = crate::Gtpv2c>>(
+    scope: &S,
+    path: &Path<'_>,
+    found: &mut Vec<Deviation>,
+) {
+    let mut report = |path: &dyn fmt::Display| {
+        found.push(Deviation::new(path, "8.2.1", DeviationKind::SpareBits));
+    };
+    for value in oxirush_utils::tables::with_spare(scope) {
+        report(&Path::Row {
+            parent: path,
+            row: value.row.name,
+            nth: value.row.is_list().then_some(value.position),
+        });
+    }
+    let raws = scope.raw();
+    let has_spare = |ie: &RawIe| ie.spare != 0 && S::TABLE.row_of(ie.key()).is_some();
+    if raws.iter().any(has_spare) {
+        let positions = oxirush_utils::tables::kept_positions(scope);
+        for (at, _) in raws.iter().enumerate().filter(|(_, ie)| has_spare(ie)) {
+            report(&oxirush_utils::tables::kept_path(
+                scope, &positions, at, path,
+            ));
+        }
+    }
 }
 
 /// The value of the Cause of a grouped IE.
@@ -774,23 +798,21 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         if !scope.raw().is_empty() {
             too_short_ies(scope, path, context, found, from);
         }
+        if !scope.order().is_empty() || !scope.raw().is_empty() {
+            spare_bits(scope, path, found);
+        }
     }
 
     fn unexpected(
         path: &str,
-        table: &'static Table,
+        _table: &'static Table,
         ie: &RawIe,
         _context: Context,
     ) -> Option<Deviation> {
-        // The instance, bits 4 to 1 of octet 4: the receiver ignores the spare bits 8 to 5
-        // (§8.2.1), and the scope keeps an IE whose spare bits are set out of its row
-        let key = (ie.ie_type, ie.instance & 0x0f);
+        let key = ie.key();
         let (clause, kind) = match ie.ie_type {
             // A Private Extension of any instance is no IE of a table of its own.
             255 => return None,
-            _ if ie.instance > 0x0f && table.row_of(key).is_some() => {
-                ("8.2.1", DeviationKind::SpareBits)
-            }
             known if ie_type_info(known).is_some() => {
                 ("7.7.9", DeviationKind::Unexpected { ie: key })
             }
