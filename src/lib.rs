@@ -233,7 +233,8 @@ pub enum Error {
         /// The value.
         value: u64,
     },
-    /// The message does not have the IE that you read, for example with `rat_type()`.
+    /// The message does not have the IE that you read, for example with `rat_type()`, or the
+    /// IE does not decode.
     Missing(oxirush_utils::tables::Missing),
     /// The message has another type than the one that you ask for, for example with
     /// `as_create_session_response()`.

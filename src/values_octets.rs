@@ -215,7 +215,7 @@ gtpv2c_layout! {
     pub struct MdtConfigurationNr<'a> "8.153" { fields { octets "MDT Configuration NR": Rest<'a> } }
     /// URI (§8.154), as octets.
     pub struct Uri<'a> "8.154" { fields { octets "URI": Rest<'a> } }
-    /// Private Extension (§8.67), as octets.
+    /// Private Extension (§8.67), as octets. A message keeps it in `raw`.
     pub struct PrivateExtension<'a> "8.67" { fields { octets "Private Extension": Rest<'a> } }
 }
 

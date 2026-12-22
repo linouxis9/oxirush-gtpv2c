@@ -188,7 +188,8 @@ impl<'a> Message<'a> {
     /// [`decode_datagram`](Self::decode_datagram).
     ///
     /// An IE that is unknown, repeated, or does not decode is not an error: it is kept as
-    /// octets, and [`check`](Self::check) reports it.
+    /// octets, and [`check`](Self::check) reports it. A message of another version of GTP is
+    /// not an error either: look at `header.version`, or call [`check`](Self::check).
     ///
     /// # Errors
     ///
@@ -253,9 +254,9 @@ impl<'a> Message<'a> {
 
     /// Encodes the message.
     ///
-    /// It also encodes a message that breaks the specification, for tests: spare bits,
-    /// reserved values, unexpected IEs and a false Length are written as they are.
-    /// [`check`](Self::check) reports them.
+    /// It does not check the message: call [`check`](Self::check) first. It also encodes a
+    /// message that breaks the specification, for tests: missing and unexpected IEs, spare
+    /// bits, reserved values and a false Length are written as they are.
     ///
     /// # Errors
     ///
@@ -281,7 +282,9 @@ impl<'a> Message<'a> {
 
     /// Appends several messages to `out`, as one datagram.
     ///
-    /// It sets the P flag of each message except the last.
+    /// It sets the P flag of each message except the last. The specification allows two
+    /// messages at most, and the first is a Create Session Response or a Create Bearer
+    /// Response (§5.5.1).
     ///
     /// # Errors
     ///

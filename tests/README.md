@@ -9,7 +9,8 @@
 | `n26.rs` | A Forward Relocation Request with the security context of a UE |
 | `owned.rs` | `decode_owned` returns the same message as `decode` |
 | `names.rs` | A program can name every type of a message without oxirush-utils |
-| `values.rs`, `uli.rs`, `cause.rs` | Values and their edge cases |
+| `check.rs`, `cause.rs` | What `check()` reports, and the Cause of the answer |
+| `values.rs`, `uli.rs` | Values and their edge cases |
 | `differential.rs` | Values that the crate and Wireshark read differently, with the clause that decides |
 | `wireshark.rs` | Writes what the crate reads, for the comparison below |
 
