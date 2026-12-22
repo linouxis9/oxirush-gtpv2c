@@ -20,7 +20,7 @@
 use alloc::vec::Vec;
 
 use crate::Error;
-use crate::check::{Deviation, DeviationKind, Path};
+use crate::check::{Deviation, DeviationKind, Path, refused};
 use crate::ie::Codec;
 use oxirush_utils::fields::{Extra, PlmnId};
 
@@ -35,9 +35,41 @@ pub struct Location {
     /// The second code: the CI of a CGI, the SAC of a SAI, or the RAC of an RAI. 0 for the
     /// others.
     pub second: u16,
-    /// The spare bits. For an Extended Macro eNodeB ID, bit 8 is SMeNB. For an RAI, the bits
-    /// of the last octet that are 0: the specification sets them all to 1.
+    /// The spare bits. For an Extended Macro eNodeB ID, 0x04 is the SMeNB flag. For an RAI,
+    /// the bits of the last octet that are 0: the specification sets them all to 1.
     pub spare: u8,
+}
+
+impl Location {
+    /// Creates a location from its PLMN and its first code, such as the TAC of a TAI.
+    pub fn new(plmn: impl Into<PlmnId>, code: u32) -> Self {
+        Self {
+            plmn: plmn.into(),
+            code,
+            ..Self::default()
+        }
+    }
+}
+
+/// What a [`Location`] is. Its number is the place in [`Uli::locations`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LocationKind {
+    /// CGI: a cell of GSM.
+    Cgi,
+    /// SAI: a service area of UTRAN.
+    Sai,
+    /// RAI: a routing area.
+    Rai,
+    /// TAI: a tracking area.
+    Tai,
+    /// ECGI: a cell of E-UTRAN.
+    Ecgi,
+    /// LAI: a location area.
+    Lai,
+    /// Macro eNodeB ID.
+    MacroEnodeB,
+    /// Extended Macro eNodeB ID.
+    ExtendedMacroEnodeB,
 }
 
 /// The place of the RAI in [`KINDS`]. Its second code has one octet, and the octet after it
@@ -64,6 +96,16 @@ const KINDS: [(&str, usize, &str, Option<&str>, u32); 8] = [
 ];
 
 /// User Location Information (ULI) (§8.21): where the UE is.
+///
+/// ```
+/// use oxirush_gtpv2c::{Location, LocationKind, Plmn, Uli};
+///
+/// let plmn = Plmn([0x02, 0xf8, 0x39]); // 208-93
+/// let uli = Uli::default()
+///     .with(LocationKind::Tai, Location::new(plmn, 1))
+///     .with(LocationKind::Ecgi, Location::new(plmn, 0x101));
+/// assert_eq!(uli.get(LocationKind::Tai).unwrap().code, 1);
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Uli {
     /// The locations, in the order of their flags: CGI, SAI, RAI, TAI, ECGI, LAI, Macro
@@ -74,10 +116,46 @@ pub struct Uli {
 }
 
 impl Uli {
-    /// Returns the location with this name, such as `"TAI"` or `"ECGI"`.
-    pub fn get(&self, name: &str) -> Option<&Location> {
-        let at = KINDS.iter().position(|kind| kind.0 == name)?;
-        self.locations[at].as_ref()
+    /// Returns the location of this kind.
+    pub fn get(&self, kind: LocationKind) -> Option<&Location> {
+        self.locations[kind as usize].as_ref()
+    }
+
+    /// Adds a location, or replaces the location of the same kind.
+    #[must_use]
+    pub fn with(mut self, kind: LocationKind, location: Location) -> Self {
+        self.locations[kind as usize] = Some(location);
+        self
+    }
+
+    /// Whether each location fits its fields.
+    fn fits(&self) -> Result<(), Error> {
+        for (at, (location, (name, size, _, second, bits))) in
+            self.locations.iter().zip(KINDS).enumerate()
+        {
+            let Some(location) = location else { continue };
+            let spare_bits = match second {
+                // The spare of an RAI is a whole octet, after its RAC of one octet
+                Some(_) if at == RAI => 8,
+                Some(_) => 0,
+                None => 8 * size as u32 - bits,
+            };
+            let most_second = match second {
+                Some(_) if at == RAI => 0xff,
+                Some(_) => u16::MAX,
+                None => 0,
+            };
+            if location.code >> bits != 0
+                || u32::from(location.spare) >> spare_bits != 0
+                || location.second > most_second
+            {
+                return Err(Error::FieldLength {
+                    ie: "User Location Information (ULI)",
+                    field: name,
+                });
+            }
+        }
+        Ok(())
     }
 }
 
@@ -124,36 +202,22 @@ impl<'a> Codec<'a> for Uli {
     }
 
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        self.fits()?;
         let flags = self
             .locations
             .iter()
             .enumerate()
             .fold(0u8, |flags, (at, l)| flags | u8::from(l.is_some()) << at);
         out.push(flags);
-        for (at, (location, (name, size, _, second, bits))) in
+        for (at, (location, (_, size, _, second, bits))) in
             self.locations.iter().zip(KINDS).enumerate()
         {
             let Some(location) = location else { continue };
-            let width = if second.is_some() {
-                16
-            } else {
-                8 * size as u32
-            };
-            let spare_bits = width - bits;
-            // The spare of an RAI is octet c+6, after its RAC of one octet
+            let octets = if second.is_some() { 2 } else { size };
+            // The spare of an RAI is octet c+6, after its RAC
             let spare = if at == RAI { 0 } else { location.spare };
-            if location.code >> bits != 0
-                || (spare_bits < 8 && spare >> spare_bits != 0)
-                || (at == RAI && location.second > 0xff)
-            {
-                return Err(Error::FieldLength {
-                    ie: "User Location Information (ULI)",
-                    field: name,
-                });
-            }
             out.extend_from_slice(&location.plmn.0);
             let number = u32::from(spare) << bits | location.code;
-            let octets = width as usize / 8;
             out.extend_from_slice(&number.to_be_bytes()[4 - octets..]);
             if at == RAI {
                 out.extend_from_slice(&[location.second as u8, !location.spare]);
@@ -189,6 +253,13 @@ impl<'a> Codec<'a> for Uli {
             .any(|(at, l)| l.as_ref().is_some_and(|l| spare(at, l)));
         if set {
             found.push(Deviation::new(path, "8.21", DeviationKind::SpareBits));
+        }
+        refused(path, "8.21", self.fits(), found);
+        let both = self.get(LocationKind::MacroEnodeB).is_some()
+            && self.get(LocationKind::ExtendedMacroEnodeB).is_some();
+        if both {
+            let rule = "unexpected Macro eNodeB ID: the ULI has an Extended Macro eNodeB ID too";
+            found.push(Deviation::new(path, "8.21", DeviationKind::Rule(rule)));
         }
         if self.locations[RAI].is_some_and(|rai| rai.spare != 0) {
             let rule = DeviationKind::Rule("invalid RAI: the bits of its last octet are not all 1");

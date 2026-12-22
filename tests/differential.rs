@@ -38,7 +38,7 @@ fn uli(octets: &str) -> Uli {
 fn the_rac_of_a_rai_is_its_first_octet() {
     // An RAI of PLMN 123-45, LAC 0x1111 and RAC 0x44
     let rai = uli("0421f354111144ff");
-    let location = rai.get("RAI").unwrap();
+    let location = rai.get(LocationKind::Rai).unwrap();
     assert_eq!(
         (location.code, location.second, location.spare),
         (0x1111, 0x44, 0)
@@ -46,7 +46,7 @@ fn the_rac_of_a_rai_is_its_first_octet() {
     assert!(rai.deviations().is_empty());
     // Octet c+6 not all 1's, as go-gtp writes an RAC of 0x4444
     let rai = uli("0421f35411114444");
-    assert_eq!(rai.get("RAI").unwrap().second, 0x44);
+    assert_eq!(rai.get(LocationKind::Rai).unwrap().second, 0x44);
     let found: Vec<String> = rai.deviations().iter().map(|d| d.to_string()).collect();
     assert_eq!(
         found,
@@ -59,7 +59,7 @@ fn the_rac_of_a_rai_is_its_first_octet() {
     // An RAI of the spare of Location::default() has octet c+6 all 1's
     let mut built = Uli::default();
     built.locations[2] = Some(Location {
-        plmn: rai.get("RAI").unwrap().plmn,
+        plmn: rai.get(LocationKind::Rai).unwrap().plmn,
         code: 0x1111,
         second: 0x44,
         ..Location::default()
