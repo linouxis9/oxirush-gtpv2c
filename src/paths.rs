@@ -132,8 +132,11 @@ pub(crate) fn located(tree: &Value, error: tree::Error) -> tree::Error {
 ///
 /// # Errors
 ///
-/// `NoSuchMember`: the path has a name that this part of the message cannot have. A wrong
-/// name below an IE that is missing is not an error.
+/// [`ErrorKind`](tree::ErrorKind) has all kinds. The usual ones are:
+///
+/// - `NoSuchMember`: the path has a name that this part of the message cannot have. A wrong
+///   name below an IE that is missing is not an error.
+/// - `Path`: the path does not start with `/gtpv2c` or `/header`.
 pub fn select<'v>(tree: &'v Value, path: &str) -> Result<Vec<&'v Value>, tree::Error> {
     oxirush_utils::tables::select::<Gtpv2c>(tree, path)
 }
@@ -174,7 +177,8 @@ pub fn row_at(
 ///
 /// # Errors
 ///
-/// The tree does not change if there is an error.
+/// The tree does not change if there is an error. [`ErrorKind`](tree::ErrorKind) has all
+/// kinds. The usual ones are:
 ///
 /// - `NoSuchMember`: the path has a name that this part of the message cannot have.
 /// - `NothingSelected`: the path is inside a value that the message does not have. Set

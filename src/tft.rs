@@ -142,7 +142,7 @@ macro_rules! template {
         }
 
         impl $ty<'_> {
-            #[doc = concat!("Copies the borrowed octets and returns a `", stringify!($ty), "<'static>`.")]
+            #[doc = concat!("Copies the borrowed octets and returns the value as `", stringify!($ty), "<'static>`.")]
             #[doc(alias("to_owned", "owned", "keep"))]
             pub fn into_owned(self) -> $ty<'static> {
                 oxirush_utils::fields::IntoOwned::into_owned(self)
@@ -150,7 +150,7 @@ macro_rules! template {
         }
 
         oxirush_utils::fields::__pastey::paste! {
-            #[doc = concat!("A [`", stringify!($ty), "`] that owns its octets, for a struct that keeps it.")]
+            #[doc = concat!("[`", stringify!($ty), "`] with octets of its own, for a struct that keeps it.")]
             pub type [<Owned $ty>] = $ty<'static>;
         }
 

@@ -63,8 +63,8 @@ of a result differ by at most 15 % for 52 of the 70 results, and by at most
 | `check` | `Message::check` | |
 
 The two libraries do not do the same work in `decode`. This crate decodes the
-values that it has a type for. go-gtp keeps each value as octets and decodes it when you read it, so
-compare `read` too.
+values that it has a type for. go-gtp keeps each value as octets and decodes it
+when you read it, so compare `read` too.
 
 ## Run the benchmarks
 

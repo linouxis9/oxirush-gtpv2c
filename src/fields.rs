@@ -21,10 +21,10 @@ use alloc::vec::Vec;
 
 use crate::Error;
 
-/// A PLMN: a country code (MCC) and a network code (MNC).
+// The PLMN ID IE is `PlmnId`, which has another encoding
+/// In this crate, the `PlmnId` of the example is `Plmn`. [`PlmnId`](crate::PlmnId) is an IE with
+/// another encoding.
 ///
-/// Values such as [`ServingNetwork`](crate::ServingNetwork) use it. The PLMN ID IE is
-/// [`PlmnId`](crate::PlmnId).
 pub use oxirush_utils::fields::PlmnId as Plmn;
 #[allow(unused_imports)]
 pub(crate) use oxirush_utils::fields::*;

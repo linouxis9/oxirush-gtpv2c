@@ -38,7 +38,15 @@ gtpv2c_layout! {
     /// Bearer Level Quality of Service (Bearer QoS) (§8.15): the QCI, the ARP and the bit
     /// rates of a bearer. The bit rates are in kbps.
     pub struct BearerLevelQualityOfService "8.15" {
-        flags(u8) { pci "PCI": 7, pl "PL": 3 / 4, pvi "PVI": 1 }
+        flags(u8) {
+            /// The bearer cannot pre-empt others. `false` means that it can.
+            pci "PCI": 7,
+            /// The priority level: 1 (the highest) to 15.
+            pl "PL": 3 / 4,
+            /// Others cannot pre-empt the bearer. `false` means that they can.
+            pvi "PVI": 1
+        }
+        /// The QoS class identifier (QCI), such as 9 for a default bearer.
         qci "Label (QCI)": u8,
         mbr_uplink "Maximum bit rate for uplink": U40,
         mbr_downlink "Maximum bit rate for downlink": U40,
@@ -50,7 +58,14 @@ gtpv2c_layout! {
     /// Fully Qualified TEID (F-TEID) (§8.22): one end of a tunnel, with its interface, its
     /// TEID and its addresses.
     pub struct FTeid "8.22" {
-        flags(u8) { v4 "V4": 8, v6 "V6": 7, interface_type "Interface Type": 1 / 6 as InterfaceType }
+        flags(u8) {
+            /// The IE has an IPv4 address.
+            v4 "V4": 8,
+            /// The IE has an IPv6 address.
+            v6 "V6": 7,
+            /// The interface and the node, such as S11 and MME.
+            interface_type "Interface Type": 1 / 6 as InterfaceType
+        }
         teid "TEID / GRE Key": u32,
         ipv4 "IPv4 address": Ipv4Addr if v4,
         ipv6 "IPv6 address": Ipv6Addr if v6,
@@ -143,83 +158,161 @@ crate::macros::gtpv2c_bits! {
     /// Indication (§8.12): the flags of a message. A sender of an earlier release sends fewer
     /// octets.
     pub struct Indication "8.12" octets 10 min 1 {
+        /// Dual address bearer: the PDN is IPv4v6, and all SGSNs of a later handover support it.
         daf "DAF": 0 8 1,
+        /// Direct tunnel: the UE is in UTRAN, and the RNC has a direct tunnel.
         dtf "DTF": 0 7 1,
+        /// Handover: the UE moves between 3GPP and non-3GPP access, or from 5GS without N26.
         hi "HI": 0 6 1,
+        /// Direct forwarding: the source RAN sends the data to the target RAN without an SGW.
         dfi "DFI": 0 5 1,
+        /// Operation: the SGW sends the request, or a Modify Bearer Request, on to the PGW.
         oi "OI": 0 4 1,
+        /// The old MME or SGSN and its SGW support idle mode signalling reduction (ISR).
         isrsi "ISRSI": 0 3 1,
+        /// ISR is active between the MME and the SGSN.
         israi "ISRAI": 0 2 1,
+        /// The target node selected another SGW.
         sgwci "SGWCI": 0 1 1,
+        /// The subscribed QoS changed while the UE was idle with ISR.
         sqci "SQCI": 1 8 1,
+        /// The IMSI of the message is not authenticated.
         uimsi "UIMSI": 1 7 1,
+        /// The SGW may change its F-TEID for the user plane in this procedure.
         cfsi "CFSI": 1 6 1,
+        /// The MME or SGSN supports reports of location changes.
         crsi "CRSI": 1 5 1,
+        /// Piggybacking: the node takes two messages in one datagram.
         p "P": 1 4 1,
+        /// The protocol of S5/S8 is PMIP. `false` means GTP.
         pt "PT": 1 3 1,
+        /// Scope: the SGW releases all the resources of the UE.
         si "SI": 1 2 1,
+        /// The new MME or SGSN has authenticated the UE.
         msv "MSV": 1 1 1,
+        /// The PGW requests the User Location Information.
         retloc "RetLoc": 2 8 1,
+        /// The address or the port of the H(e)NB changed (BBAI information).
         pbic "PBIC": 2 7 1,
+        /// The SGW failed, and the source MME or SGSN selected no other one.
         srni "SRNI": 2 6 1,
+        /// The IPv6 address of the UE is static.
         s6af "S6AF": 2 5 1,
+        /// The IPv4 address of the UE is static.
         s4af "S4AF": 2 4 1,
+        /// Management-based MDT (Minimization of Drive Tests) is allowed.
         mbmdt "MBMDT": 2 3 1,
+        /// ISR was active for the UE before it moved.
         israu "ISRAU": 2 2 1,
+        /// The MME or SGSN supports reports of CSG changes.
         ccrsi "CCRSI": 2 1 1,
+        /// The Presence Reporting Area information changed since the last report. For ISR only.
         cprai "CPRAI": 3 8 1,
+        /// The MME released the bearers because the radio link was lost.
         arrl "ARRL": 3 7 1,
+        /// The charging of the PDN connection resumes ("PDN pause off").
         ppof "PPOF": 3 6 1,
+        /// The charging of the PDN connection pauses, or the PGW lets the SGW pause it.
         ppon_ppei "PPON/PPEI": 3 5 1,
+        /// The node supports the pause of charging.
         ppsi "PPSI": 3 4 1,
+        /// The UE did a CS fallback.
         csfbi "CSFBI": 3 3 1,
+        /// The location changed since the last report. For ISR only.
         clii "CLII": 3 2 1,
+        /// A CS to PS SRVCC is in progress. The SGW sends the Modify Bearer Request on to the PGW.
         cpsr "CPSR": 3 1 1,
+        /// NBIFOM is supported.
         nsi "NSI": 4 8 1,
+        /// The UE is available again. The PGW repeats its pending procedure.
         uasi "UASI": 4 7 1,
+        /// The PDN connection is delay tolerant.
         dtci "DTCI": 4 6 1,
+        /// The old SGW or the UPF has buffered downlink data.
         bdwi "BDWI": 4 5 1,
+        /// A change of the subscribed QoS is still to be reported to the PGW.
         psci "PSCI": 4 4 1,
+        /// The P-CSCF of the user must be restored.
         pcri "PCRI": 4 3 1,
+        /// The SGW's Overload Control Information is of the node that the DNS gave.
         aosi "AOSI": 4 2 1,
+        /// The PGW's Overload Control Information is of the node that the HSS or the DNS gave.
         aopi "AOPI": 4 1 1,
+        /// The PGW releases the NBIFOM PDN connection over the non-3GPP access.
         roaai "ROAAI": 5 8 1,
+        /// The extended PCO is supported.
         epcosi "EPCOSI": 5 7 1,
+        /// The PDN connection has user data on the control plane only.
         cpopci "CPOPCI": 5 6 1,
+        /// A short message for the UE is pending in the SMS-GMSC.
         pmtsmi "PMTSMI": 5 5 1,
+        /// S11-U carries the user data, which the UE sends in NAS messages.
         s11tf "S11TF": 5 4 1,
+        /// Signalling that the network started is pending for the PDN connection.
         pnsi "PNSI": 5 3 1,
+        /// The node supports the cause "UE not authorised by OCS or external AAA Server".
         unaccsi "UNACCSI": 5 2 1,
+        /// The TWAN supports the modification of a PDN connection with WLCP.
         wpmsi "WPMSI": 5 1 1,
+        /// 5GS interworking works without N26. For [`n5gsiwk`](Self::n5gsiwk) only.
         n5gsnn26 "5GSNN26": 6 8 1,
+        /// The UE should later return to the PLMN that it used last.
         reprefi "REPREFI": 6 7 1,
+        /// The UE supports 5GS interworking, and its subscription allows it.
         n5gsiwk "5GSIWK": 6 6 1,
+        /// The sender supports 15 EPS bearers, with the IDs 1 to 15.
         eevrsi "EEVRSI": 6 5 1,
+        /// The UE is an LTE-M UE.
         ltemui "LTEMUI": 6 4 1,
+        /// The SGW sends the RAT type LTE-M on to the PGW.
         ltempi "LTEMPI": 6 3 1,
+        /// The MME supports reports of macro eNodeB changes.
         enbcrsi "ENBCRSI": 6 2 1,
+        /// The SGSN starts the creation or the modification of a PDP context itself.
         tspcmi "TSPCMI": 6 1 1,
+        /// Another PGW forwarded the Create Session Request.
         csrmfi "CSRMFI": 7 8 1,
+        /// MT-EDT (early data to the UE) does not apply to the PDN connection.
         mtedtn "MTEDTN": 7 7 1,
+        /// MT-EDT (early data to the UE) applies to the PDN connection.
         mtedta "MTEDTA": 7 6 1,
+        /// The PDN connection cannot move to 5GS over N26.
         n5gnmi "N5GNMI": 7 5 1,
+        /// The sender supports [`n5gcnri`](Self::n5gcnri).
         n5gcnrs "5GCNRS": 7 4 1,
+        /// The PDN connection may use the 5GC. `false` counts only with [`n5gcnrs`](Self::n5gcnrs).
         n5gcnri "5GCNRI": 7 3 1,
+        /// The handover is a 5G-SRVCC.
         n5srhoi "5SRHOI": 7 2 1,
+        /// Ethernet PDN connections are supported.
         ethpdn "ETHPDN": 7 1 1,
+        /// The PGW supports a start of the charging pause over the user plane.
         nspusi "NSPUSI": 8 8 1,
+        /// The MME supports a redirection to another PGW because of the network slice.
         pgwrnsi "PGWRNSI": 8 7 1,
+        /// The sender supports the restoration of PDN connections after a change of the PGW.
         rppcsi "RPPCSI": 8 6 1,
+        /// The Create Session Request moves a PDN connection to a new PGW.
         pgwchi "PGWCHI": 8 5 1,
+        /// The target node selected the same IWK-SCEF for monitoring events.
         sissme "SISSME": 8 4 1,
+        /// The source MME sends a Handover Success to the source eNodeB.
         nsenbi "NSENBI": 8 3 1,
+        /// The indirect data forwarding goes through a UPF.
         idfupf "IDFUPF": 8 2 1,
+        /// The UE has an emergency PDU session.
         emci "EMCI": 8 1 1,
+        /// The UE is attached for disaster roaming.
         disrei "DISREI": 9 6 1,
+        /// The target MME or AMF must restore the PDN connection.
         ppri "PPRI": 9 5 1,
+        /// The ePDG takes an APCO of more than 253 octets.
         lapcosi "LAPCOSI": 9 4 1,
+        /// The LTE-M UE uses a satellite access.
         ltemsai "LTEMSAI": 9 3 1,
+        /// The SGW sends the satellite RAT type on to the PGW.
         srtpi "SRTPI": 9 2 1,
+        /// The UE, the MME and the E-UTRAN support integrity protection of user data.
         upipsi "UPIPSI": 9 1 1,
     }
 }
@@ -227,7 +320,14 @@ crate::macros::gtpv2c_bits! {
 crate::macros::gtpv2c_bits! {
     /// Bearer Flags (§8.32).
     pub struct BearerFlags "8.32" octets 1 min 1 {
-        asi "ASI": 0 4 1, vind "Vind": 0 3 1, vb "VB": 0 2 1, ppc "PPC": 0 1 1,
+        /// The core keeps the bearer, which has no radio bearer.
+        asi "ASI": 0 4 1,
+        /// The bearer is one of IMS video, and can move to CS with vSRVCC.
+        vind "Vind": 0 3 1,
+        /// The bearer is a voice bearer, for SRVCC.
+        vb "VB": 0 2 1,
+        /// The SGSN must not compress the payload.
+        ppc "PPC": 0 1 1,
     }
 }
 
@@ -235,35 +335,63 @@ crate::macros::gtpv2c_bits! {
     /// UE Time Zone (§8.44): the time zone (TS 24.008, 10.5.3.8) and the adjustment for
     /// daylight saving time.
     pub struct UeTimeZone "8.44" octets 2 min 2 {
-        time_zone "Time Zone": 0 1 8, daylight_saving_time "Daylight Saving Time": 1 1 2,
+        /// The time zone in quarters of an hour, in the coding of TS 24.008. It includes the
+        /// daylight saving time.
+        time_zone "Time Zone": 0 1 8,
+        /// The hours that the time zone has for daylight saving time: 0, 1 or 2.
+        daylight_saving_time "Daylight Saving Time": 1 1 2,
     }
 }
 
 crate::macros::gtpv2c_bits! {
     /// Node Features (§8.83): the features that the sender supports.
     pub struct NodeFeatures "8.83" octets 1 min 1 {
-        prn "PRN": 0 1 1, mabr "MABR": 0 2 1, ntsr "NTSR": 0 3 1, ciot "CIOT": 0 4 1,
-        s1un "S1UN": 0 5 1, eth "ETH": 0 6 1, mtedt "MTEDT": 0 7 1, psset "PSSET": 0 8 1,
+        /// PGW Restart Notification.
+        prn "PRN": 0 1 1,
+        /// Modify Access Bearers Request.
+        mabr "MABR": 0 2 1,
+        /// The restoration of a service that the network triggers.
+        ntsr "NTSR": 0 3 1,
+        /// Cellular IoT.
+        ciot "CIOT": 0 4 1,
+        /// The notification of a path failure of S1-U.
+        s1un "S1UN": 0 5 1,
+        /// The PDN type Ethernet.
+        eth "ETH": 0 6 1,
+        /// MT-EDT, early data to the UE.
+        mtedt "MTEDT": 0 7 1,
+        /// The set of the PGW-C/SMF.
+        psset "PSSET": 0 8 1,
     }
 }
 
 crate::macros::gtpv2c_bits! {
     /// Allocation/Retention Priority (ARP) (§8.86).
     pub struct Arp "8.86" octets 1 min 1 {
-        pci "PCI": 0 7 1, pl "PL": 0 3 4, pvi "PVI": 0 1 1,
+        /// The bearer cannot pre-empt others. `false` means that it can.
+        pci "PCI": 0 7 1,
+        /// The priority level: 1 (the highest) to 15.
+        pl "PL": 0 3 4,
+        /// Others cannot pre-empt the bearer. `false` means that they can.
+        pvi "PVI": 0 1 1,
     }
 }
 
 crate::macros::gtpv2c_bits! {
     /// EPC Timer (§8.87): a number and its unit (Table 8.87.1).
     pub struct EpcTimer "8.87" octets 1 min 1 {
-        timer_unit "Timer unit": 0 6 3, timer_value "Timer value": 0 1 5,
+        /// The unit: 0 for 2 seconds, 1, 5 and 6 for a minute, 2 for 10 minutes, 3 for an hour,
+        /// 4 for 10 hours, 7 for an infinite timer.
+        timer_unit "Timer unit": 0 6 3,
+        /// The number of units. A timer of 0 with the unit 0 is stopped.
+        timer_value "Timer value": 0 1 5,
     }
 }
 
 crate::macros::gtpv2c_bits! {
     /// Signalling Priority Indication (§8.88): whether the UE has a low access priority (LAPI).
     pub struct SignallingPriorityIndication "8.88" octets 1 min 1 {
+        /// The UE has a low access priority.
         lapi "LAPI": 0 1 1,
     }
 }
@@ -310,7 +438,7 @@ macro_rules! named_octets {
         }
 
         impl $ty<'_> {
-            #[doc = concat!("Copies the borrowed octets and returns a `", stringify!($ty), "<'static>`.")]
+            #[doc = concat!("Copies the borrowed octets and returns the value as `", stringify!($ty), "<'static>`.")]
             #[doc(alias("to_owned", "owned", "keep"))]
             pub fn into_owned(self) -> $ty<'static> {
                 $ty(self.0.into_owned())
@@ -318,7 +446,7 @@ macro_rules! named_octets {
         }
 
         oxirush_utils::fields::__pastey::paste! {
-            #[doc = concat!("A [`", stringify!($ty), "`] that owns its octets, for a struct that keeps it.")]
+            #[doc = concat!("[`", stringify!($ty), "`] with octets of its own, for a struct that keeps it.")]
             pub type [<Owned $ty>] = $ty<'static>;
         }
 
@@ -524,6 +652,8 @@ impl BearerLevelQualityOfService {
     }
 
     /// Sets the maximum and the guaranteed bit rates, each as uplink and downlink in kbps.
+    ///
+    /// To set one of them, write `qos.gbr_uplink = 128.into()`.
     pub fn with_bitrates(mut self, mbr: (u64, u64), gbr: (u64, u64)) -> Self {
         (self.mbr_uplink, self.mbr_downlink) = (U40(mbr.0), U40(mbr.1));
         (self.gbr_uplink, self.gbr_downlink) = (U40(gbr.0), U40(gbr.1));
