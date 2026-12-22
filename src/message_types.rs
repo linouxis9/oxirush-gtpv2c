@@ -3,7 +3,7 @@ pub fn is_initial(message_type: u8) -> bool {
     matches!(message_type, 1 | 32 | 34 | 36 | 38 | 40 | 64 | 66 | 68 | 70 | 71 | 72 | 73 | 95 | 97 | 99 | 101 | 103 | 128 | 130 | 133 | 135 | 137 | 139 | 141 | 149 | 151 | 152 | 153 | 155 | 157 | 158 | 160 | 162 | 164 | 166 | 168 | 170 | 176 | 179 | 200 | 211 | 231 | 233 | 235)
 }
 
-impl<'a> Body<'a> {
+impl Body<'_> {
     /// Returns the Cause of the message, if it has one.
     pub fn cause(&self) -> Option<CauseValue> {
         let cause = match self {
@@ -56,7 +56,7 @@ impl<'a> Body<'a> {
     }
 }
 
-impl<'a> Body<'a> {
+impl Body<'_> {
     /// Returns the Restart Counter of the message, if it has a Recovery.
     pub fn recovery(&self) -> Option<u8> {
         let recovery = match self {
@@ -95,7 +95,7 @@ impl<'a> Body<'a> {
     }
 }
 
-impl<'a> Body<'a> {
+impl Body<'_> {
     /// Whether the message lacks the MM Context that it needs, of any type (§8.38).
     pub(crate) fn lacks_mm_context(&self) -> bool {
         match self {

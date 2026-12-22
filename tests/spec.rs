@@ -347,10 +347,21 @@ fn crate_tables() -> BTreeMap<&'static str, &'static Table> {
 fn tables() {
     let mut problems = Vec::new();
     let tables = crate_tables();
+    // The tables of the same rows are one type, of the first of them
+    let types: Vec<Vec<&str>> = records(ERRATA_TSV)
+        .into_iter()
+        .filter(|line| line[0] == "type")
+        .collect();
+    let type_of = |number: &str| {
+        let line = types
+            .iter()
+            .find(|line| line[2].split(' ').any(|other| other == number))?;
+        tables.get(line[1])
+    };
     let mut seen = Vec::new();
     for (number, caption, grouped, rows) in expected_tables() {
         let rows = shared(rows);
-        let Some(table) = tables.get(&number[..]) else {
+        let Some(table) = tables.get(&number[..]).or_else(|| type_of(&number)) else {
             problems.push(format!("Table {number} ({caption}): not in the crate"));
             continue;
         };

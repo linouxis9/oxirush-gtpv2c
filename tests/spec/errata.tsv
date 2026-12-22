@@ -1,5 +1,7 @@
 # What the crate reads otherwise than the document (TS 29.274 V19.6.0), one line each:
 # the kind, the table, what the document writes, what the crate reads, and why.
+# `type` names the type of a grouped IE: its table, the other tables of the same rows, the name,
+# and the first line of its documentation if there are other tables.
 number	7.4.z-1	7.4.z-1	7.4.9-1	the table of clause 7.4.9, which its text names "Table 7.4.9-1"
 number	7.9.2	7.9.2	7.9.2-1	the first table of clause 7.9.2, numbered as the others
 grouped	7.3.6-5	IE Type = x	195	the SCEF PDN Connection of Table 7.3.6-1, as Table 7.3.1-5 has it
@@ -17,3 +19,19 @@ shared	7.2.16-1	MME/S4-SGSN Identifier, UE Local IP Address: IP Address 0	IP Add
 rename	7.3.10-1	E-UTRAN Transparent Container 1	E-UTRAN Transparent Container (eNB Early Status Transfer)	two rows of one name, of instances 0 and 1, which a tree cannot tell apart: the second goes by what its condition says it holds, the eNB Early Status Transfer Transparent Container
 repeat	7.2	PGW's Overload Control Information up to 10	up to 11	one for the node, besides ten for its APNs
 repeat	7.2.9.2-1	Failed Bearer Contexts once	several	the condition says "the list of failed bearers", and one IE has one bearer (Table 7.2.9.2-2)
+type	7.2.1-4	7.2.4-3 7.2.5-2 7.2.7-4 7.2.9.1-2 7.2.10.2-3 7.2.11.1-3 7.2.14-3 7.2.16-3 7.2.17.1-3 7.2.22-3 7.2.25-5	OverloadControlInformation	Overload Control Information of a node
+type	7.2.1-5	7.2.26-2 7.3.1-4 7.3.6-4	RemoteUeContextConnected	Remote UE Context Connected
+type	7.2.2-4	7.2.3-3 7.2.8-4 7.2.9.2-3 7.2.10.1-2 7.2.15-3	ApnLoadControlInformation	Load Control Information of a node, or of the APNs that it lists
+type	7.2.2-5	7.2.3-4 7.2.6-2 7.2.8-5 7.2.9.2-4 7.2.10.1-3 7.2.14-2 7.2.15-4 7.2.17-3	ApnOverloadControlInformation	Overload Control Information of a node, or of the APNs that it lists
+type	7.2.2-6	7.2.8-6	PgwChangeInfo	PGW Change Info of a Create Session or Modify Bearer Response
+type	7.2.3-5	7.2.9.2-5 7.2.15-5	PgwChangeInfoInBearerRequest	PGW Change Info of a Create, Update or Delete Bearer Request
+type	7.2.11.1-2	7.2.22-2 7.2.25-4	LoadControlInformation	Load Control Information of a node
+type	7.2.26-3		RemoteUeContextDisconnected	the caption without the message, as RemoteUeContextConnected
+type	7.3.1-5	7.3.6-5	ScefPdnConnection	SCEF PDN Connection of an MME or SGSN
+type	7.3.1-8	7.3.6-6	PgwChangeInfoInMobilityMessage	PGW Change Info of a Forward Relocation Request or a Context Response
+type	7.2.2-3		BearerContextMarkedForRemovalInCreateSessionResponse	the caption says "a Create Session Response", and the others have no article
+type	7.3.1-2		PdnConnectionInForwardRelocationRequest	the IE type is PDN Connection, and the caption has the names of the rows
+type	7.3.1-3		BearerContextInForwardRelocationRequest	as Table 7.3.1-2, whose content it is
+type	7.3.2-2		BearerContextInForwardRelocationResponse	the caption is "Bearer Context" alone
+type	7.3.6-2		PdnConnectionInContextResponse	the IE type is PDN Connection, and the caption has the names of the rows
+type	7.3.6-3		BearerContextInContextResponse	as Table 7.3.6-2, whose content it is
