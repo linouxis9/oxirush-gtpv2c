@@ -130,7 +130,7 @@ fn every_value_that_decodes_encodes_back() {
     };
     for info in MESSAGE_TYPES {
         for row in info.table.rows {
-            let (ie_type, instance) = row.ie_type;
+            let (ie_type, instance) = row.key;
             for content in contents(ie_type, &values) {
                 let what = format!("{} {}", info.table.id, row.name);
                 try_one(
@@ -141,12 +141,8 @@ fn every_value_that_decodes_encodes_back() {
             // One level down: the IE in each row of the grouped IE of this row
             let Some(table) = row.content else { continue };
             for inner in table.rows {
-                for content in contents(inner.ie_type.0, &values) {
-                    let grouped = ie(
-                        ie_type,
-                        instance,
-                        &ie(inner.ie_type.0, inner.ie_type.1, &content),
-                    );
+                for content in contents(inner.key.0, &values) {
+                    let grouped = ie(ie_type, instance, &ie(inner.key.0, inner.key.1, &content));
                     let what = format!("{} {} {}", info.table.id, row.name, inner.name);
                     try_one(message(info.message_type, &grouped), what);
                 }

@@ -247,7 +247,6 @@ impl<'a> Message<'a> {
             header,
             message_type,
             fault,
-            instance: crate::framing::instance_of_fault(content),
         })?;
         Ok((Self { header, body }, end))
     }
