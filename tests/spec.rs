@@ -27,6 +27,7 @@
 
 use std::collections::BTreeMap;
 
+use oxirush_gtpv2c::table::*;
 use oxirush_gtpv2c::*;
 
 fn records(text: &'static str) -> Vec<Vec<&'static str>> {

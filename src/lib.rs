@@ -51,6 +51,7 @@
 //! | Find what is wrong with a message | [`Message::check`] |
 //! | Edit a message as JSON | [`Message::to_tree`], [`paths::set`], [`Message::from_tree`] |
 //! | Read the IEs without decoding | [`framing`] |
+//! | Look up an IE type or the table of a message | [`table`] |
 //!
 //! # Unknown IEs
 //!
@@ -92,7 +93,7 @@ mod mm_context;
 #[cfg_attr(docsrs, doc(cfg(feature = "tree")))]
 pub mod paths;
 mod registry;
-mod table;
+pub mod table;
 mod tft;
 mod uli;
 mod values;
@@ -105,11 +106,10 @@ pub use check::{Deviation, DeviationKind};
 pub use enums::*;
 pub use fields::*;
 pub use header::Header;
-pub use ie::{Codec, IeFault, IeType, OwnedRawIe, Placed, RawIe};
-pub use message::{
-    Body, MESSAGE_TYPES, Message, MessageTypeInfo, OwnedBody, OwnedMessage, is_initial,
-    message_type_info,
-};
+pub use ie::{Codec, IeFault, OwnedRawIe, RawIe};
+#[doc(hidden)]
+pub use ie::{IeType, Placed};
+pub use message::{Body, Message, OwnedBody, OwnedMessage, is_initial};
 pub use mm_context::{
     AccessRestriction, Key, Later, MmContextEpsSecurityContextQuadrupletsAndQuintuplets, NextHop,
     OldSecurityContext, OwnedLater, OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets,
@@ -118,7 +118,6 @@ pub use mm_context::{
 pub use oxirush_utils::fields::{Octets, OwnedOctets};
 pub use oxirush_utils::tables::{Missing, WrongMessage};
 pub use registry::*;
-pub use table::{Interfaces, On, Presence, Repeat, Role, Row, Table};
 pub use tft::{
     EpsBearerLevelTrafficFlowTemplate, OwnedEpsBearerLevelTrafficFlowTemplate, OwnedPacketFilter,
     OwnedTad, OwnedTftParameter, PacketFilter, Tad, TftParameter,
@@ -152,7 +151,7 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
     type Key = (u16, u8);
     type Raw<'a> = RawIe<'a>;
     type Error = Error;
-    type Interfaces = Interfaces;
+    type Interfaces = table::Interfaces;
 
     const HEADER: usize = 4;
     const ROOT: &'static str = "/gtpv2c";

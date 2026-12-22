@@ -21,7 +21,11 @@
 
 use oxirush_gtpv2c::*;
 #[cfg(feature = "tree")]
-use oxirush_gtpv2c::{framing, paths, tree};
+use oxirush_gtpv2c::{
+    framing, paths,
+    table::{self, Repeat, Table, ie_type_info},
+    tree,
+};
 
 const MESSAGES: &str = include_str!("captures/messages.tsv");
 

@@ -1,6 +1,7 @@
 //! The messages of the measurements: those of an S11 attach of a lab, go-gtp's Create
 //! Session Request, and the workloads.
 
+use oxirush_gtpv2c::table::{Form, ie_type_info};
 use oxirush_gtpv2c::*;
 
 /// The fixtures of the crate, which the measurements read.

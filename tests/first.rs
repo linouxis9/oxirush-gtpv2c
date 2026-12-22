@@ -19,9 +19,9 @@
 //! Request with a Bearer Context, an IE of an instance that its table does not have, and
 //! one with its spare bits set, each byte-exact through its tree.
 
-#[cfg(feature = "tree")]
-use oxirush_gtpv2c::tree;
 use oxirush_gtpv2c::*;
+#[cfg(feature = "tree")]
+use oxirush_gtpv2c::{table::ie_type_info, tree};
 
 fn round_trip(octets: &[u8]) -> Message<'_> {
     let message = Message::decode(octets).expect("a message");

@@ -54,16 +54,6 @@ impl core::fmt::Display for Message<'_> {
     }
 }
 
-/// A message type: its number, its name and the table of its IEs.
-pub type MessageTypeInfo = oxirush_utils::tables::MessageTypeInfo<crate::Gtpv2c>;
-
-/// Returns the message type with this number, or `None` if TS 29.274 has none.
-pub fn message_type_info(message_type: u8) -> Option<&'static MessageTypeInfo> {
-    MESSAGE_TYPES
-        .iter()
-        .find(|info| info.message_type == message_type)
-}
-
 /// Whether the header of a message type has no TEID (§5.4).
 pub(crate) fn is_path(message_type: u8) -> bool {
     matches!(message_type, 1..=3)
@@ -543,7 +533,7 @@ pub(crate) mod forms {
                 reading.member(&read, "message", |value, reading| match value.is_number() {
                     true => {
                         let code = reading.unsigned(value, 0, 255)? as u8;
-                        match super::message_type_info(code) {
+                        match crate::table::message_type_info(code) {
                             Some(info) => Err(reading.refuse(
                                 tree::ErrorKind::Value,
                                 alloc::format!(
