@@ -34,12 +34,15 @@
 //! # Ok::<(), oxirush_gtpv2c::Error>(())
 //! ```
 
+use core::fmt;
+
 use crate::Error;
 use crate::header::Header;
 use crate::ie::IeFault;
 
-/// An IE as a slice of the message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// An IE as a slice of the message. `Debug` prints the number of octets, not the octets, of an
+/// IE that can hold a key or a password, and of an unknown IE.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct IeSlice<'a> {
     /// The IE type.
     pub ie_type: u16,
@@ -53,6 +56,22 @@ pub struct IeSlice<'a> {
     pub value: &'a [u8],
 }
 
+impl fmt::Debug for IeSlice<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut debug = f.debug_struct("IeSlice");
+        debug
+            .field("ie_type", &self.ie_type)
+            .field("length", &self.length)
+            .field("instance", &self.instance)
+            .field("spare", &self.spare);
+        match crate::ie::can_hold_secret(self.ie_type) {
+            true => debug.field("value", &format_args!("{} octets", self.value.len())),
+            false => debug.field("value", &self.value),
+        };
+        debug.finish()
+    }
+}
+
 impl<'a> IeSlice<'a> {
     /// Returns the IEs of a grouped IE.
     pub fn ies(&self) -> Ies<'a> {
@@ -61,9 +80,15 @@ impl<'a> IeSlice<'a> {
 }
 
 /// An iterator over the IEs of a message or a grouped IE. It ends after the first error.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Ies<'a> {
     rest: &'a [u8],
+}
+
+impl fmt::Debug for Ies<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Ies({} octets)", self.rest.len())
+    }
 }
 
 /// Returns the IEs of `octets`: a message without its header, or the content of a grouped
