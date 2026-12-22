@@ -187,7 +187,7 @@ oxirush_utils::named_values! {
         41 N19mbUpfGtpU "N19mb UPF GTP-U interface",
     }
     /// The type of a PDN connection (Table 8.34-1).
-    pub enum PdnTypeValue "8.34" bits 3 {
+    pub enum PdnTypeValue "8.34" bits 3 reserved [0, 6, 7] {
         1 Ipv4 "IPv4",
         2 Ipv6 "IPv6",
         3 Ipv4v6 "IPv4v6",
