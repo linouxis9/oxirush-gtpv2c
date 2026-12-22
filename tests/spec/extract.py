@@ -18,9 +18,9 @@ script:
     tables.tsv          the tables of clause 7, one row each: a table by its number, its
                         caption and, for a grouped IE, the IE type of its first lines; a
                         row by its name, its presence, its IE type and its instance, and
-                        whether its comment says that several IEs of it may be there. A
-                        line of a row without a name is a second presence of the row above
-                        on other interfaces, `also`
+                        how many IEs of it may be there by its comment: `once`, `several`
+                        or `up to 10`. A line of a row without a name is a second presence
+                        of the row above on other interfaces, `also`
 
 The document is read by tools/docx_tables.py of the oxirush-utils that the crate builds
 with. The cells are written as the document has them, with their spaces made single:
@@ -54,7 +54,18 @@ PRESENCES = {'M', 'C', 'CO', 'O'}
 # A caption as the document writes it, its number too: "Table 7.4.z-1: ...", "Table 7.9.2: ..."
 CAPTION = re.compile(r'Table (\d+(?:\.[\dA-Za-z]+)*(?:-\d+)?)\s*:\s*(.*)')
 # "Several IEs with the same type and instance value may be included", and its kin
-SEVERAL = re.compile(r'(?i)several IEs?\b|more than one IE|represent a list|IEs? with the same type and instance')
+SEVERAL = re.compile(r'(?i)several IEs?\b|more than one (?:IE|FQ-CSID)|represent a list'
+                     r'|IEs? with the same type and instance|one or more instances of'
+                     r'|One IE with this type and instance value shall be included per')
+UP_TO = re.compile(r'up to (?:a )?maximum of (\d+)')
+
+
+def times(comment):
+    """How many IEs of a row may be there: `once`, `several`, or `up to 10`."""
+    if not SEVERAL.search(comment):
+        return 'once'
+    most = UP_TO.search(comment)
+    return f'up to {most[1]}' if most else 'several'
 
 
 def archive():
@@ -114,7 +125,7 @@ def table_rows(number, caption, prelude, rows, comments):
         if len(cells) < 5 or cells[1] not in PRESENCES:
             continue
         name, presence, comment, ie_type, instance = cells[:5]
-        several = 'several' if SEVERAL.search(comment) else 'once'
+        several = times(comment)
         if name or last is not None:
             comments.append([number, name or last, presence, comment])
         if name:

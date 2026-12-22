@@ -134,7 +134,9 @@ fn ie_types() {
                 info.form
             ));
         }
-        let fixed = line[3].trim().parse::<u16>().ok();
+        // The smallest of "9/21/25"
+        let fixed = line[3].trim().split('/').next();
+        let fixed = fixed.and_then(|fixed| fixed.parse::<u16>().ok());
         if !grouped && info.fixed != fixed {
             problems.push(format!(
                 "IE type {number}: fixed {:?}, and the document {:?}",
@@ -184,10 +186,23 @@ struct Expected {
     name: String,
     key: (u16, u8),
     presences: Vec<&'static str>,
-    list: bool,
+    repeat: Repeat,
     /// The rows of one type and instance that this row holds, which the wire does not
     /// tell apart (errata.tsv, `shared`): their names and presences.
     roles: Vec<(String, Vec<&'static str>)>,
+}
+
+/// How many IEs of a row there may be, as tables.tsv writes it.
+fn repeat_of(name: &str, written: &str) -> Repeat {
+    let errata = errata("repeat");
+    match errata
+        .get(&format!("{name} {written}")[..])
+        .unwrap_or(&written)
+    {
+        &"once" => Repeat::Once,
+        &"several" => Repeat::Any,
+        most => Repeat::AtMost(most.strip_prefix("up to ").unwrap().parse().unwrap()),
+    }
 }
 
 /// The rows of a table with those of one type and instance as one row of their roles,
@@ -228,8 +243,8 @@ fn expected_tables() -> Vec<(String, String, Option<u16>, Vec<Expected>)> {
                 ));
             }
             "row" | "also" => {
-                let (name, presence, cell, instance, several) =
-                    (line[2], line[3], line[4], line[5], line[6]);
+                let (name, presence, cell, instance) = (line[2], line[3], line[4], line[5]);
+                let repeat = repeat_of(name, line[6]);
                 if instance == "VS" {
                     continue;
                 }
@@ -245,7 +260,7 @@ fn expected_tables() -> Vec<(String, String, Option<u16>, Vec<Expected>)> {
                             name: format!("{name} ({kind})"),
                             key: (ie_type, instance.parse().unwrap()),
                             presences: vec!["C"],
-                            list: several == "several",
+                            repeat,
                             roles: Vec::new(),
                         });
                     }
@@ -262,13 +277,15 @@ fn expected_tables() -> Vec<(String, String, Option<u16>, Vec<Expected>)> {
                 match rows.last_mut() {
                     Some(last) if last.name == name && last.key == (ie_type, instance) => {
                         last.presences.push(presence);
-                        last.list |= several == "several";
+                        if last.repeat == Repeat::Once {
+                            last.repeat = repeat;
+                        }
                     }
                     _ => rows.push(Expected {
                         name,
                         key: (ie_type, instance),
                         presences: vec![presence],
-                        list: several == "several",
+                        repeat,
                         roles: Vec::new(),
                     }),
                 }
@@ -388,11 +405,10 @@ fn tables() {
                     row.name, role.presence, expected.presences
                 ));
             }
-            let list = !matches!(role.repeat, Repeat::Once);
-            if list != expected.list {
+            if role.repeat != expected.repeat {
                 problems.push(format!(
-                    "Table {number} {}: a list {list}, and the document {}",
-                    row.name, expected.list
+                    "Table {number} {}: {:?}, and the document {:?}",
+                    row.name, role.repeat, expected.repeat
                 ));
             }
             if let Some(content) = row.content
@@ -458,6 +474,33 @@ fn message_types() {
         }
     }
     report(problems);
+}
+
+/// A missing IE has the Cause of the answer only in a message that has one: the type of an
+/// answer is the one after the type of its request.
+#[test]
+fn answers() {
+    let lines = records(MESSAGE_TYPES_TSV);
+    let marked = |column: usize| -> Vec<u8> {
+        let lines = lines.iter().filter(|line| line[column].trim() == "X");
+        lines.map(|line| line[0].parse().unwrap()).collect()
+    };
+    let (initial, triggered) = (marked(2), marked(3));
+    let mut with_cause = 0;
+    for message_type in initial {
+        let octets = [0x48, message_type, 0, 8, 0, 0, 0, 1, 0, 0, 1, 0];
+        let found = Message::decode(&octets).unwrap().check();
+        let answer = triggered.contains(&(message_type + 1)) && message_type != 1;
+        for deviation in &found {
+            assert_eq!(
+                deviation.cause.is_some(),
+                answer,
+                "{message_type}: {deviation}"
+            );
+        }
+        with_cause += usize::from(answer && !found.is_empty());
+    }
+    assert!(with_cause > 15, "{with_cause} messages");
 }
 
 /// Each condition that the crate checks is one that the table says: the words of its line
