@@ -35,7 +35,7 @@ def fresh_copy():
             continue
         source, target = os.path.join(ROOT, name), os.path.join(COPY, name)
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copy2(source, target)
+        shutil.copy(source, target)
 
 
 def utils_source():
@@ -79,9 +79,9 @@ def main():
     stale = stale_lines(lines)
     if stale:
         sys.exit('\n'.join(stale))
+    fresh_copy()
     for name, what, path, old, new, test in lines:
         old, new = unescape(old), unescape(new)
-        fresh_copy()
         command = ['cargo', 'test', '--features', 'spec', '--test', 'spec']
         if path.startswith(UTILS):
             utils_copy()
@@ -101,9 +101,9 @@ def main():
         if not failed:
             survivors.append(name)
             print(output[-3000:])
-        # Every copied file is fresh for the next change
+        # With a new time, so that cargo builds the crate again without this change
         if not path.startswith(UTILS):
-            shutil.copy2(os.path.join(ROOT, path), target)
+            shutil.copy(os.path.join(ROOT, path), target)
     if survivors:
         sys.exit(f'the test spec passes with {", ".join(survivors)}')
     print(f'the test spec fails on each of the {len(lines)} changes')
