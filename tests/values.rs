@@ -288,6 +288,21 @@ fn the_size_of_a_number_is_checked() {
     assert_eq!(rows, 7);
 }
 
+/// An IE that is a name or digits prints as its text, and as its octets if it has none.
+#[test]
+fn a_name_and_digits_print_as_text() {
+    let imsi = Imsi::new("208930000000001").unwrap();
+    assert_eq!(imsi.to_string(), "208930000000001");
+    assert_eq!(format!("{imsi:?}"), "Imsi(\"208930000000001\")");
+    let apn = Apn::new("internet").unwrap();
+    assert_eq!(apn.to_string(), "internet");
+    assert_eq!(format!("{apn:?}"), "Apn(\"internet\")");
+
+    let wrong = Apn(Octets::from(&[9, 0x61][..]));
+    assert_eq!((wrong.text(), wrong.to_string()), (None, "0961".into()));
+    assert_eq!(format!("{wrong:?}"), "Apn(0961)");
+}
+
 /// `Debug` prints no octet of an IE that can hold a key or a password: decoded, kept as it
 /// came, or inside a message. The octets here are those of PAP: "user" and "s3cret".
 #[test]

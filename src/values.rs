@@ -279,8 +279,28 @@ fn is_number(text: &str, least: usize, most: Option<usize>) -> bool {
 macro_rules! named_octets {
     ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident $(($least:literal, $most:expr))? expects $expected:literal new $new:literal;)*) => {$(
         $(#[$meta])*
-        #[derive(Debug, Clone, Default, PartialEq, Eq)]
+        ///
+        /// `{}` and `{:?}` print the text, or the octets in hexadecimal if they are not a valid one.
+        #[derive(Clone, Default, PartialEq, Eq)]
         pub struct $ty<'a>(pub Octets<'a>);
+
+        impl core::fmt::Display for $ty<'_> {
+            fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+                match self.text() {
+                    Some(text) => f.pad(&text),
+                    None => self.0.iter().try_for_each(|octet| write!(f, "{octet:02x}")),
+                }
+            }
+        }
+
+        impl core::fmt::Debug for $ty<'_> {
+            fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+                match self.text() {
+                    Some(text) => write!(f, "{}({text:?})", stringify!($ty)),
+                    None => write!(f, "{}({self})", stringify!($ty)),
+                }
+            }
+        }
 
         impl oxirush_utils::fields::IntoOwned for $ty<'_> {
             type Owned = $ty<'static>;

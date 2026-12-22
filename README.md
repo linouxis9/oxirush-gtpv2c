@@ -137,7 +137,8 @@ does not look into IEs that the crate keeps as octets.
 
 Each IE has a method that returns it, or an error if it is missing or does not
 decode. For an IE of one value, such as Recovery, the method returns the value,
-here a `u8`. `set_`, `push_` and `clear_` methods change a message.
+here a `u8`. An IMSI and an APN print as text, and `text()` returns it. `set_`,
+`push_` and `clear_` methods change a message.
 
 ```rust
 use std::net::Ipv4Addr;
