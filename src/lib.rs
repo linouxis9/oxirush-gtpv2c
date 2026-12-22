@@ -122,7 +122,7 @@ pub use tft::{
     EpsBearerLevelTrafficFlowTemplate, OwnedEpsBearerLevelTrafficFlowTemplate, OwnedPacketFilter,
     OwnedTad, OwnedTftParameter, PacketFilter, Tad, TftParameter,
 };
-pub use uli::{Location, Uli};
+pub use uli::{Location, LocationKind, Uli};
 pub use values::*;
 // Explicit, as `fields::*` brings the field kind of the same name to the root of the crate.
 pub use values::{Fqdn, OwnedFqdn};

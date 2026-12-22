@@ -35,7 +35,7 @@ fn encodes(uli: &Uli) -> bool {
 fn the_encoder_takes_the_codes_and_spare_bits_that_fit() {
     // ECGI: spare 0xf, ECI 0x1234567
     let mut ecgi = uli("1021f354f1234567");
-    assert_eq!(ecgi.get("ECGI").unwrap().spare, 0x0f);
+    assert_eq!(ecgi.get(LocationKind::Ecgi).unwrap().spare, 0x0f);
     assert!(encodes(&ecgi));
     let location = ecgi.locations[4].as_mut().unwrap();
     location.spare = 0x10;
@@ -53,6 +53,14 @@ fn the_encoder_takes_the_codes_and_spare_bits_that_fit() {
     let mut rai = uli("0421f354111144ff");
     rai.locations[2].as_mut().unwrap().second = 0xff;
     assert!(encodes(&rai));
+    // A TAI has one code
+    let mut tai = Location::new(Plmn([0x21, 0xf3, 0x54]), 0x1111);
+    assert_eq!(
+        Uli::default().with(LocationKind::Tai, tai),
+        uli("0821f3541111")
+    );
+    tai.second = 1;
+    assert!(!encodes(&Uli::default().with(LocationKind::Tai, tai)));
 }
 
 /// Bit 8 of the first octet of an Extended Macro eNodeB ID is SMeNB, and bits 7 and 6
@@ -61,7 +69,10 @@ fn the_encoder_takes_the_codes_and_spare_bits_that_fit() {
 fn smenb_is_no_spare_bit() {
     // SMeNB set, ID 0x12345
     let smenb = uli("8021f354812345");
-    assert_eq!(smenb.get("Extended Macro eNodeB ID").unwrap().spare, 0x04);
+    assert_eq!(
+        smenb.get(LocationKind::ExtendedMacroEnodeB).unwrap().spare,
+        0x04
+    );
     assert!(smenb.deviations().is_empty());
     // A spare bit set
     let spare = uli("8021f354212345");
