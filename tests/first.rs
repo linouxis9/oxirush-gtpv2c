@@ -255,7 +255,11 @@ fn a_bearer_tft_by_its_packet_filters() {
     ];
     let tft = EpsBearerLevelTrafficFlowTemplate::decode(&octets).unwrap();
     assert_eq!((tft.operation, tft.filters.len()), (1, 1));
-    assert_eq!(tft.filters[0].identifier, 0x31);
+    let filter = &tft.filters[0];
+    assert_eq!(
+        (filter.identifier, filter.direction, filter.spare),
+        (1, 3, 0)
+    );
     assert_eq!(tft.parameters.as_ref().map(|p| p[0].identifier), Some(2));
     let mut again = Vec::new();
     tft.encode(&mut again).unwrap();
