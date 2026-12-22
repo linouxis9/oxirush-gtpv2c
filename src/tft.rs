@@ -21,18 +21,22 @@
 use alloc::vec::Vec;
 
 use crate::Error;
-use crate::check::{Deviation, DeviationKind, Path};
+use crate::check::{Deviation, DeviationKind, Path, refused};
 use crate::ie::Codec;
 use oxirush_utils::fields::Octets;
 
 /// A packet filter of a traffic flow template.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PacketFilter<'a> {
-    /// The octet with the identifier (bits 4 to 1), the direction (bits 6 and 5) and spare
-    /// bits.
+    /// The identifier, 0 to 15.
     pub identifier: u8,
-    /// The evaluation precedence and the contents. `None` when the template deletes packet
-    /// filters.
+    /// The direction: 1 is downlink, 2 is uplink, 3 is both. 0 is for a filter of before
+    /// Release 7, and when the template deletes packet filters.
+    pub direction: u8,
+    /// The spare bits beside them.
+    pub spare: u8,
+    /// The evaluation precedence, and the components of the filter as octets (TS 24.008,
+    /// 10.5.6.12). `None` when the template deletes packet filters.
     pub filter: Option<(u8, Octets<'a>)>,
 }
 
@@ -41,6 +45,8 @@ impl oxirush_utils::fields::IntoOwned for PacketFilter<'_> {
     fn into_owned(self) -> PacketFilter<'static> {
         PacketFilter {
             identifier: self.identifier,
+            direction: self.direction,
+            spare: self.spare,
             filter: self
                 .filter
                 .map(|(precedence, contents)| (precedence, contents.into_owned())),
@@ -49,6 +55,23 @@ impl oxirush_utils::fields::IntoOwned for PacketFilter<'_> {
 }
 
 impl PacketFilter<'_> {
+    /// Reads the identifier, the direction and the spare bits.
+    fn of(octet: u8, operation: u8) -> Self {
+        let deletes = operation == DELETE_FILTERS;
+        Self {
+            identifier: octet & 0x0f,
+            direction: if deletes { 0 } else { octet >> 4 & 0x03 },
+            spare: if deletes { octet >> 4 } else { octet >> 6 },
+            filter: None,
+        }
+    }
+
+    /// The octet of the identifier, the direction and the spare bits.
+    fn octet(&self, operation: u8) -> u8 {
+        let spare_at = if operation == DELETE_FILTERS { 4 } else { 6 };
+        self.spare << spare_at | self.direction << 4 | self.identifier
+    }
+
     /// Copies the borrowed octets and returns a `PacketFilter<'static>`.
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> PacketFilter<'static> {
@@ -139,7 +162,9 @@ macro_rules! template {
                 Some(Self { operation: template.0, filters: template.1, parameters: template.2, extra })
             }
             fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-                encode($name, self.operation, &self.filters, self.parameters.as_deref(), &self.extra, out)
+                self.fits()?;
+                encode(self.operation, &self.filters, self.parameters.as_deref(), &self.extra, out);
+                Ok(())
             }
             fn encoded_len(&self) -> usize {
                 let filters: usize = self.filters.iter().map(|f| 1 + f.filter.as_ref().map_or(0, |(_, c)| 2 + c.len())).sum();
@@ -148,11 +173,20 @@ macro_rules! template {
             }
 
             fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
+                refused(path, $clause, self.fits(), found);
                 check(self.operation, &self.filters, $clause, path, found);
             }
         }
 
         impl $ty<'_> {
+            /// Whether the value fits its fields, and its packet filters are those of the operation.
+            fn fits(&self) -> Result<(), Error> {
+                fits(self.operation, &self.filters, self.parameters.as_deref(), &self.extra).map_err(|refusal| match refusal {
+                    Refusal::TooLarge(field) => Error::FieldLength { ie: $name, field },
+                    Refusal::Inconsistent(field) => Error::Inconsistent { ie: $name, field, clause: $clause },
+                })
+            }
+
             /// The names of its fields in its tree.
             pub(crate) const FIELDS: &'static [&'static str] = FIELDS;
             /// The members of its tree.
@@ -208,7 +242,8 @@ fn decode<'i, 'o, M: oxirush_utils::fields::MakeOctets<'i, 'o>>(
     for _ in 0..count {
         let (&identifier, after) = rest.split_first()?;
         rest = after;
-        let filter = match operation {
+        let mut filter = PacketFilter::of(identifier, operation);
+        filter.filter = match operation {
             DELETE_FILTERS => None,
             _ => {
                 let [precedence, length, after @ ..] = rest else {
@@ -219,7 +254,7 @@ fn decode<'i, 'o, M: oxirush_utils::fields::MakeOctets<'i, 'o>>(
                 Some((*precedence, M::octets(contents)))
             }
         };
-        filters.push(PacketFilter { identifier, filter });
+        filters.push(filter);
     }
     let parameters = match e {
         true => {
@@ -242,59 +277,75 @@ fn decode<'i, 'o, M: oxirush_utils::fields::MakeOctets<'i, 'o>>(
     Some(((operation, filters, parameters), M::octets(rest)))
 }
 
+/// Why a template does not encode: the field that is too large, or that does not fit the
+/// others.
+enum Refusal {
+    TooLarge(&'static str),
+    Inconsistent(&'static str),
+}
+
+fn fits(
+    operation: u8,
+    filters: &[PacketFilter<'_>],
+    parameters: Option<&[TftParameter<'_>]>,
+    extra: &[u8],
+) -> Result<(), Refusal> {
+    use Refusal::{Inconsistent, TooLarge};
+    let refuse = |refused: bool, refusal| if refused { Err(refusal) } else { Ok(()) };
+    refuse(filters.len() > 15, TooLarge("Number of packet filters"))?;
+    refuse(operation > 7, TooLarge("TFT operation code"))?;
+    refuse(
+        parameters.is_some() && !extra.is_empty(),
+        Inconsistent("the octets after a parameters list"),
+    )?;
+    let deletes = operation == DELETE_FILTERS;
+    for filter in filters {
+        let most_spare = if deletes { 0x0f } else { 0x03 };
+        let contents = filter.filter.as_ref().map_or(0, |(_, octets)| octets.len());
+        refuse(
+            filter.identifier > 0x0f,
+            TooLarge("Packet filter identifier"),
+        )?;
+        refuse(filter.direction > 0x03, TooLarge("Packet filter direction"))?;
+        refuse(filter.spare > most_spare, TooLarge("Spare"))?;
+        refuse(contents > 0xff, TooLarge("Packet filter contents"))?;
+        refuse(
+            deletes && filter.direction != 0,
+            Inconsistent("Packet filter direction"),
+        )?;
+        refuse(
+            deletes == filter.filter.is_some(),
+            Inconsistent("Packet filter contents"),
+        )?;
+    }
+    let mut parameters = parameters.into_iter().flatten();
+    refuse(
+        parameters.any(|parameter| parameter.contents.len() > 0xff),
+        TooLarge("Parameter contents"),
+    )
+}
+
+/// Writes a template that [`fits`].
 fn encode(
-    name: &'static str,
     operation: u8,
     filters: &[PacketFilter<'_>],
     parameters: Option<&[TftParameter<'_>]>,
     extra: &[u8],
     out: &mut Vec<u8>,
-) -> Result<(), Error> {
-    let count = u8::try_from(filters.len()).ok().filter(|count| *count < 16);
-    let count = count.ok_or(Error::FieldLength {
-        ie: name,
-        field: "Number of packet filters",
-    })?;
-    if operation > 7 {
-        return Err(Error::FieldLength {
-            ie: name,
-            field: "TFT operation code",
-        });
-    }
-    let inconsistent = |field| Error::Inconsistent {
-        ie: name,
-        field,
-        clause: "TS 24.008 10.5.6.12",
-    };
-    if parameters.is_some() && !extra.is_empty() {
-        return Err(inconsistent("the octets after a parameters list"));
-    }
-    out.push(operation << 5 | u8::from(parameters.is_some()) << 4 | count);
+) {
+    out.push(operation << 5 | u8::from(parameters.is_some()) << 4 | filters.len() as u8);
     for filter in filters {
-        out.push(filter.identifier);
-        match (&filter.filter, operation) {
-            (None, DELETE_FILTERS) => {}
-            (Some((precedence, contents)), operation) if operation != DELETE_FILTERS => {
-                let length = u8::try_from(contents.len()).map_err(|_| Error::FieldLength {
-                    ie: name,
-                    field: "Packet filter contents",
-                })?;
-                out.extend_from_slice(&[*precedence, length]);
-                out.extend_from_slice(contents);
-            }
-            _ => return Err(inconsistent("a packet filter of another operation")),
+        out.push(filter.octet(operation));
+        if let Some((precedence, contents)) = &filter.filter {
+            out.extend_from_slice(&[*precedence, contents.len() as u8]);
+            out.extend_from_slice(contents);
         }
     }
     for parameter in parameters.into_iter().flatten() {
-        let length = u8::try_from(parameter.contents.len()).map_err(|_| Error::FieldLength {
-            ie: name,
-            field: "Parameter contents",
-        })?;
-        out.extend_from_slice(&[parameter.identifier, length]);
+        out.extend_from_slice(&[parameter.identifier, parameter.contents.len() as u8]);
         out.extend_from_slice(&parameter.contents);
     }
     out.extend_from_slice(extra);
-    Ok(())
 }
 
 fn check(
@@ -305,7 +356,11 @@ fn check(
     found: &mut Vec<Deviation>,
 ) {
     let rule = |what| Deviation::new(path, clause, DeviationKind::Rule(what));
-    if !(1..=6).contains(&operation) {
+    // The receiver ignores the whole IE
+    if operation == 0 {
+        return;
+    }
+    if operation == 7 {
         found.push(Deviation::new(
             path,
             clause,
@@ -322,11 +377,7 @@ fn check(
         )),
         _ => {}
     }
-    let spare = filters.iter().any(|filter| match operation {
-        DELETE_FILTERS => filter.identifier > 0x0f,
-        _ => filter.identifier > 0x3f,
-    });
-    if spare {
+    if filters.iter().any(|filter| filter.spare != 0) {
         found.push(Deviation::new(path, clause, DeviationKind::SpareBits));
     }
 }
@@ -346,21 +397,16 @@ fn to_tree(
             let mut e = Members::new();
             e.put(
                 "Packet filter identifier",
-                tree::unsigned((filter.identifier & 0x0f).into()),
+                tree::unsigned(filter.identifier.into()),
             );
             if operation != DELETE_FILTERS {
                 e.put(
                     "Packet filter direction",
-                    tree::unsigned((filter.identifier >> 4 & 0x03).into()),
+                    tree::unsigned(filter.direction.into()),
                 );
             }
-            let spare = if operation == DELETE_FILTERS {
-                filter.identifier >> 4
-            } else {
-                filter.identifier >> 6
-            };
-            if spare != 0 {
-                e.put("Spare", tree::unsigned(spare.into()));
+            if filter.spare != 0 {
+                e.put("Spare", tree::unsigned(filter.spare.into()));
             }
             if let Some((precedence, contents)) = &filter.filter {
                 e.put(
@@ -409,32 +455,41 @@ fn from_tree(
     let operation = reading.member(&read, "TFT operation code", |v, r| r.unsigned(v, 0, 7))? as u8;
     const FILTER: &[&str] = &[
         "Packet filter identifier",
-        "Packet filter direction",
         "Spare",
+        "Packet filter direction",
         "Packet filter evaluation precedence",
         "Packet filter contents",
     ];
+    // The identifier has 4 spare bits, or 2 beside the direction
+    let (known, most) = match operation {
+        DELETE_FILTERS => (&FILTER[..2], 15),
+        _ => (FILTER, 3),
+    };
     let filters = reading
         .optional(&read, "Packet filters", |v, r| {
             r.list(v, |e, r| {
-                let f = r.members(e, FILTER)?;
-                let id =
+                let f = r.members(e, known)?;
+                let identifier =
                     r.member(&f, "Packet filter identifier", |v, r| r.unsigned(v, 0, 15))? as u8;
+                let spare = r
+                    .optional(&f, "Spare", |v, r| r.unsigned(v, 0, most))?
+                    .unwrap_or(0) as u8;
+                if operation == DELETE_FILTERS {
+                    return Ok(PacketFilter {
+                        identifier,
+                        direction: 0,
+                        spare,
+                        filter: None,
+                    });
+                }
                 let direction = r
                     .optional(&f, "Packet filter direction", |v, r| r.unsigned(v, 0, 3))?
-                    .unwrap_or(0) as u8;
-                let spare = r
-                    .optional(&f, "Spare", |v, r| r.unsigned(v, 0, 15))?
                     .unwrap_or(0) as u8;
                 let precedence =
                     r.optional(&f, "Packet filter evaluation precedence", |v, r| {
                         r.unsigned(v, 0, 255)
                     })?;
                 let contents = r.optional(&f, "Packet filter contents", |v, r| r.octets(v))?;
-                let identifier = match operation {
-                    DELETE_FILTERS => spare << 4 | id,
-                    _ => spare << 6 | direction << 4 | id,
-                };
                 let filter = match (precedence, contents) {
                     (Some(precedence), contents) => {
                         Some((precedence as u8, contents.unwrap_or_default().into()))
@@ -447,7 +502,12 @@ fn from_tree(
                         ));
                     }
                 };
-                Ok(PacketFilter { identifier, filter })
+                Ok(PacketFilter {
+                    identifier,
+                    direction,
+                    spare,
+                    filter,
+                })
             })
         })?
         .unwrap_or_default();
