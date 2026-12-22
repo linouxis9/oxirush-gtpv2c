@@ -1,5 +1,4 @@
-/// Returns whether the type is an initial message: a request, a command or a
-/// notification.
+/// Returns whether the type is an initial message (Table 6.1-1).
 pub fn is_initial(message_type: u8) -> bool {
     matches!(message_type, 1 | 32 | 34 | 36 | 38 | 40 | 64 | 66 | 68 | 70 | 71 | 72 | 73 | 95 | 97 | 99 | 101 | 103 | 128 | 130 | 133 | 135 | 137 | 139 | 141 | 149 | 151 | 152 | 153 | 155 | 157 | 158 | 160 | 162 | 164 | 166 | 168 | 170 | 176 | 179 | 200 | 211 | 231 | 233 | 235)
 }
@@ -97,10 +96,11 @@ impl<'a> Body<'a> {
 }
 
 impl<'a> Body<'a> {
-    /// Whether the message lacks its mandatory MM Context, of any type (§8.38).
+    /// Whether the message lacks the MM Context that it needs, of any type (§8.38).
     pub(crate) fn lacks_mm_context(&self) -> bool {
         match self {
             Self::ForwardRelocationRequest(body) => body.mme_sgsn_amf_ue_mm_context_gsm_triplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_gsm_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_eps.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quadruplets_quintuplets.is_none(),
+            Self::ContextResponse(body) => crate::registry::accepted(&body.cause) && body.mme_sgsn_amf_ue_mm_context_gsm_triplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_gsm_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_eps.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quadruplets_quintuplets.is_none(),
             _ => false,
         }
     }
@@ -412,7 +412,7 @@ gtpv2c_messages! {
     138 ForwardAccessContextAcknowledge [],
     139 RelocationCancelRequest [],
     140 RelocationCancelResponse [],
-    141 ConfigurationTransferTunnelMessage [],
+    141 ConfigurationTransferTunnel [],
     149 DetachNotification [],
     150 DetachAcknowledge [],
     151 CsPagingIndication [],

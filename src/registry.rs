@@ -32,7 +32,7 @@ pub use oxirush_utils::tables::Form;
 // The conditions of the IEs that the message itself shows (tests/spec/conditions.tsv).
 
 /// Whether the Cause accepts the request (Table 8.4-1).
-fn accepted(cause: &Option<Cause>) -> bool {
+pub(crate) fn accepted(cause: &Option<Cause>) -> bool {
     cause
         .as_ref()
         .is_some_and(|cause| (16..=63).contains(&cause.value.value()))

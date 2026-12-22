@@ -44,6 +44,7 @@ def norm(text):
 errata = {(kind, table): read for kind, table, _, read, _ in tsv('errata.tsv') if kind in ('number', 'grouped')}
 names = {written: read for kind, _, written, read, _ in tsv('errata.tsv') if kind == 'ie-name'}
 renames = {(table, written): read for kind, table, written, read, _ in tsv('errata.tsv') if kind == 'rename'}
+repeats = {written: read for kind, _, written, read, _ in tsv('errata.tsv') if kind == 'repeat'}
 aliases = {written: int(read) for kind, _, written, read, _ in tsv('errata.tsv') if kind == 'ie-type'}
 expanded = {written: [int(t) for t in read.split()] for kind, _, written, read, _ in tsv('errata.tsv') if kind == 'expand'}
 
@@ -61,7 +62,8 @@ for number, name, reference, fixed in tsv('ie-types.tsv'):
         form, clause = 'variable', 'TS ' + other.group(1)
     else:
         continue
-    fixed = fixed.strip() if re.fullmatch(r'\d+', fixed.strip()) else ''
+    # The smallest of "9/21/25"
+    fixed = fixed.strip().split('/')[0] if re.fullmatch(r'\d+(/\d+)*', fixed.strip()) else ''
     short = re.search(r'\(([^)]*)\)\s*$', name)
     short = short.group(1) if short else None
     # An abbreviation in capitals names the type (IMSI, F-TEID); another the name without it
@@ -105,7 +107,9 @@ PRESENCE_RANK = {'M': 0, 'C': 1, 'CO': 2, 'O': 3}
 # The tables of clause 7, a row of several lines (the presences of other interfaces) once,
 # of its weakest presence where the lines differ, and mandatory where each line is
 tables = OrderedDict()
-one_of = {}  # the tables of a mandatory row of "MM Context", and the fields of its types
+one_of = {}  # the tables that need a row of "MM Context", and the fields of its types
+# A Context Response needs one if its Cause is "Request accepted"
+WITH_ACCEPTED = '7.3.6-1'
 for line in tsv('tables.tsv'):
     if line[0] == 'table':
         _, number, caption, prelude = line[:4]
@@ -115,17 +119,19 @@ for line in tsv('tables.tsv'):
         current = tables[number]
     elif line[0] in ('row', 'also'):
         _, _, name, presence, ie_type, instance, several = line
+        several = repeats.get(f'{name} {several}', several)
+        repeat = {'once': '', 'several': '*'}.get(several, several.replace('up to ', '*'))
         # A note of a name is no part of it: "Additional Protocol Configuration Options (APCO) (NOTE 29)"
         name = re.sub(r'\s*\((?:See )?NOTE[^)]*\)', '', name).strip()
         rows = current['rows']
         if instance == 'VS':
             continue
         if ie_type in expanded:
-            if presence == 'M':
+            if presence == 'M' or current['number'] == WITH_ACCEPTED:
                 one_of.setdefault(current['number'], []).extend(snake(name) + '_' + MM_SUFFIX[t] for t in expanded[ie_type])
             for t in expanded[ie_type]:
                 kind = re.search(r'\(([^)]*)\)', types[t]['name']).group(1)
-                rows.append(dict(name=f'{name} ({kind})', presences=['C'], type=t, instance=instance, several=several == 'several',
+                rows.append(dict(name=f'{name} ({kind})', presences=['C'], type=t, instance=instance, several=repeat,
                                  field=snake(name) + '_' + MM_SUFFIX[t]))
             continue
         t = type_of(ie_type)
@@ -139,9 +145,9 @@ for line in tsv('tables.tsv'):
         name = renames.get((current['number'], f'{name} {instance}'), name)
         if last and (last['name'], last['type'], last['instance']) == (name, t, instance):
             last['presences'].append(presence)
-            last['several'] = last['several'] or several == 'several'
+            last['several'] = last['several'] or repeat
             continue
-        rows.append(dict(name=name, presences=[presence], type=t, instance=instance, several=several == 'several'))
+        rows.append(dict(name=name, presences=[presence], type=t, instance=instance, several=repeat))
 # Rows of one type and instance, which the wire does not tell apart: one row of their
 # roles, named by the type (errata.tsv, `shared`)
 for table in tables.values():
@@ -172,17 +178,20 @@ grouped_types = {int(t['prelude']) for t in tables.values() if t['prelude'].isdi
 message_numbers = {}
 for number, name, *_ in tsv('message-types.tsv'):
     message_numbers[norm(re.sub(r'\s*\(.*$', '', name))] = int(number)
-message_numbers.setdefault(norm('Configuration Transfer Tunnel Message'), message_numbers[norm('Configuration Transfer Tunnel')])
 
 
 def message_of(table):
     caption = re.sub(r'^Information Elements? in (an? )?', '', table['caption'])
+    # "Configuration Transfer Tunnel Message", which Table 6.1-1 has without the last word
+    if norm(caption) not in message_numbers:
+        caption = caption.removesuffix(' Message')
     return caption, message_numbers.get(norm(caption))
 
 
 def named(caption):
     """The name of a message or a grouped IE from the caption of its table."""
-    return re.sub(r'^Information Elements in (an? |the )?', '', caption)
+    caption = re.sub(r'^Information Elements? in (an? |the )?', '', caption)
+    return caption if norm(caption) in message_numbers else caption.removesuffix(' Message')
 
 
 def words(text):
@@ -215,8 +224,7 @@ def child_table(parent, row):
 rust_names, used = {}, {t['rust'] for t in types.values()}
 for number in order:
     table = tables[number]
-    caption = re.sub(r'^Information Elements? in (an? )?', '', table['caption'])
-    caption = re.sub(r'\s+with(in)?\s+', ' in ', caption)
+    caption = re.sub(r'\s+with(in)?\s+', ' in ', message_of(table)[0])
     base = pascal(caption)
     name = base
     if name in used:
@@ -241,6 +249,9 @@ for number in order:
         messages.append((code, rust_names[number]))
         head = f'    message {rust_names[number]} = {code}, "{message}", "Table {number}" {{'
     lines = ['gtpv2c_table! {', f'    /// {named(table["caption"])} (TS 29.274, Table {number}).', head]
+    if number == '7.3.1-1':
+        lines[1] += ' `new()` does not take the MM'
+        lines.insert(2, '    /// Context: add the one of its type, which the message needs.')
     fields = set()
     for row in table['rows']:
         field = row.get('field') or snake(re.sub(r'\s*\([^)]*\)', '', row['name']))
@@ -257,13 +268,13 @@ for number in order:
             ty = rust_names[child]
         else:
             ty = types[row['type']]['rust']
-        repeat = '*' if row['several'] else ''
+        repeat = row['several']
         roles = ''
         if 'roles' in row:
             # The field holds the IEs of each of its roles
             if not any(role['several'] for role in row['roles']):
                 repeat = f'*{len(row["roles"])}'
-            roles = ' roles [' + ', '.join(f'"{role["name"]}" {role["presence"]}{"*" if role["several"] else ""} []' for role in row['roles']) + ']'
+            roles = ' roles [' + ', '.join(f'"{role["name"]}" {role["presence"]}{role["several"]} []' for role in row['roles']) + ']'
         name = row['name'].replace('"', '\\"')
         condition = ''
         for table_of, row_name, kind, expression, _ in conditions:
@@ -305,7 +316,7 @@ out += ['}', '']
 out += blocks
 open(f'{crate}/src/registry_tables.rs', 'w').write('\n'.join(out) + '\n')
 initial = sorted(int(n) for n, name, first, *_ in tsv('message-types.tsv') if first.strip() == 'X' and n.isdigit())
-listed = ['/// Returns whether the type is an initial message: a request, a command or a notification.',
+listed = ['/// Returns whether the type is an initial message (Table 6.1-1).',
           'pub fn is_initial(message_type: u8) -> bool {',
           '    matches!(message_type, ' + ' | '.join(map(str, initial)) + ')', '}', '']
 with_cause = []
@@ -332,20 +343,24 @@ listed += ['impl Body {', '    /// Returns the Restart Counter of the message, i
            '    pub fn recovery(&self) -> Option<u8> {', '        let recovery = match self {']
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_recovery]
 listed += ['            _ => return None,', '        };', '        recovery.as_ref().map(|recovery| recovery.value)', '    }', '}', '']
-listed += ['impl Body {', '    /// Whether the message lacks its mandatory MM Context, of any type (§8.38).',
+listed += ['impl Body {', '    /// Whether the message lacks the MM Context that it needs, of any type (§8.38).',
            '    pub(crate) fn lacks_mm_context(&self) -> bool {', '        match self {']
 for number, fields in one_of.items():
-    listed.append(f'            Self::{rust_names[number]}(body) => ' + ' && '.join(f'body.{f}.is_none()' for f in fields) + ',')
+    accepted = ['crate::registry::accepted(&body.cause)'] if number == WITH_ACCEPTED else []
+    listed.append(f'            Self::{rust_names[number]}(body) => ' + ' && '.join(accepted + [f'body.{f}.is_none()' for f in fields]) + ',')
 listed += ['            _ => false,', '        }', '    }', '}', '']
 codes = {rust_names[n]: message_of(tables[n])[1] for n in order if not tables[n]['prelude'].isdigit() and message_of(tables[n])[1] is not None}
 for ty, field in with_cause:
     # Of a response or another triggered message alone: an initial message is answered
     if codes.get(ty) in initial:
         continue
-    listed += [f'impl crate::registry::{ty} {{',
-               '    /// Creates a response that rejects the request. It has only the Cause.',
-               '    pub fn rejected(cause: CauseValue) -> Self {',
-               f'        Self {{ {field}: Some(crate::Cause::new(cause)), ..Self::default() }}',
+    only = ['    /// Creates a response that rejects the request. It has only the Cause.']
+    if ty == 'UeRegistrationQueryResponse':
+        only = ['    /// Creates a response that rejects the request. It has only the Cause: add the',
+                '    /// IMSI of the request (§6.1.1).']
+    listed += [f'impl crate::registry::{ty} {{', *only,
+               '    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {',
+               f'        Self {{ {field}: Some(cause.into()), ..Self::default() }}',
                '    }', '}', '']
 listed += ['gtpv2c_messages! {'] + [f'    {code} {name} [],' for code, name in sorted(messages)] + ['}']
 open(f'{crate}/src/message_types.rs', 'w').write('\n'.join(listed) + '\n')
@@ -355,7 +370,9 @@ for number, info in types.items():
     if number in grouped_types or number in laid_out:
         continue
     clause = info["clause"] if info["clause"].startswith("TS") else f'§{info["clause"]}'
-    vals.append(f'    /// {info["name"]} ({clause}), as octets.')
+    # No table has a row for a Private Extension
+    kept = ' A message keeps it in `raw`.' if number == 255 else ''
+    vals.append(f'    /// {info["name"]} ({clause}), as octets.{kept}')
     # `Debug` does not print these octets: the PCO, the APCO, the ePCO and a Complete Request
     # Message can hold a password, an MM Context and an F-Container hold keys
     kind = 'SecretRest' if number in {78, *range(103, 109), 116, 118, 163, 197} else 'Rest'

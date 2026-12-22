@@ -15,3 +15,5 @@ shared	7.2.4-1	MME/S4-SGSN Identifier, UE Local IP Address: IP Address 0	IP Addr
 shared	7.2.10.2-1	MME/S4-SGSN Identifier, UE Local IP Address: IP Address 0	IP Address	two rows of one type and instance, which the wire does not tell apart (the NOTE of the table): one row of two roles, named by its type
 shared	7.2.16-1	MME/S4-SGSN Identifier, UE Local IP Address: IP Address 0	IP Address	two rows of one type and instance, which the wire does not tell apart (the NOTE of the table): one row of two roles, named by its type
 rename	7.3.10-1	E-UTRAN Transparent Container 1	E-UTRAN Transparent Container (eNB Early Status Transfer)	two rows of one name, of instances 0 and 1, which a tree cannot tell apart: the second goes by what its condition says it holds, the eNB Early Status Transfer Transparent Container
+repeat	7.2	PGW's Overload Control Information up to 10	up to 11	one for the node, besides ten for its APNs
+repeat	7.2.9.2-1	Failed Bearer Contexts once	several	the condition says "the list of failed bearers", and one IE has one bearer (Table 7.2.9.2-2)

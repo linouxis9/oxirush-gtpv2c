@@ -176,10 +176,10 @@ row	7.2.2-1	Indication Flags	CO	Indication	0	once
 row	7.2.2-1	Presence Reporting Area Action	CO	Presence Reporting Area Action	0	several
 row	7.2.2-1	PGW's node level Load Control Information	O	Load Control Information	0	once
 row	7.2.2-1	PGW's node level Load Control Information	CO	Load Control Information	0	once
-row	7.2.2-1	PGW's APN level Load Control Information	O	Load Control Information	1	once
+row	7.2.2-1	PGW's APN level Load Control Information	O	Load Control Information	1	up to 10
 row	7.2.2-1	PGW's APN level Load Control Information	CO	Load Control Information	1	once
 row	7.2.2-1	SGW's node level Load Control Information	O	Load Control Information	2	once
-row	7.2.2-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.2-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.2-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.2-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.2-1	NBIFOM Container	CO	F-Container	0	once
@@ -215,12 +215,12 @@ row	7.2.2-3	Cause	M	Cause	0	once
 table	7.2.2-4	Load Control Information within Create Session Response	181
 row	7.2.2-4	Load Control Sequence Number	M	Sequence Number	0	once
 row	7.2.2-4	Load Metric	M	Metric	0	once
-row	7.2.2-4	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	once
+row	7.2.2-4	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	up to 10
 table	7.2.2-5	Overload Control Information within Create Session Response	180
 row	7.2.2-5	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.2-5	Overload Reduction Metric	M	Metric	0	once
 row	7.2.2-5	Period of Validity	M	EPC Timer	0	once
-row	7.2.2-5	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.2-5	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.2-6	PGW Change Info within Create Session Response	214
 row	7.2.2-6	PGW Set FQDN	C	PGW FQDN	0	once
 row	7.2.2-6	Alternative PGW-C/SMF IP Address	C	IP Address	0	several
@@ -240,10 +240,10 @@ row	7.2.3-1	Presence Reporting Area Action	CO	Presence Reporting Area Action	0	s
 row	7.2.3-1	Indication Flags	CO	Indication	0	once
 row	7.2.3-1	PGW's node level Load Control Information	O	Load Control Information	0	once
 row	7.2.3-1	PGW's node level Load Control Information	CO	Load Control Information	0	once
-row	7.2.3-1	PGW's APN level Load Control Information	O	Load Control Information	1	once
+row	7.2.3-1	PGW's APN level Load Control Information	O	Load Control Information	1	up to 10
 row	7.2.3-1	PGW's APN level Load Control Information	CO	Load Control Information	1	once
 row	7.2.3-1	SGW's node level Load Control Information	O	Load Control Information	2	once
-row	7.2.3-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.3-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.3-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.3-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.3-1	NBIFOM Container	CO	F-Container	0	once
@@ -272,12 +272,12 @@ row	7.2.3-2	Maximum Packet Loss Rate	CO	Maximum Packet Loss Rate	0	once
 table	7.2.3-3	Load Control Information within Create Bearer Request	181
 row	7.2.3-3	Load Control Sequence Number	M	Sequence Number	0	once
 row	7.2.3-3	Load Metric	M	Metric	0	once
-row	7.2.3-3	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	once
+row	7.2.3-3	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	up to 10
 table	7.2.3-4	Overload Control Information within Create Bearer Request	181
 row	7.2.3-4	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.3-4	Overload Reduction Metric	M	Metric	0	once
 row	7.2.3-4	Period of Validity	M	EPC Timer	0	once
-row	7.2.3-4	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.3-4	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.3-5	PGW Change Info within Create Bearer Request	214
 row	7.2.3-5	PGW Set FQDN	O	PGW FQDN	0	once
 row	7.2.3-5	Alternative PGW-C/SMF IP Address	O	IP Address	0	several
@@ -376,7 +376,7 @@ row	7.2.6-1	Cause	M	Cause	0	once
 row	7.2.6-1	Linked EPS Bearer ID	M	EBI	0	once
 row	7.2.6-1	Procedure Transaction ID (PTI)	M	PTI	0	once
 row	7.2.6-1	Indication Flags	CO	Indication	0	once
-row	7.2.6-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.6-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.6-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.6-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.6-1	Recovery	O	Recovery	0	once
@@ -387,7 +387,7 @@ table	7.2.6-2	Overload Control Information within Bearer Resource Failure Indica
 row	7.2.6-2	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.6-2	Overload Reduction Metric	M	Metric	0	once
 row	7.2.6-2	Period of Validity	M	EPC Timer	0	once
-row	7.2.6-2	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.6-2	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.7-1	Information Elements in a Modify Bearer Request	
 row	7.2.7-1	ME Identity (MEI)	C	MEI	0	once
 row	7.2.7-1	ME Identity (MEI)	O	MEI	0	once
@@ -481,10 +481,10 @@ row	7.2.8-1	Indication Flags	CO	Indication	0	once
 row	7.2.8-1	Presence Reporting Area Action	CO	Presence Reporting Area Action	0	several
 row	7.2.8-1	PGW's node level Load Control Information	O	Load Control Information	0	once
 row	7.2.8-1	PGW's node level Load Control Information	CO	Load Control Information	0	once
-row	7.2.8-1	PGW's APN level Load Control Information	O	Load Control Information	1	once
+row	7.2.8-1	PGW's APN level Load Control Information	O	Load Control Information	1	up to 10
 row	7.2.8-1	PGW's APN level Load Control Information	CO	Load Control Information	1	once
 row	7.2.8-1	SGW's node level Load Control Information	O	Load Control Information	2	once
-row	7.2.8-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.8-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.8-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.8-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.8-1	PDN Connection Charging ID	CO	Charging ID	0	once
@@ -506,12 +506,12 @@ row	7.2.8-3	Cause	M	Cause	0	once
 table	7.2.8-4	Load Control Information within Modify Bearer Response	181
 row	7.2.8-4	Load Control Sequence Number	M	Sequence Number	0	once
 row	7.2.8-4	Load Metric	M	Metric	0	once
-row	7.2.8-4	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	once
+row	7.2.8-4	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	up to 10
 table	7.2.8-5	Overload Control Information within Modify Bearer Response	180
 row	7.2.8-5	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.8-5	Overload Reduction Metric	M	Metric	0	once
 row	7.2.8-5	Period of Validity	M	EPC Timer	0	once
-row	7.2.8-5	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.8-5	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.8-6	PGW Change Info within Modify Bearer Response	214
 row	7.2.8-6	PGW Set FQDN	C	PGW FQDN	0	once
 row	7.2.8-6	Alternative PGW-C/SMF IP Address	C	IP Address	0	several
@@ -577,10 +577,10 @@ row	7.2.9.2-1	Cause	CO	Cause		once
 row	7.2.9.2-1	Indication Flags	CO	Indication	0	once
 row	7.2.9.2-1	PGW's node level Load Control Information	O	Load Control Information	0	once
 row	7.2.9.2-1	PGW's node level Load Control Information	CO	Load Control Information	0	once
-row	7.2.9.2-1	PGW's APN level Load Control Information	O	Load Control Information	1	once
+row	7.2.9.2-1	PGW's APN level Load Control Information	O	Load Control Information	1	up to 10
 row	7.2.9.2-1	PGW's APN level Load Control Information	CO	Load Control Information	1	once
 row	7.2.9.2-1	SGW's node level Load Control Information	O	Load Control Information	2	once
-row	7.2.9.2-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.9.2-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.9.2-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.9.2-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.9.2-1	NBIFOM Container	CO	F-Container	0	once
@@ -596,12 +596,12 @@ row	7.2.9.2-2	Cause	M	Cause	0	once
 table	7.2.9.2-3	Load Control Information within Delete Bearer Request	181
 row	7.2.9.2-3	Load Control Sequence Number	M	Sequence Number	0	once
 row	7.2.9.2-3	Load Metric	M	Metric	0	once
-row	7.2.9.2-3	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	once
+row	7.2.9.2-3	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	up to 10
 table	7.2.9.2-4	Overload Control Information within Delete Bearer Request	180
 row	7.2.9.2-4	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.9.2-4	Overload Reduction Metric	M	Metric	0	once
 row	7.2.9.2-4	Period of Validity	M	EPC Timer	0	once
-row	7.2.9.2-4	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.9.2-4	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.9.2-5	PGW Change Info within Delete Bearer Request	214
 row	7.2.9.2-5	PGW Set FQDN	O	PGW FQDN	0	once
 row	7.2.9.2-5	Alternative PGW-C/SMF IP Address	O	IP Address	0	several
@@ -620,10 +620,10 @@ row	7.2.10.1-1	Protocol Configuration Options (PCO)	CO	PCO	0	once
 row	7.2.10.1-1	Indication Flags	CO	Indication	0	once
 row	7.2.10.1-1	PGW's node level Load Control Information	O	Load Control Information	0	once
 row	7.2.10.1-1	PGW's node level Load Control Information	CO	Load Control Information	0	once
-row	7.2.10.1-1	PGW's APN level Load Control Information	O	Load Control Information	1	once
+row	7.2.10.1-1	PGW's APN level Load Control Information	O	Load Control Information	1	up to 10
 row	7.2.10.1-1	PGW's APN level Load Control Information	CO	Load Control Information	1	once
 row	7.2.10.1-1	SGW's node level Load Control Information	O	Load Control Information	2	once
-row	7.2.10.1-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.10.1-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.10.1-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.10.1-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.10.1-1	Extended Protocol Configuration Options (ePCO)	CO	ePCO	0	once
@@ -632,12 +632,12 @@ row	7.2.10.1-1	Private Extension	O	Private Extension	VS	once
 table	7.2.10.1-2	Load Control Information within Delete Session Response	181
 row	7.2.10.1-2	Load Control Sequence Number	M	Sequence Number	0	once
 row	7.2.10.1-2	Load Metric	M	Metric	0	once
-row	7.2.10.1-2	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	once
+row	7.2.10.1-2	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	up to 10
 table	7.2.10.1-3	Overload Control Information within Delete Session Response	180
 row	7.2.10.1-3	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.10.1-3	Overload Reduction Metric	M	Metric	0	once
 row	7.2.10.1-3	Period of Validity	M	EPC Timer	0	once
-row	7.2.10.1-3	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.10.1-3	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.10.2-1	Information Elements in Delete Bearer Response	
 row	7.2.10.2-1	Cause	M	Cause	0	once
 row	7.2.10.2-1	Linked EPS Bearer ID (LBI)	C	EBI	0	once
@@ -693,7 +693,7 @@ row	7.2.11.1-1	Sender F-TEID for Control Plane	O	F-TEID	0	once
 row	7.2.11.1-1	Indication Flags	CO	Indication	0	once
 row	7.2.11.1-1	SGW's node level Load Control Information	O	Load Control Information	0	once
 row	7.2.11.1-1	SGW's Overload Control Information	O	Overload Control Information	0	once
-row	7.2.11.1-1	Paging and Service Information	CO	Paging and Service Information	0	once
+row	7.2.11.1-1	Paging and Service Information	CO	Paging and Service Information	0	several
 row	7.2.11.1-1	DL Data Packets Size	CO	Integer Number	0	once
 row	7.2.11.1-1	Private Extension	O	Private Extension	VS	once
 table	7.2.11.1-2	Load Control Information within Downlink Data Notification	181
@@ -744,7 +744,7 @@ table	7.2.14.2-1	Information Elements in a Modify Bearer Failure Indication
 row	7.2.14.2-1	Cause	M	Cause	0	once
 row	7.2.14.2-1	Recovery	C	Recovery	0	once
 row	7.2.14.2-1	Indication Flags	CO	Indication	0	once
-row	7.2.14.2-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.14.2-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.14.2-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.14.2-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.14.2-1	Private Extension	O	Private Extension	VS	once
@@ -752,7 +752,7 @@ table	7.2.14-2	Overload Control Information within Modify Bearer Failure Indicat
 row	7.2.14-2	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.14-2	Overload Reduction Metric	M	Metric	0	once
 row	7.2.14-2	Period of Validity	M	EPC Timer	0	once
-row	7.2.14-2	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.14-2	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.15-1	Information Elements in an Update Bearer Request	
 row	7.2.15-1	Bearer Contexts	M	Bearer Context	0	several
 row	7.2.15-1	Procedure Transaction Id (PTI)	C	PTI	0	once
@@ -768,10 +768,10 @@ row	7.2.15-1	SGW-FQ-CSID	C	FQ-CSID	1	once
 row	7.2.15-1	Presence Reporting Area Action	CO	Presence Reporting Area Action	0	several
 row	7.2.15-1	PGW's node level Load Control Information	O	Load Control Information	0	once
 row	7.2.15-1	PGW's node level Load Control Information	CO	Load Control Information	0	once
-row	7.2.15-1	PGW's APN level Load Control Information	O	Load Control Information	1	once
+row	7.2.15-1	PGW's APN level Load Control Information	O	Load Control Information	1	up to 10
 row	7.2.15-1	PGW's APN level Load Control Information	CO	Load Control Information	1	once
 row	7.2.15-1	SGW's node level Load Control Information	O	Load Control Information	2	once
-row	7.2.15-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.15-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.15-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.15-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.15-1	NBIFOM Container	CO	F-Container	0	once
@@ -793,12 +793,12 @@ row	7.2.15-2	Maximum Packet Loss Rate	CO	Maximum Packet Loss Rate	0	once
 table	7.2.15-3	Load Control Information within Update Bearer Request	181
 row	7.2.15-3	Load Control Sequence Number	M	Sequence Number	0	once
 row	7.2.15-3	Load Metric	M	Metric	0	once
-row	7.2.15-3	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	once
+row	7.2.15-3	List of APN and Relative Capacity	CO	APN and Relative Capacity	0	up to 10
 table	7.2.15-4	Overload Control Information within Update Bearer Request	180
 row	7.2.15-4	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.15-4	Overload Reduction Metric	M	Metric	0	once
 row	7.2.15-4	Period of Validity	M	EPC Timer	0	once
-row	7.2.15-4	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.15-4	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.15-5	PGW Change Info within Update Bearer Request	214
 row	7.2.15-5	PGW Set FQDN	O	PGW FQDN	0	once
 row	7.2.15-5	Alternative PGW-C/SMF IP Address	O	IP Address	0	several
@@ -882,7 +882,7 @@ row	7.2.17.2-1	Cause	M	Cause	0	once
 row	7.2.17.2-1	Bearer Context	M	Bearer Context	0	several
 row	7.2.17.2-1	Recovery	C	Recovery	0	once
 row	7.2.17.2-1	Indication Flags	CO	Indication	0	once
-row	7.2.17.2-1	PGW's Overload Control Information	O	Overload Control Information	0	once
+row	7.2.17.2-1	PGW's Overload Control Information	O	Overload Control Information	0	up to 10
 row	7.2.17.2-1	PGW's Overload Control Information	CO	Overload Control Information	0	once
 row	7.2.17.2-1	SGW's Overload Control Information	O	Overload Control Information	1	once
 row	7.2.17.2-1	Private Extension	O	Private Extension	VS	once
@@ -893,7 +893,7 @@ table	7.2.17-3	Overload Control Information within Delete Bearer Failure Indicat
 row	7.2.17-3	Overload Control Sequence Number	M	Sequence Number	0	once
 row	7.2.17-3	Overload Reduction Metric	M	Metric	0	once
 row	7.2.17-3	Period of Validity	M	EPC Timer	0	once
-row	7.2.17-3	List of Access Point Name (APN)	CO	APN	0	once
+row	7.2.17-3	List of Access Point Name (APN)	CO	APN	0	up to 10
 table	7.2.18-1	Information Elements in a Create Indirect Data Forwarding Tunnel Request	
 row	7.2.18-1	IMSI	C	IMSI	0	once
 row	7.2.18-1	ME Identity (MEI)	C	MEI	0	once
@@ -1447,11 +1447,11 @@ row	7.5.2-1	Cause	M	Cause	0	once
 row	7.5.2-1	S1-U Data Forwarding Info	C	S1UDF	0	several
 row	7.5.2-1	Private Extension	O	Private Extension	VS	once
 table	7.9.1-1	Information Elements in a Delete PDN Connection Set Request	
-row	7.9.1-1	MME-FQ-CSID	C	FQ-CSID	0	once
-row	7.9.1-1	SGW-FQ-CSID	C	FQ-CSID	1	once
-row	7.9.1-1	PGW-FQ-CSID	C	FQ-CSID	2	once
-row	7.9.1-1	ePDG-FQ-CSID	C	FQ-CSID	3	once
-row	7.9.1-1	TWAN-FQ-CSID	C	FQ-CSID	4	once
+row	7.9.1-1	MME-FQ-CSID	C	FQ-CSID	0	several
+row	7.9.1-1	SGW-FQ-CSID	C	FQ-CSID	1	several
+row	7.9.1-1	PGW-FQ-CSID	C	FQ-CSID	2	several
+row	7.9.1-1	ePDG-FQ-CSID	C	FQ-CSID	3	several
+row	7.9.1-1	TWAN-FQ-CSID	C	FQ-CSID	4	several
 row	7.9.1-1	Private Extension	O	Private Extension	VS	once
 table	7.9.2	Information Elements in a Delete PDN Connection Set Response	
 row	7.9.2	Cause	M	Cause	0	once

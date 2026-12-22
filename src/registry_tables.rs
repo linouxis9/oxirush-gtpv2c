@@ -20,7 +20,7 @@ gtpv2c_ies! {
     84 "EPS Bearer Level Traffic Flow Template (Bearer TFT)" variable "8.19" => EpsBearerLevelTrafficFlowTemplate<'a>;
     85 "Traffic Aggregation Description (TAD)" variable "8.20" => Tad<'a>;
     86 "User Location Information (ULI)" extendable "8.21" => Uli;
-    87 "Fully Qualified Tunnel Endpoint Identifier (F-TEID)" extendable "8.22" => FTeid;
+    87 "Fully Qualified Tunnel Endpoint Identifier (F-TEID)" extendable(9) "8.22" => FTeid;
     88 "TMSI" variable "8.23" => Tmsi<'a>;
     89 "Global CN-Id" variable "8.24" => GlobalCnId<'a>;
     90 "S103 PDN Data Forwarding Info (S103PDF)" variable "8.25" => S103pdf<'a>;
@@ -313,9 +313,9 @@ gtpv2c_table! {
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         presence_reporting_area_action: "Presence Reporting Area Action" CO* PresenceReportingAreaAction<'a> 0 [],
         pgw_s_node_level_load_control_information: "PGW's node level Load Control Information" O LoadControlInformationInCreateSessionResponse<'a> 0 [],
-        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O LoadControlInformationInCreateSessionResponse<'a> 1 [],
+        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O*10 LoadControlInformationInCreateSessionResponse<'a> 1 [],
         sgw_s_node_level_load_control_information: "SGW's node level Load Control Information" O LoadControlInformationInCreateSessionResponse<'a> 2 [],
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInCreateSessionResponse<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInCreateSessionResponse<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInCreateSessionResponse<'a> 1 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         pdn_connection_charging_id: "PDN Connection Charging ID" CO ChargingId 0 [],
@@ -360,7 +360,7 @@ gtpv2c_table! {
     group LoadControlInformationInCreateSessionResponse = 181, "Load Control Information", "Table 7.2.2-4" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
-        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
+        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO*10 ApnAndRelativeCapacity<'a> 0 [],
     }
 }
 
@@ -370,7 +370,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -399,9 +399,9 @@ gtpv2c_table! {
         presence_reporting_area_action: "Presence Reporting Area Action" CO* PresenceReportingAreaAction<'a> 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         pgw_s_node_level_load_control_information: "PGW's node level Load Control Information" O LoadControlInformationInCreateBearerRequest<'a> 0 [],
-        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O LoadControlInformationInCreateBearerRequest<'a> 1 [],
+        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O*10 LoadControlInformationInCreateBearerRequest<'a> 1 [],
         sgw_s_node_level_load_control_information: "SGW's node level Load Control Information" O LoadControlInformationInCreateBearerRequest<'a> 2 [],
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInCreateBearerRequest<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInCreateBearerRequest<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInCreateBearerRequest<'a> 1 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         pgw_change_info: "PGW Change Info" CO* PgwChangeInfoInCreateBearerRequest<'a> 0 [],
@@ -434,7 +434,7 @@ gtpv2c_table! {
     group LoadControlInformationInCreateBearerRequest = 181, "Load Control Information", "Table 7.2.3-3" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
-        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
+        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO*10 ApnAndRelativeCapacity<'a> 0 [],
     }
 }
 
@@ -444,7 +444,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -564,7 +564,7 @@ gtpv2c_table! {
         linked_eps_bearer_id: "Linked EPS Bearer ID" M Ebi 0 [],
         procedure_transaction_id: "Procedure Transaction ID (PTI)" M ProcedureTransactionId<'a> 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInBearerResourceFailureIndication<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInBearerResourceFailureIndication<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInBearerResourceFailureIndication<'a> 1 [],
         recovery: "Recovery" O Recovery 0 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
@@ -577,7 +577,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -673,9 +673,9 @@ gtpv2c_table! {
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         presence_reporting_area_action: "Presence Reporting Area Action" CO* PresenceReportingAreaAction<'a> 0 [],
         pgw_s_node_level_load_control_information: "PGW's node level Load Control Information" O LoadControlInformationInModifyBearerResponse<'a> 0 [],
-        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O LoadControlInformationInModifyBearerResponse<'a> 1 [],
+        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O*10 LoadControlInformationInModifyBearerResponse<'a> 1 [],
         sgw_s_node_level_load_control_information: "SGW's node level Load Control Information" O LoadControlInformationInModifyBearerResponse<'a> 2 [],
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInModifyBearerResponse<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInModifyBearerResponse<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInModifyBearerResponse<'a> 1 [],
         pdn_connection_charging_id: "PDN Connection Charging ID" CO ChargingId 0 [],
         pgw_change_info: "PGW Change Info" CO PgwChangeInfoInModifyBearerResponse<'a> 0 [],
@@ -709,7 +709,7 @@ gtpv2c_table! {
     group LoadControlInformationInModifyBearerResponse = 181, "Load Control Information", "Table 7.2.8-4" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
-        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
+        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO*10 ApnAndRelativeCapacity<'a> 0 [],
     }
 }
 
@@ -719,7 +719,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -776,7 +776,7 @@ gtpv2c_table! {
     message DeleteBearerRequest = 99, "Delete Bearer Request", "Table 7.2.9.2-1" {
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" CO* Ebi 0 [],
         eps_bearer_ids: "EPS Bearer IDs" C* Ebi 1 [],
-        failed_bearer_contexts: "Failed Bearer Contexts" O BearerContextInDeleteBearerRequest<'a> 0 [],
+        failed_bearer_contexts: "Failed Bearer Contexts" O* BearerContextInDeleteBearerRequest<'a> 0 [],
         procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId<'a> 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
         pgw_fq_csid: "PGW-FQ-CSID" C FqCsid 0 [],
@@ -784,9 +784,9 @@ gtpv2c_table! {
         cause: "Cause" O Cause 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         pgw_s_node_level_load_control_information: "PGW's node level Load Control Information" O LoadControlInformationInDeleteBearerRequest<'a> 0 [],
-        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O LoadControlInformationInDeleteBearerRequest<'a> 1 [],
+        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O*10 LoadControlInformationInDeleteBearerRequest<'a> 1 [],
         sgw_s_node_level_load_control_information: "SGW's node level Load Control Information" O LoadControlInformationInDeleteBearerRequest<'a> 2 [],
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInDeleteBearerRequest<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInDeleteBearerRequest<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInDeleteBearerRequest<'a> 1 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         apn_rate_control_status: "APN RATE Control Status" CO ApnRateControlStatus<'a> 0 [],
@@ -809,7 +809,7 @@ gtpv2c_table! {
     group LoadControlInformationInDeleteBearerRequest = 181, "Load Control Information", "Table 7.2.9.2-3" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
-        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
+        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO*10 ApnAndRelativeCapacity<'a> 0 [],
     }
 }
 
@@ -819,7 +819,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -846,9 +846,9 @@ gtpv2c_table! {
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         pgw_s_node_level_load_control_information: "PGW's node level Load Control Information" O LoadControlInformationInDeleteSessionResponse<'a> 0 [],
-        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O LoadControlInformationInDeleteSessionResponse<'a> 1 [],
+        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O*10 LoadControlInformationInDeleteSessionResponse<'a> 1 [],
         sgw_s_node_level_load_control_information: "SGW's node level Load Control Information" O LoadControlInformationInDeleteSessionResponse<'a> 2 [],
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInDeleteSessionResponse<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInDeleteSessionResponse<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInDeleteSessionResponse<'a> 1 [],
         extended_protocol_configuration_options: "Extended Protocol Configuration Options (ePCO)" CO ExtendedProtocolConfigurationOptions<'a> 0 [],
         apn_rate_control_status: "APN RATE Control Status" CO ApnRateControlStatus<'a> 0 [],
@@ -860,7 +860,7 @@ gtpv2c_table! {
     group LoadControlInformationInDeleteSessionResponse = 181, "Load Control Information", "Table 7.2.10.1-2" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
-        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
+        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO*10 ApnAndRelativeCapacity<'a> 0 [],
     }
 }
 
@@ -870,7 +870,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -936,7 +936,7 @@ gtpv2c_table! {
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         sgw_s_node_level_load_control_information: "SGW's node level Load Control Information" O LoadControlInformationInDownlinkDataNotification<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInDownlinkDataNotification<'a> 0 [],
-        paging_and_service_information: "Paging and Service Information" CO PagingAndServiceInformation<'a> 0 [],
+        paging_and_service_information: "Paging and Service Information" CO* PagingAndServiceInformation<'a> 0 [],
         dl_data_packets_size: "DL Data Packets Size" CO IntegerNumber<'a> 0 [],
     }
 }
@@ -981,13 +981,13 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Delete Indirect Data Forwarding Tunnel Request (TS 29.274, Table 7.2.12-1).
+    /// Delete Indirect Data Forwarding Tunnel Request (TS 29.274, Table 7.2.12-1).
     message DeleteIndirectDataForwardingTunnelRequest = 168, "Delete Indirect Data Forwarding Tunnel Request", "Table 7.2.12-1" {
     }
 }
 
 gtpv2c_table! {
-    /// Information Element in Delete Indirect Data Forwarding Tunnel Response (TS 29.274, Table 7.2.13-1).
+    /// Delete Indirect Data Forwarding Tunnel Response (TS 29.274, Table 7.2.13-1).
     message DeleteIndirectDataForwardingTunnelResponse = 169, "Delete Indirect Data Forwarding Tunnel Response", "Table 7.2.13-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" C Recovery 0 [],
@@ -1029,7 +1029,7 @@ gtpv2c_table! {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" C Recovery 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInModifyBearerFailureIndication<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInModifyBearerFailureIndication<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInModifyBearerFailureIndication<'a> 1 [],
     }
 }
@@ -1040,7 +1040,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -1059,9 +1059,9 @@ gtpv2c_table! {
         sgw_fq_csid: "SGW-FQ-CSID" C FqCsid 1 [],
         presence_reporting_area_action: "Presence Reporting Area Action" CO* PresenceReportingAreaAction<'a> 0 [],
         pgw_s_node_level_load_control_information: "PGW's node level Load Control Information" O LoadControlInformationInUpdateBearerRequest<'a> 0 [],
-        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O LoadControlInformationInUpdateBearerRequest<'a> 1 [],
+        pgw_s_apn_level_load_control_information: "PGW's APN level Load Control Information" O*10 LoadControlInformationInUpdateBearerRequest<'a> 1 [],
         sgw_s_node_level_load_control_information: "SGW's node level Load Control Information" O LoadControlInformationInUpdateBearerRequest<'a> 2 [],
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInUpdateBearerRequest<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInUpdateBearerRequest<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInUpdateBearerRequest<'a> 1 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         pgw_change_info: "PGW Change Info" CO* PgwChangeInfoInUpdateBearerRequest<'a> 0 [],
@@ -1088,7 +1088,7 @@ gtpv2c_table! {
     group LoadControlInformationInUpdateBearerRequest = 181, "Load Control Information", "Table 7.2.15-3" {
         load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
         load_metric: "Load Metric" M Metric<'a> 0 [],
-        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO ApnAndRelativeCapacity<'a> 0 [],
+        list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO*10 ApnAndRelativeCapacity<'a> 0 [],
     }
 }
 
@@ -1098,7 +1098,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -1208,7 +1208,7 @@ gtpv2c_table! {
         bearer_context: "Bearer Context" M* BearerContextInDeleteBearerFailureIndication<'a> 0 [],
         recovery: "Recovery" C Recovery 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
-        pgw_s_overload_control_information: "PGW's Overload Control Information" O OverloadControlInformationInDeleteBearerFailureIndication<'a> 0 [],
+        pgw_s_overload_control_information: "PGW's Overload Control Information" O*11 OverloadControlInformationInDeleteBearerFailureIndication<'a> 0 [],
         sgw_s_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformationInDeleteBearerFailureIndication<'a> 1 [],
     }
 }
@@ -1227,7 +1227,7 @@ gtpv2c_table! {
         overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
         overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
-        list_of_access_point_name: "List of Access Point Name (APN)" CO Apn<'a> 0 [],
+        list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
 }
 
@@ -1282,7 +1282,7 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Release Access Bearers Request (TS 29.274, Table 7.2.21-1).
+    /// Release Access Bearers Request (TS 29.274, Table 7.2.21-1).
     message ReleaseAccessBearersRequest = 170, "Release Access Bearers Request", "Table 7.2.21-1" {
         list_of_rabs: "List of RABs" C* Ebi 0 [],
         originating_node: "Originating Node" CO NodeType 0 [],
@@ -1293,7 +1293,7 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Release Access Bearers Response (TS 29.274, Table 7.2.22-1).
+    /// Release Access Bearers Response (TS 29.274, Table 7.2.22-1).
     message ReleaseAccessBearersResponse = 171, "Release Access Bearers Response", "Table 7.2.22-1" {
         cause: "Cause" M Cause 0 [],
         recovery: "Recovery" O Recovery 0 [],
@@ -1436,7 +1436,8 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Forward Relocation Request (TS 29.274, Table 7.3.1-1).
+    /// Forward Relocation Request (TS 29.274, Table 7.3.1-1). `new()` does not take the MM
+    /// Context: add the one of its type, which the message needs.
     message ForwardRelocationRequest = 133, "Forward Relocation Request", "Table 7.3.1-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         sender_s_f_teid_for_control_plane: "Sender's F-TEID for Control Plane" M FTeid 0 [],
@@ -1691,7 +1692,7 @@ gtpv2c_table! {
         mme_sgsn_amf_ue_mm_context_eps: "MME/SGSN/AMF UE MM Context (EPS Security Context, Quadruplets and Quintuplets)" C MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 0 [],
         mme_sgsn_amf_ue_mm_context_umts_quadruplets_quintuplets: "MME/SGSN/AMF UE MM Context (UMTS Key, Quadruplets and Quintuplets)" C MmContextUmtsKeyQuadrupletsAndQuintuplets<'a> 0 [],
         mme_sgsn_amf_ue_eps_pdn_connections: "MME/SGSN/AMF UE EPS PDN Connections" C* MmeSgsnAmfUeEpsPdnConnectionsInContextResponse<'a> 0 [],
-        sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" C FTeid 0 [],
+        sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" C FTeid 0 [] if |s| accepted(&s.cause),
         sgw_s11_s4_ip_address_and_teid_for_control_plane: "SGW S11/S4 IP Address and TEID for Control Plane" C FTeid 1 [],
         sgw_node_name: "SGW node name" C Fqdn<'a> 0 [],
         indication_flags: "Indication Flags" C Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
@@ -1842,7 +1843,7 @@ gtpv2c_table! {
     /// Identification Response (TS 29.274, Table 7.3.9-1).
     message IdentificationResponse = 129, "Identification Response", "Table 7.3.9-1" {
         cause: "Cause" M Cause 0 [],
-        imsi: "IMSI" C Imsi<'a> 0 [],
+        imsi: "IMSI" C Imsi<'a> 0 [] if |s| accepted(&s.cause),
         mme_sgsn_ue_mm_context_gsm_triplets: "MME/SGSN UE MM Context (GSM Key and Triplets)" C MmContextGsmKeyAndTriplets<'a> 0 [],
         mme_sgsn_ue_mm_context_umts_cipher_quintuplets: "MME/SGSN UE MM Context (UMTS Key, Used Cipher and Quintuplets)" C MmContextUmtsKeyUsedCipherAndQuintuplets<'a> 0 [],
         mme_sgsn_ue_mm_context_gsm_cipher_quintuplets: "MME/SGSN UE MM Context (GSM Key, Used Cipher and Quintuplets)" C MmContextGsmKeyUsedCipherAndQuintuplets<'a> 0 [],
@@ -1893,7 +1894,7 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Change Notification Request (TS 29.274, Table 7.3.14-1).
+    /// Change Notification Request (TS 29.274, Table 7.3.14-1).
     message ChangeNotificationRequest = 38, "Change Notification Request", "Table 7.3.14-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         me_identity: "ME Identity (MEI)" C Mei<'a> 0 [],
@@ -1911,7 +1912,7 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Change Notification Response (TS 29.274, Table 7.3.15-1).
+    /// Change Notification Response (TS 29.274, Table 7.3.15-1).
     message ChangeNotificationResponse = 39, "Change Notification Response", "Table 7.3.15-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         me_identity: "ME Identity (MEI)" C Mei<'a> 0 [],
@@ -1940,8 +1941,8 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Configuration Transfer Tunnel Message (TS 29.274, Table 7.3.18-1).
-    message ConfigurationTransferTunnelMessage = 141, "Configuration Transfer Tunnel Message", "Table 7.3.18-1" {
+    /// Configuration Transfer Tunnel (TS 29.274, Table 7.3.18-1).
+    message ConfigurationTransferTunnel = 141, "Configuration Transfer Tunnel", "Table 7.3.18-1" {
         e_utran_transparent_container_en_dc_container_inter_system_son_container: "E-UTRAN Transparent Container / EN-DC Container / Inter-system SON Container" M FContainer<'a> 0 [],
         target_enodeb_id_en_gnb_id_gnb_id: "Target eNodeB ID / en-gNB ID / gnB ID" M TargetIdentification<'a> 0 [],
         connected_target_enodeb_id: "Connected Target eNodeB ID" CO TargetIdentification<'a> 1 [],
@@ -1980,7 +1981,7 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Suspend Notification (TS 29.274, Table 7.4.1-1).
+    /// Suspend Notification (TS 29.274, Table 7.4.1-1).
     message SuspendNotification = 162, "Suspend Notification", "Table 7.4.1-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         routeing_area_identity: "Routeing Area Identity(RAI)" CO Uli 0 [],
@@ -1995,14 +1996,14 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Suspend Acknowledge (TS 29.274, Table 7.4.2-1).
+    /// Suspend Acknowledge (TS 29.274, Table 7.4.2-1).
     message SuspendAcknowledge = 163, "Suspend Acknowledge", "Table 7.4.2-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
-    /// Information Element in Resume Notification (TS 29.274, Table 7.4.3-1).
+    /// Resume Notification (TS 29.274, Table 7.4.3-1).
     message ResumeNotification = 164, "Resume Notification", "Table 7.4.3-1" {
         imsi: "IMSI" M Imsi<'a> 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" CO Ebi 0 [],
@@ -2012,14 +2013,14 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Resume Acknowledge (TS 29.274, Table 7.4.4-1).
+    /// Resume Acknowledge (TS 29.274, Table 7.4.4-1).
     message ResumeAcknowledge = 165, "Resume Acknowledge", "Table 7.4.4-1" {
         cause: "Cause" M Cause 0 [],
     }
 }
 
 gtpv2c_table! {
-    /// Information Element in CS Paging Indication (TS 29.274, Table 7.4.5-1).
+    /// CS Paging Indication (TS 29.274, Table 7.4.5-1).
     message CsPagingIndication = 151, "CS Paging Indication", "Table 7.4.5-1" {
         imsi: "IMSI" M Imsi<'a> 0 [],
         vlr_name: "VLR Name" M Fqdn<'a> 0 [],
@@ -2033,7 +2034,7 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in Alert MME Notification (TS 29.274, Table 7.4.6-1).
+    /// Alert MME Notification (TS 29.274, Table 7.4.6-1).
     message AlertMmeNotification = 153, "Alert MME Notification", "Table 7.4.6-1" {
     }
 }
@@ -2046,7 +2047,7 @@ gtpv2c_table! {
 }
 
 gtpv2c_table! {
-    /// Information Element in UE Activity Notification (TS 29.274, Table 7.4.8-1).
+    /// UE Activity Notification (TS 29.274, Table 7.4.8-1).
     message UeActivityNotification = 155, "UE Activity Notification", "Table 7.4.8-1" {
     }
 }
@@ -2069,18 +2070,18 @@ gtpv2c_table! {
     /// Create Forwarding Tunnel Response (TS 29.274, Table 7.5.2-1).
     message CreateForwardingTunnelResponse = 161, "Create Forwarding Tunnel Response", "Table 7.5.2-1" {
         cause: "Cause" M Cause 0 [],
-        s1_u_data_forwarding_info: "S1-U Data Forwarding Info" C* S1udf<'a> 0 [],
+        s1_u_data_forwarding_info: "S1-U Data Forwarding Info" C* S1udf<'a> 0 [] if |s| accepted(&s.cause),
     }
 }
 
 gtpv2c_table! {
     /// Delete PDN Connection Set Request (TS 29.274, Table 7.9.1-1).
     message DeletePdnConnectionSetRequest = 101, "Delete PDN Connection Set Request", "Table 7.9.1-1" {
-        mme_fq_csid: "MME-FQ-CSID" C FqCsid 0 [],
-        sgw_fq_csid: "SGW-FQ-CSID" C FqCsid 1 [],
-        pgw_fq_csid: "PGW-FQ-CSID" C FqCsid 2 [],
-        epdg_fq_csid: "ePDG-FQ-CSID" C FqCsid 3 [],
-        twan_fq_csid: "TWAN-FQ-CSID" C FqCsid 4 [],
+        mme_fq_csid: "MME-FQ-CSID" C* FqCsid 0 [],
+        sgw_fq_csid: "SGW-FQ-CSID" C* FqCsid 1 [],
+        pgw_fq_csid: "PGW-FQ-CSID" C* FqCsid 2 [],
+        epdg_fq_csid: "ePDG-FQ-CSID" C* FqCsid 3 [],
+        twan_fq_csid: "TWAN-FQ-CSID" C* FqCsid 4 [],
     }
 }
 

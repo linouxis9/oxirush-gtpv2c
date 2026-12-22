@@ -347,14 +347,15 @@ impl<'a> Message<'a> {
             ..Context::message()
         };
         let mut found = self.header_deviations(context);
-        // "MM Context" is mandatory, and has one row for each type (errata.tsv). The answer
-        // names the EPS type.
+        // "MM Context" has one row for each type (errata.tsv). The answer names the EPS
+        // type.
         if self.body.lacks_mm_context() {
-            let mut deviation = Deviation::new(
-                "/gtpv2c",
-                "7.7.6",
-                DeviationKind::MandatoryMissing { ie: (107, 0) },
-            );
+            let ie = (107, 0);
+            let kind = match self.body {
+                Body::ContextResponse(_) => DeviationKind::ConditionalMissing { ie },
+                _ => DeviationKind::MandatoryMissing { ie },
+            };
+            let mut deviation = Deviation::new("/gtpv2c", "7.7.6", kind);
             deviation.cause = context.cause(true);
             found.push(deviation);
         }
