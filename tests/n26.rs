@@ -133,6 +133,62 @@ fn a_forward_relocation_request_without_an_mm_context() {
     assert_eq!(found[0].cause, Some(CauseValue::MandatoryIeMissing));
 }
 
+/// A field that is longer than its length can say, which was written with a wrong length.
+#[test]
+fn a_field_that_does_not_fit_is_an_error() {
+    let long = || Octets::from(vec![0; 256]);
+    let (rand, kasme) = ([0; 16], Key([0; 32]));
+    let quadruplet = |xres, autn| Quadruplet {
+        rand,
+        xres,
+        autn,
+        kasme,
+    };
+    let quintuplet = |xres, autn| Quintuplet {
+        rand,
+        xres,
+        autn,
+        ..Default::default()
+    };
+    type Context = MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>;
+    let error = |change: &dyn Fn(&mut Context)| {
+        let mut context = Context::default();
+        change(&mut context);
+        let request = ForwardRelocationRequest::default();
+        let request = request.with_mme_sgsn_amf_ue_mm_context_eps(context);
+        let error = Message::tunnel(0, 7, request).encode().unwrap_err();
+        let text = error.to_string();
+        let (_, field) = text.split_once("): ").unwrap();
+        field.replace(" is too large to encode", "")
+    };
+    let none = Octets::default;
+    assert_eq!(
+        error(&|c| c.quadruplets.push(quadruplet(long(), none()))),
+        "XRES"
+    );
+    assert_eq!(
+        error(&|c| c.quadruplets.push(quadruplet(none(), long()))),
+        "AUTN"
+    );
+    assert_eq!(
+        error(&|c| c.quintuplets.push(quintuplet(long(), none()))),
+        "XRES"
+    );
+    assert_eq!(
+        error(&|c| c.quintuplets.push(quintuplet(none(), long()))),
+        "AUTN"
+    );
+    assert_eq!(
+        error(&|c| c.mei = long()),
+        "Mobile Equipment Identity (MEI)"
+    );
+    assert_eq!(
+        error(&|c| c.later.core_network_restrictions = Some(long())),
+        "Core Network Restrictions"
+    );
+    assert_eq!(error(&|c| c.ksi_asme = 8), "KSIASME");
+}
+
 #[test]
 fn a_later_field_is_set_alone() {
     // The UE NR security capability alone of the fields of later releases: the encoder
