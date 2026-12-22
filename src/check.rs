@@ -17,6 +17,7 @@
 
 //! What `check()` finds: [`Deviation`] and its kinds, and the rules of GTPv2-C.
 
+use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -131,6 +132,12 @@ pub enum DeviationKind {
         /// The IE type and the instance.
         ie: (u16, u8),
     },
+    /// The message has another version of GTP. The receiver discards it, and answers a
+    /// version above 2 with a Version Not Supported Indication (§7.7.2).
+    Version {
+        /// The version of the message.
+        found: u8,
+    },
     /// The message type is not in Table 6.1-1. The receiver discards the message.
     UnknownMessage {
         /// The message type.
@@ -181,7 +188,23 @@ impl Deviation {
         }
     }
 
-    /// Returns the type and the instance of the IE that is missing or wrong.
+    /// The place of the deviation in the result of `check()`: those with a Cause first, in
+    /// the order of the clauses of the error handling, which apply "in decreasing priority"
+    /// (§7.7.1).
+    pub(crate) fn priority(&self) -> u8 {
+        match self.cause {
+            None => 4,
+            Some(_) if self.clause == "7.7.3" => 0,
+            // §7.7.6
+            Some(CauseValue::MandatoryIeMissing | CauseValue::ConditionalIeMissing) => 1,
+            // §7.7.7
+            Some(CauseValue::InvalidLength) => 2,
+            // §7.7.8
+            Some(_) => 3,
+        }
+    }
+
+    /// Returns the Cause of the answer, with the IE that is missing or wrong.
     ///
     /// Give it to `rejected()` of the response, such as
     /// [`CreateSessionResponse::rejected`](crate::CreateSessionResponse::rejected). `None`
@@ -259,6 +282,9 @@ impl fmt::Display for Deviation {
             }
             DeviationKind::UnknownMessage { message_type } => {
                 write!(f, "unknown message type {message_type}")
+            }
+            DeviationKind::Version { found } => {
+                write!(f, "invalid version: expected 2, found {found}")
             }
             DeviationKind::SpareBits => write!(f, "spare bits are not 0"),
             DeviationKind::SpareValue { value } => write!(f, "spare value {value}"),
@@ -416,6 +442,123 @@ fn value_deviations(
     }
 }
 
+/// Removes the deviations of missing IEs that are none:
+///
+/// - the IE is there, with spare bits in octet 4, which a receiver does not evaluate (§8.2.1);
+/// - the Cause of the grouped IE rejects, so the other IEs are not needed (§6.1.1).
+#[cold]
+fn forgive_missing<'a, S: Scope<'a, P = crate::Gtpv2c>>(
+    scope: &S,
+    path: &Path<'_>,
+    found: &mut Vec<Deviation>,
+    from: usize,
+) {
+    let grouped = matches!(path, Path::Row { .. });
+    let rejected = grouped && cause_of(scope).is_some_and(CauseValue::rejects);
+    let spare = |ie: &&RawIe| ie.instance > 0x0f && !ie.octets.is_empty();
+    if !rejected && !scope.raw().iter().any(|ie| spare(&ie)) {
+        return;
+    }
+    let own = found.split_off(from);
+    found.extend(own.into_iter().filter(|deviation| {
+        let (DeviationKind::MandatoryMissing { ie } | DeviationKind::ConditionalMissing { ie }) =
+            deviation.kind
+        else {
+            return true;
+        };
+        let mut with_spare = scope.raw().iter().filter(spare);
+        let there = with_spare.any(|raw| (raw.ie_type, raw.instance & 0x0f) == ie);
+        // An IE of a grouped IE in the scope has a longer path
+        let of_scope = S::TABLE.row_of(ie).is_some_and(|row| {
+            let parent = path;
+            let (row, nth) = (row.name, None);
+            deviation.path == format!("{}", Path::Row { parent, row, nth })
+        });
+        !(of_scope && (there || rejected && ie.0 != 2))
+    }));
+}
+
+/// The value of the Cause of a grouped IE.
+fn cause_of<'a, S: Scope<'a, P = crate::Gtpv2c>>(scope: &S) -> Option<CauseValue> {
+    S::TABLE.row_of((2, 0))?;
+    let mut ie = Vec::new();
+    scope.emit((2, 0), 0, &mut ie).ok()?;
+    Some(CauseValue::from_value(*ie.get(4)?))
+}
+
+/// The IEs that are kept as octets because they have fewer than the table of the IE types
+/// says (§7.7.7), or none (§7.7.8). The check of the table calls the first incorrect, and
+/// says nothing of an empty IE that is not mandatory.
+#[cold]
+fn too_short_ies<'a, S: Scope<'a, P = crate::Gtpv2c>>(
+    scope: &S,
+    path: &Path<'_>,
+    context: Context,
+    found: &mut Vec<Deviation>,
+    from: usize,
+) {
+    let short_row = |ie: &RawIe| {
+        let needed = needed_octets(ie.ie_type, &ie.octets).unwrap_or(1);
+        let short = ie.octets.len() < needed && ie.has_true_length();
+        short.then(|| S::TABLE.row_of(ie.key())).flatten()
+    };
+    let raws = scope.raw();
+    if !raws.iter().any(|ie| short_row(ie).is_some()) {
+        return;
+    }
+    let mut at_path: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (at, deviation) in found.iter().enumerate().skip(from) {
+        at_path.entry(deviation.path.clone()).or_default().push(at);
+    }
+    let positions = oxirush_utils::tables::kept_positions(scope);
+    for (at, ie) in raws.iter().enumerate() {
+        let Some(row) = short_row(ie) else { continue };
+        let (key, length) = (ie.key(), ie.octets.len());
+        let empty = needed_octets(ie.ie_type, &ie.octets).is_none();
+        let here = oxirush_utils::tables::kept_path(scope, &positions, at, path);
+        // The path of a mandatory IE has no position
+        let alone = Path::Row {
+            parent: path,
+            row: row.name,
+            nth: None,
+        };
+        let alone = format!("{alone}");
+        let told_here = at_path.get(&here).map_or(&[][..], |told| told);
+        let told_alone = at_path.get(&alone).map_or(&[][..], |told| told);
+        let kind = |at: &usize| &found[*at].kind;
+        let mut told = told_here.iter().chain(told_alone);
+        if let Some(&told) = told.find(|at| incorrect(kind(at))) {
+            let told = &mut found[told];
+            told.kind = DeviationKind::FixedLength { ie: key, length };
+            told.clause = "7.7.7";
+            told.cause = told.cause.and(Some(CauseValue::InvalidLength));
+            continue;
+        }
+        let repeated = |at: &usize| matches!(kind(at), DeviationKind::Repeated { .. });
+        let null = |at: &usize| matches!(kind(at), DeviationKind::NullLength { .. });
+        if told_here.iter().any(repeated) || told_alone.iter().any(null) {
+            continue;
+        }
+        let presence = oxirush_utils::tables::presence(row, context);
+        let needed = matches!(presence, Presence::Mandatory | Presence::Conditional);
+        let (clause, kind, cause) = match empty {
+            true => (
+                "7.7.8",
+                DeviationKind::NullLength { ie: key },
+                context.cause(false),
+            ),
+            false => (
+                "7.7.7",
+                DeviationKind::FixedLength { ie: key, length },
+                context.too_short(),
+            ),
+        };
+        let mut deviation = Deviation::new(&here, clause, kind);
+        deviation.cause = cause.filter(|_| needed);
+        found.push(deviation);
+    }
+}
+
 /// The deviation of a value that does not encode, if there is one.
 pub(crate) fn refused(
     path: &Path<'_>,
@@ -445,6 +588,16 @@ fn incorrect(kind: &DeviationKind) -> bool {
 /// The number of octets that an IE of this type has at least (Table 8.1-1).
 fn fixed_octets(ie_type: u16) -> Option<u16> {
     ie_type_info(ie_type)?.fixed
+}
+
+/// The number of octets that this IE has at least. An F-TEID has 9, 21 or 25: its flags say
+/// which (§8.22).
+fn needed_octets(ie_type: u16, octets: &[u8]) -> Option<usize> {
+    match (ie_type, octets.first().map(|flags| flags >> 6)) {
+        (87, Some(0b11)) => Some(25),
+        (87, Some(0b01)) => Some(21),
+        _ => fixed_octets(ie_type).map(usize::from),
+    }
 }
 
 /// The IE types that every rejection can have beside the Cause (§6.1.1): PCO, Recovery,
@@ -607,9 +760,7 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         }
     }
 
-    /// An IE that is kept as octets because it has fewer than its fixed number (§7.7.7). The
-    /// check of the table calls it incorrect, and says nothing of an empty one that is not
-    /// mandatory.
+    #[inline]
     fn check_scope_more<'a, S: oxirush_utils::tables::Scope<'a, P = Self>>(
         scope: &S,
         path: &Path<'_>,
@@ -617,51 +768,11 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         found: &mut Vec<Deviation>,
         from: usize,
     ) {
-        let raws = scope.raw();
-        let short_row = |ie: &RawIe| {
-            let fixed = usize::from(fixed_octets(ie.ie_type)?);
-            let short = ie.octets.len() < fixed && ie.has_true_length();
-            short.then(|| S::TABLE.row_of(ie.key())).flatten()
-        };
-        if !raws.iter().any(|ie| short_row(ie).is_some()) {
-            return;
+        if found.len() > from {
+            forgive_missing(scope, path, found, from);
         }
-        let positions = oxirush_utils::tables::kept_positions(scope);
-        for (at, ie) in raws.iter().enumerate() {
-            let Some(row) = short_row(ie) else { continue };
-            let (key, length) = (ie.key(), ie.octets.len());
-            let kind = DeviationKind::FixedLength { ie: key, length };
-            let here = oxirush_utils::tables::kept_path(scope, &positions, at, path);
-            // The path of a mandatory IE has no position
-            let alone = Path::Row {
-                parent: path,
-                row: row.name,
-                nth: None,
-            };
-            let alone = format!("{alone}");
-            let mut told = found[from..]
-                .iter_mut()
-                .filter(|deviation| deviation.path == here || deviation.path == alone);
-            if let Some(told) = told.find(|deviation| incorrect(&deviation.kind)) {
-                told.kind = kind;
-                told.clause = "7.7.7";
-                told.cause = told.cause.and(Some(CauseValue::InvalidLength));
-                continue;
-            }
-            let mut told = found[from..].iter();
-            if told.any(|deviation| {
-                deviation.path == here && matches!(deviation.kind, DeviationKind::Repeated { .. })
-                    || deviation.path == alone
-                        && matches!(deviation.kind, DeviationKind::NullLength { .. })
-            }) {
-                continue;
-            }
-            let mut deviation = Deviation::new(&here, "7.7.7", kind);
-            let presence = oxirush_utils::tables::presence(row, context);
-            if matches!(presence, Presence::Mandatory | Presence::Conditional) {
-                deviation.cause = context.too_short();
-            }
-            found.push(deviation);
+        if !scope.raw().is_empty() {
+            too_short_ies(scope, path, context, found, from);
         }
     }
 

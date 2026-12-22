@@ -164,6 +164,15 @@ fn an_ie_shorter_than_its_fixed_octets_is_answered_with_invalid_length() {
     // Its conditional Indication decodes with 1 octet, and has 2
     let expected = (short((77, 0), 1), "7.7.7", invalid);
     assert_eq!(found(32, "4d00010080", "/Indication Flags"), expected);
+    // Its mandatory Sender F-TEID ends in its TEID, and has 9 octets at least
+    let expected = (short((87, 0), 2), "7.7.7", invalid);
+    let name = "/Sender F-TEID for Control Plane";
+    assert_eq!(found(32, "570002008a00", name), expected);
+    // It says that it has an IPv6 address, and has 4 octets for it. Then no address at all
+    let expected = (short((87, 0), 9), "7.7.7", invalid);
+    assert_eq!(found(32, "570009004a000000010a000001", name), expected);
+    let expected = (short((87, 0), 5), "7.7.7", invalid);
+    assert_eq!(found(32, "570005000a00000001", name), expected);
     // Its mandatory RAT Type is empty, and has 1 octet
     let null = DeviationKind::NullLength { ie: (82, 0) };
     assert_eq!(found(32, "52000000", "/RAT Type"), (null, "7.7.7", invalid));
@@ -183,13 +192,28 @@ fn an_ie_shorter_than_its_fixed_octets_is_answered_with_invalid_length() {
 #[test]
 fn an_ie_with_a_wrong_value_is_answered_with_mandatory_ie_incorrect() {
     let incorrect = Some(CauseValue::MandatoryIeIncorrect);
-    // A Create Session Request whose Sender F-TEID, which has no fixed number of octets,
-    // ends in its TEID
-    let kind = DeviationKind::MandatoryIncorrect { ie: (87, 0) };
+    // The flags of the Sender F-TEID of a Create Session Request say that it has no address
     let name = "/Sender F-TEID for Control Plane";
-    assert_eq!(found(32, "570002008a00", name), (kind, "7.7.8", incorrect));
+    let rule = DeviationKind::Rule("missing address: expected an IPv4 or IPv6 address");
+    let fteid = "570009000a000000010a000001";
+    assert_eq!(found(32, fteid, name), (rule, "8.22", incorrect));
+    // Its RAT Type is a reserved value. So is its PDN Type, which is conditional-optional
+    let reserved = |value| DeviationKind::ReservedValue { value };
+    let expected = (reserved(0), "8.17", incorrect);
+    assert_eq!(found(32, "5200010000", "/RAT Type"), expected);
+    let expected = (reserved(6), "8.34", None);
+    assert_eq!(found(32, "6300010006", "/PDN Type"), expected);
+    // Its IMSI has no digit
+    let rule = DeviationKind::Rule("invalid value: expected 1 to 15 digits");
+    assert_eq!(found(32, "01000200ffff", "/IMSI"), (rule, "8.3", incorrect));
     // Its APN is empty
     let null = DeviationKind::NullLength { ie: (71, 0) };
     let name = "/Access Point Name (APN)";
     assert_eq!(found(32, "47000000", name), (null, "7.7.8", incorrect));
+    // Its IMSI and its PCO are empty: the first is conditional
+    let null = |ie| DeviationKind::NullLength { ie };
+    let expected = (null((1, 0)), "7.7.8", incorrect);
+    assert_eq!(found(32, "01000000", "/IMSI"), expected);
+    let name = "/Protocol Configuration Options (PCO)";
+    assert_eq!(found(32, "4e000000", name).0, null((78, 0)));
 }

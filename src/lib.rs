@@ -167,7 +167,9 @@ impl oxirush_utils::tables::Protocol for Gtpv2c {
 
     #[inline]
     fn placeable((ie_type, octet): (u16, u8), content: &[u8]) -> bool {
-        !content.is_empty() && octet <= 0x0f && ie_type != 255
+        // A UE Usage Type (187) of no octets says that the subscriber has none (Table 7.3.9-1)
+        let empty = content.is_empty() && ie_type != 187;
+        !empty && octet <= 0x0f && ie_type != 255
     }
 }
 

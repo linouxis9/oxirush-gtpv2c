@@ -108,6 +108,13 @@ impl Header {
         if let Some((field, value)) = self.overflow() {
             return Err(crate::Error::HeaderField { field, value });
         }
+        if self.priority.is_some() && self.teid.is_none() {
+            return Err(crate::Error::Inconsistent {
+                ie: "header",
+                field: "Message Priority",
+                clause: "5.5.1",
+            });
+        }
         // The octets after the first four: the TEID and the sequence number with them.
         let counted = self.encoded_len() - 4 + body;
         let length = match self.length {
@@ -120,7 +127,7 @@ impl Header {
         let flags = (self.version << 5)
             | u8::from(piggybacked || self.piggybacked) << 4
             | u8::from(self.teid.is_some()) << 3
-            | u8::from(self.priority.is_some() && self.teid.is_some()) << 2
+            | u8::from(self.priority.is_some()) << 2
             | self.spare;
         out[0] = flags;
         out[1] = message_type;
