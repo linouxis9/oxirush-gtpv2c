@@ -131,10 +131,6 @@ pub use values_hand::{Cause, FqCsid, IntegerNumber, IpAddress, NodeId, Offending
 
 pub use oxirush_utils::identity;
 
-/// JSON trees, from oxirush-utils: [`tree::Value`], and the macro `tree!` that creates
-/// one.
-///
-/// [`paths`] reads and edits the tree of a message.
 #[cfg(feature = "tree")]
 #[cfg_attr(docsrs, doc(cfg(feature = "tree")))]
 pub use oxirush_utils::tree;
