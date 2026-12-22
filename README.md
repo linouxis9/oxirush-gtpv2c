@@ -195,12 +195,20 @@ use oxirush_gtpv2c::*;
 
 /// The answer of an SGW to a datagram, or `None` if there is none.
 fn answer(datagram: &[u8]) -> Option<OwnedMessage> {
+    // A later version of GTP gets a Version Not Supported Indication
+    if datagram.first()? >> 5 > 2 {
+        return Some(Message::path(0, VersionNotSupportedIndication::default()));
+    }
     let message = match Message::decode(datagram) {
         Ok(message) => message,
         Err(error) => {
             // A Create Session Request (type 32) that does not decode gets a Cause too
             let cause = error.answer()?;
-            let Error::Ies { header, message_type: 32, .. } = error else { return None };
+            let (Error::Ies { header, message_type: 32, .. }
+            | Error::MessageLength { header, message_type: 32, .. }) = error
+            else {
+                return None;
+            };
             let rejection = CreateSessionResponse::rejected(cause);
             return Some(Message::tunnel(0, header.sequence, rejection));
         }
@@ -223,7 +231,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mme = UdpSocket::bind("127.0.0.1:0")?;
     let echo = Message::path(1, EchoRequest::new(5)).encode()?;
     let request = Message::tunnel(0, 2, CreateSessionRequest::default()).encode()?;
-    for datagram in [&echo[..], b"hello", &request] {
+    for datagram in [&echo[..], b"GTP", &request] {
         mme.send_to(datagram, sgw.local_addr()?)?;
     }
 
