@@ -11,6 +11,7 @@
 | `names.rs` | A program can name every type of a message without oxirush-utils |
 | `check.rs`, `cause.rs` | What `check()` reports, and the Cause of the answer |
 | `values.rs`, `uli.rs` | Values and their edge cases |
+| `allocation.rs` | `encode_into` with a buffer that has room, and `check` of a message without a deviation, allocate nothing |
 | `differential.rs` | Values that the crate and Wireshark read differently, with the clause that decides |
 | `wireshark.rs` | Writes what the crate reads, for the comparison below |
 

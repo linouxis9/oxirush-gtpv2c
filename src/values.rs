@@ -402,6 +402,23 @@ fn is_number(text: &str, least: usize, most: Option<usize>) -> bool {
     fits && text.bytes().all(|digit| digit.is_ascii_digit())
 }
 
+/// The same for the digits of an IE, two in each octet, the first one in the low bits. After an
+/// odd number of digits, the last octet has 15 in its high bits.
+fn is_tbcd_number(octets: &[u8], least: usize, most: Option<usize>) -> bool {
+    let Some((last, others)) = octets.split_last() else {
+        return least == 0;
+    };
+    let odd = last >> 4 == 0xf;
+    let digits = octets.len() * 2 - usize::from(odd);
+    digits >= least
+        && most.is_none_or(|most| digits <= most)
+        && others
+            .iter()
+            .all(|octet| octet & 0xf <= 9 && octet >> 4 <= 9)
+        && last & 0xf <= 9
+        && (odd || last >> 4 <= 9)
+}
+
 /// A value that is a name or digits. Its tree is the text, or `{"FQDN": "00"}` for octets
 /// that are not valid. `{"octets": ...}` is something else: an IE that is kept as octets.
 macro_rules! named_octets {
@@ -520,7 +537,7 @@ macro_rules! named_octets {
         oxirush_utils::fields::Field::check(&oxirush_utils::fields::Fqdn(Octets::borrowed(&$self.0)), $path, $clause, $found)
     };
     (@check digits($least:literal, $most:expr) $expected:literal $self:ident $path:ident $found:ident $clause:literal) => {
-        if !$self.text().is_some_and(|text| is_number(&text, $least, $most)) {
+        if !is_tbcd_number(&$self.0, $least, $most) {
             let rule = concat!("invalid value: expected ", $expected);
             $found.push(Deviation::new($path, $clause, DeviationKind::Rule(rule)));
         }
@@ -673,3 +690,30 @@ impl Ambr {
 }
 
 include!("values_octets.rs");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_octets_and_the_text_of_a_number_are_judged_alike() {
+        let judge = |octets: &[u8]| {
+            for (least, most) in [(1, Some(3)), (1, None), (3, Some(4))] {
+                let text = oxirush_utils::fields::Digits(Octets::borrowed(octets)).digits();
+                assert_eq!(
+                    is_tbcd_number(octets, least, most),
+                    text.is_some_and(|text| is_number(&text, least, most)),
+                    "{octets:02x?} as {least} to {most:?} digits"
+                );
+            }
+        };
+        judge(&[]);
+        for first in 0..=0xff {
+            judge(&[first]);
+            for second in 0..=0xff {
+                judge(&[first, second]);
+                judge(&[0x21, first, second]);
+            }
+        }
+    }
+}
