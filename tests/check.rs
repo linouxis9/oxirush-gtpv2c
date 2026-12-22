@@ -149,7 +149,7 @@ fn the_deviation_to_answer_comes_first() {
     );
 }
 
-/// The receiver does not evaluate the spare bits of octet 4 (§8.2.1): an IE that has them is
+/// The receiver does not evaluate the spare bits of octet 4 (§8.1): an IE that has them is
 /// there.
 #[test]
 fn an_ie_with_spare_bits_is_not_missing() {
@@ -181,6 +181,24 @@ fn an_ie_with_spare_bits_is_not_missing() {
         [(93, 0)]
     );
     assert_eq!(missing("484300080000000100000100"), [(2, 0), (93, 0)]);
+}
+
+/// An IE with spare bits in its header has its value, in its field. The message encodes to the
+/// same octets, also through its tree.
+#[test]
+fn an_ie_with_spare_bits_is_decoded() {
+    // Echo Request with a Recovery whose octet 4 is 0x20
+    let octets = hex::decode("40010009000001000300012005").unwrap();
+    let message = Message::decode(&octets).unwrap();
+    assert_eq!(message.as_echo_request().unwrap().recovery().unwrap(), 5);
+    assert_eq!(message.encode().unwrap(), octets);
+    let found = message.check();
+    assert_eq!(kinds(found), [DeviationKind::SpareBits]);
+    #[cfg(feature = "tree")]
+    {
+        let again = Message::from_tree(&message.to_tree()).unwrap();
+        assert_eq!(again.encode().unwrap(), octets);
+    }
 }
 
 /// A UE Usage Type of no octets says that the subscriber has none (Table 7.3.9-1, NOTE 1).

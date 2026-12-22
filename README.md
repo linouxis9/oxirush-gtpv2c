@@ -316,8 +316,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   choose the sequence numbers and the TEIDs.
 - Most IE types are kept as octets, such as the GUTI and the F-Container. Their
   documentation says so.
-- An IE whose header has spare bits is kept as octets too. Its method says that
-  it is missing.
 - The crate was tested with messages of one core, Open5GS v2.8.0, and with the
   test messages of go-gtp. No AMF or MME has received its N26 messages yet.
 

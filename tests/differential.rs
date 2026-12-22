@@ -156,9 +156,8 @@ fn a_cause_of_neither_two_nor_six_octets_is_told() {
 }
 
 /// §8.2.1 has the receiver ignore the spare bits of octet 4 of an IE header; §7.7.9 has it
-/// discard an IE of an instance that its table does not have. The crate keeps an IE whose
-/// spare bits are set as octets out of its row, and told its spare bits alone, also of an
-/// instance that the table does not have; Wireshark dissects it as its instance.
+/// discard an IE of an instance that its table does not have. The spare bits are reported
+/// only for an instance that the table has.
 #[test]
 fn an_instance_of_no_row_is_unexpected_whatever_its_spare_bits() {
     // A Context Acknowledge of go-gtp's vectors, its first Bearer Context of octet 4

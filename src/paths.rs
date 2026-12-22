@@ -25,6 +25,9 @@
 //! `{"octets": "...", "Instance": 0}`. Its name is the one of its type. It is the number if
 //! the type is unknown, or if an IE of another type has this name in the table.
 //!
+//! An IE with spare bits in its header has this form too, with `"Spare"`. A grouped IE has
+//! `"Spare"` beside its IEs instead.
+//!
 //! A value with spare bits is an object, such as `{"value": 5, "Spare": 1}` instead of `5`.
 //! A path can name these members in both cases.
 //!
@@ -34,6 +37,7 @@
 
 use alloc::vec::Vec;
 
+use oxirush_utils::tables::SpareMember;
 use oxirush_utils::tree::{self, Members, Reading, Refused, Takes, Value};
 
 use crate::Gtpv2c;
@@ -45,9 +49,9 @@ use crate::table::Row;
 fn raw_tree(ie: &RawIe) -> Value {
     let mut members = Members::new();
     members.put("octets", tree::octets(&ie.octets));
-    members.put("Instance", tree::unsigned((ie.instance & 0x0f).into()));
-    if ie.instance > 0x0f {
-        members.put("Spare", tree::unsigned((ie.instance >> 4).into()));
+    members.put("Instance", tree::unsigned(ie.instance.into()));
+    if ie.spare != 0 {
+        members.put("Spare", tree::unsigned(ie.spare.into()));
     }
     members.put_optional(
         "length",
@@ -74,7 +78,8 @@ fn read_raw<'a>(
     })?;
     Ok(RawIe {
         ie_type,
-        instance: (spare.unwrap_or(0) as u8) << 4 | instance.unwrap_or(0) as u8,
+        instance: instance.map_or(row_instance, |instance| instance as u8),
+        spare: spare.unwrap_or(0) as u8,
         length: length.map(|length| length as u16),
         octets: octets.into(),
     })
@@ -97,6 +102,12 @@ impl oxirush_utils::tables::TreeProtocol for Gtpv2c {
     const KEPT: &'static Takes = &KEPT;
     // Senders do not all use the order of the tables. A tree keeps the order of the message.
     const WIRE_ORDER: bool = true;
+    const SPARE: Option<SpareMember<Self>> = Some(SpareMember {
+        name: "Spare",
+        max: 15,
+        bits: |(_, octet)| (octet >> 4).into(),
+        with: |(ie_type, octet), bits| (ie_type, octet | (bits as u8) << 4),
+    });
 
     fn raw_tree(ie: &RawIe) -> Value {
         raw_tree(ie)

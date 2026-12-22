@@ -35,7 +35,7 @@ pub type IeFault = oxirush_utils::tables::IeFault<(u16, u8)>;
 /// - its type or its instance is not in the table of the message;
 /// - it is repeated;
 /// - it does not decode, or its length is 0;
-/// - its spare bits are set.
+/// - it is a Private Extension.
 ///
 /// `Debug` prints the number of octets, not the octets, of an IE that can hold a key or a
 /// password, and of an unknown IE.
@@ -43,8 +43,10 @@ pub type IeFault = oxirush_utils::tables::IeFault<(u16, u8)>;
 pub struct RawIe<'a> {
     /// The IE type.
     pub ie_type: u16,
-    /// Octet 4 of the IE: the instance in bits 4 to 1, and spare bits.
+    /// The instance.
     pub instance: u8,
+    /// The spare bits beside the instance.
+    pub spare: u8,
     /// A false Length to encode, for tests. A decoded IE has `None`.
     pub length: Option<u16>,
     /// The content of the IE, without its header.
@@ -57,6 +59,7 @@ impl oxirush_utils::fields::IntoOwned for RawIe<'_> {
         RawIe {
             ie_type: self.ie_type,
             instance: self.instance,
+            spare: self.spare,
             length: self.length,
             octets: self.octets.into_owned(),
         }
@@ -79,6 +82,7 @@ impl core::fmt::Debug for RawIe<'_> {
         debug
             .field("ie_type", &self.ie_type)
             .field("instance", &self.instance)
+            .field("spare", &self.spare)
             .field("length", &self.length);
         match can_hold_secret(self.ie_type) {
             true => debug.field("octets", &format_args!("{} octets", self.octets.len())),
@@ -94,6 +98,7 @@ impl<'a> RawIe<'a> {
         Self {
             ie_type,
             instance,
+            spare: 0,
             length: None,
             octets: octets.into(),
         }
@@ -116,13 +121,11 @@ impl<'a> oxirush_utils::tables::Raw<'a> for RawIe<'a> {
     type Key = (u16, u8);
     type Error = Error;
 
-    fn new_with<'i, M: MakeOctets<'i, 'a>>(
-        (ie_type, instance): (u16, u8),
-        content: &'i [u8],
-    ) -> Self {
+    fn new_with<'i, M: MakeOctets<'i, 'a>>((ie_type, octet): (u16, u8), content: &'i [u8]) -> Self {
         Self {
             ie_type,
-            instance,
+            instance: octet & 0x0f,
+            spare: octet >> 4,
             length: None,
             octets: M::octets(content),
         }
@@ -134,11 +137,23 @@ impl<'a> oxirush_utils::tables::Raw<'a> for RawIe<'a> {
     }
 
     #[inline]
+    fn header_key(&self) -> (u16, u8) {
+        (self.ie_type, self.spare << 4 | self.instance)
+    }
+
+    #[inline]
     fn content(&self) -> &[u8] {
         &self.octets
     }
 
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        for (field, value) in [("Instance", self.instance), ("Spare", self.spare)] {
+            if value > 0x0f {
+                let value = value.into();
+                return Err(Error::HeaderField { field, value });
+            }
+        }
+        let (ie_type, octet) = self.header_key();
         let start = out.len();
         out.resize(start + 4, 0);
         out.extend_from_slice(&self.octets);
@@ -146,10 +161,10 @@ impl<'a> oxirush_utils::tables::Raw<'a> for RawIe<'a> {
         match self.length {
             Some(length) => {
                 ie[1..3].copy_from_slice(&length.to_be_bytes());
-                (ie[0], ie[3]) = (octet_of(self.ie_type)?, self.instance);
+                (ie[0], ie[3]) = (octet_of(ie_type)?, octet);
                 Ok(())
             }
-            None => write_header(self.key(), ie),
+            None => write_header((ie_type, octet), ie),
         }
     }
 
@@ -180,7 +195,7 @@ fn octet_of(ie_type: u16) -> Result<u8, Error> {
 
 /// Writes the four octets of the header of an IE.
 #[inline]
-pub(crate) fn write_header((ie_type, instance): (u16, u8), ie: &mut [u8]) -> Result<(), Error> {
+pub(crate) fn write_header((ie_type, octet): (u16, u8), ie: &mut [u8]) -> Result<(), Error> {
     let content = ie.len() - 4;
     ie[0] = octet_of(ie_type)?;
     let length = u16::try_from(content).map_err(|_| Error::TooLong {
@@ -188,6 +203,6 @@ pub(crate) fn write_header((ie_type, instance): (u16, u8), ie: &mut [u8]) -> Res
         length: content,
     })?;
     ie[1..3].copy_from_slice(&length.to_be_bytes());
-    ie[3] = instance;
+    ie[3] = octet;
     Ok(())
 }
