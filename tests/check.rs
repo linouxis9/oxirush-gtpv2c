@@ -36,11 +36,11 @@ fn kinds(found: Vec<Deviation>) -> Vec<DeviationKind> {
 fn an_initial_message_is_no_rejection() {
     let request = DeleteBearerRequest::default()
         .with_linked_eps_bearer_id(Ebi::new(5))
-        .with_cause(CauseValue::S1uPathFailure.into());
+        .with_cause(CauseValue::S1uPathFailure);
     let found = Message::tunnel(1, 1, request).check();
     assert!(found.is_empty(), "{found:?}");
     // And its mandatory IEs are mandatory
-    let restart = PgwRestartNotification::default().with_cause(CauseValue::S1uPathFailure.into());
+    let restart = PgwRestartNotification::default().with_cause(CauseValue::S1uPathFailure);
     let found = kinds(Message::tunnel(1, 1, restart).check());
     let missing = |kind: &DeviationKind| matches!(kind, DeviationKind::MandatoryMissing { .. });
     assert_eq!(found.iter().filter(|kind| missing(kind)).count(), 2);
@@ -65,7 +65,7 @@ fn a_rejected_bearer_context_needs_only_its_cause() {
         ..Default::default()
     };
     let check = |bearer| {
-        let response = ModifyBearerResponse::new(CauseValue::RequestAcceptedPartially.into());
+        let response = ModifyBearerResponse::new(CauseValue::RequestAcceptedPartially);
         let response = response.with_bearer_contexts_modified(bearer);
         kinds(Message::tunnel(1, 1, response).check())
     };

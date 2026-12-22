@@ -622,7 +622,7 @@ const WITH_TABLE: [(&str, u16); 11] = [
 
 /// Whether a response with a rejection Cause may have the IEs of a row.
 fn with_rejection(table: &str, row: &Row) -> bool {
-    let ie_type = row.ie_type.0;
+    let ie_type = row.key.0;
     ie_type == 2
         || WITH_REJECTION.contains(&ie_type)
         || WITH_TABLE
@@ -640,7 +640,7 @@ fn mandatory(row: &Row, context: Context) -> usize {
         .filter(|role| role.presence == Presence::Mandatory)
         .count();
     match context.rejected {
-        Some(_) => needed.min(usize::from(row.ie_type.0 == 2)),
+        Some(_) => needed.min(usize::from(row.key.0 == 2)),
         None => needed,
     }
 }
@@ -744,7 +744,7 @@ impl oxirush_utils::tables::Checking for crate::Gtpv2c {
         found: &mut Vec<Deviation>,
         from: usize,
     ) {
-        let key = row.ie_type;
+        let key = row.key;
         let fixed = T::FIXED.or_else(|| fixed_octets(T::IE_TYPE));
         if let Some(fixed) = fixed {
             let length = value.encoded_len();

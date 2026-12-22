@@ -22,7 +22,11 @@ use alloc::vec::Vec;
 use crate::Error;
 use oxirush_utils::fields::{MakeOctets, Octets};
 
-pub use oxirush_utils::tables::{Codec, IeFault, IeType};
+pub use oxirush_utils::tables::{Codec, IeType};
+
+/// The error of octets that are not a list of IEs. The key of an IE is its type and its
+/// instance.
+pub type IeFault = oxirush_utils::tables::IeFault<(u16, u8)>;
 
 /// An IE that is kept as octets.
 ///

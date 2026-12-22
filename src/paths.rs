@@ -56,7 +56,11 @@ fn raw_tree(ie: &RawIe) -> Value {
     members.finish()
 }
 
-fn read_raw<'a>(ie_type: u16, value: &Value, reading: &mut Reading) -> Result<RawIe<'a>, Refused> {
+fn read_raw<'a>(
+    (ie_type, row_instance): (u16, u8),
+    value: &Value,
+    reading: &mut Reading,
+) -> Result<RawIe<'a>, Refused> {
     let read = reading.members(value, &["octets", "Instance", "Spare", "length"])?;
     let octets = reading.member(&read, "octets", |value, reading| reading.octets(value))?;
     let instance = reading.optional(&read, "Instance", |value, reading| {
@@ -99,11 +103,11 @@ impl oxirush_utils::tables::TreeProtocol for Gtpv2c {
     }
 
     fn read_raw<'a>(
-        ie_type: u16,
+        key: (u16, u8),
         value: &Value,
         reading: &mut Reading,
     ) -> Result<RawIe<'a>, Refused> {
-        read_raw(ie_type, value, reading)
+        read_raw(key, value, reading)
     }
 }
 

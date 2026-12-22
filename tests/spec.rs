@@ -393,10 +393,10 @@ fn tables() {
             }
             let role = &row.roles[0];
             let presence = presence_of(&expected.presences);
-            if row.ie_type != expected.key {
+            if row.key != expected.key {
                 problems.push(format!(
                     "Table {number} {}: {:?}, and the document {:?}",
-                    row.name, row.ie_type, expected.key
+                    row.name, row.key, expected.key
                 ));
             }
             if role.presence != presence {

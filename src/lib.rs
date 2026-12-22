@@ -209,8 +209,6 @@ pub enum Error {
         message_type: u8,
         /// The IE and what is wrong with it.
         fault: IeFault,
-        /// The instance of the IE, or `None` if its header is not complete.
-        instance: Option<u8>,
     },
     /// The content of an IE is too long to encode.
     TooLong {
@@ -287,8 +285,11 @@ impl Error {
                 ..
             } if header.version != 2 || !message::answered(*message_type) => None,
             Self::Ies {
-                fault: IeFault::Length { ie_type, .. },
-                instance: Some(instance),
+                fault:
+                    IeFault::Length {
+                        key: (ie_type, instance),
+                        ..
+                    },
                 ..
             } => {
                 let ie = OffendingIe::new(u8::try_from(*ie_type).ok()?, *instance);

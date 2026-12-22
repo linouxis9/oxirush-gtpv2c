@@ -131,25 +131,13 @@ pub(crate) fn next_ie<'a>(octets: &mut &'a [u8]) -> Result<((u16, u8), &'a [u8])
     let length = u16::from_be_bytes([l0, l1]);
     let Some((content, rest)) = rest.split_at_checked(length.into()) else {
         return Err(IeFault::Length {
-            ie_type: u16::from(ie_type),
+            key: (u16::from(ie_type), octet4 & 0x0f),
             length,
             available: rest.len(),
         });
     };
     *octets = rest;
     Ok(((u16::from(ie_type), octet4), content))
-}
-
-/// The instance of the IE that is longer than the rest of `octets`.
-#[cold]
-pub(crate) fn instance_of_fault(mut octets: &[u8]) -> Option<u8> {
-    while !octets.is_empty() {
-        let ie = octets;
-        if next_ie(&mut octets).is_err() {
-            return Some(ie.get(3)? & 0x0f);
-        }
-    }
-    None
 }
 
 impl<'a> Iterator for Ies<'a> {
