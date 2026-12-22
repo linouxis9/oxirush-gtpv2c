@@ -18,13 +18,14 @@
 //! Values that need code of their own: Cause (§8.4), PAA (§8.14) and FQ-CSID (§8.62).
 
 use alloc::vec::Vec;
-use core::net::{Ipv4Addr, Ipv6Addr};
+use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use crate::Error;
 use crate::check::{Deviation, DeviationKind, Path, refused};
 use crate::enums::{CauseValue, PdnTypeValue};
 use crate::ie::Codec;
-use oxirush_utils::fields::Extra;
+use oxirush_utils::fields::{Extra, Read};
+use oxirush_utils::identity::{self, Plmn};
 
 /// The IE that a [`Cause`] is about.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -430,6 +431,248 @@ impl<'a> Codec<'a> for FqCsid {
     }
 }
 
+/// IP Address (§8.9): an IPv4 or an IPv6 address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IpAddress(pub IpAddr);
+
+impl IpAddress {
+    /// Creates the IE from its address.
+    pub fn new(address: impl Into<IpAddr>) -> Self {
+        Self(address.into())
+    }
+}
+
+impl From<IpAddr> for IpAddress {
+    fn from(address: IpAddr) -> Self {
+        Self(address)
+    }
+}
+
+impl From<Ipv4Addr> for IpAddress {
+    fn from(address: Ipv4Addr) -> Self {
+        Self(address.into())
+    }
+}
+
+impl From<Ipv6Addr> for IpAddress {
+    fn from(address: Ipv6Addr) -> Self {
+        Self(address.into())
+    }
+}
+
+impl Read for IpAddress {
+    type Value<'r> = IpAddr;
+    #[inline]
+    fn read(&self) -> IpAddr {
+        self.0
+    }
+}
+
+impl<'a> Codec<'a> for IpAddress {
+    type P = crate::Gtpv2c;
+
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
+        if let Ok(address) = <[u8; 4]>::try_from(octets) {
+            return Some(Self(address.into()));
+        }
+        <[u8; 16]>::try_from(octets)
+            .ok()
+            .map(|address| Self(address.into()))
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        match self.0 {
+            IpAddr::V4(address) => out.extend_from_slice(&address.octets()),
+            IpAddr::V6(address) => out.extend_from_slice(&address.octets()),
+        }
+        Ok(())
+    }
+
+    fn encoded_len(&self) -> usize {
+        match self.0 {
+            IpAddr::V4(_) => 4,
+            IpAddr::V6(_) => 16,
+        }
+    }
+}
+
+/// PLMN ID (§8.50): a PLMN, in the encoding of TS 36.413.
+///
+/// It is not the encoding of [`Plmn`](crate::Plmn), which the other IEs have: the digits of an
+/// MNC of 3 digits have other places.
+///
+/// ```
+/// use oxirush_gtpv2c::{Plmn, PlmnId};
+///
+/// assert_eq!(PlmnId::new("310", "410")?, PlmnId([0x13, 0x40, 0x01]));
+/// assert_eq!(Plmn::new("310", "410")?, Plmn([0x13, 0x00, 0x14]));
+/// # Ok::<(), oxirush_gtpv2c::identity::Error>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlmnId(pub [u8; 3]);
+
+impl PlmnId {
+    /// Creates a PLMN from its MCC and its MNC, such as `"208"` and `"93"`.
+    ///
+    /// # Errors
+    ///
+    /// The MCC is not 3 digits, or the MNC is not 2 or 3 digits.
+    pub fn new(mcc: &str, mnc: &str) -> Result<Self, identity::Error> {
+        Plmn::new(mcc, mnc).map(Self::from)
+    }
+
+    /// Returns the PLMN, or `None` if a digit is invalid.
+    pub fn plmn(self) -> Option<Plmn> {
+        Plmn::from_ap_octets(self.0).ok()
+    }
+}
+
+impl From<Plmn> for PlmnId {
+    fn from(plmn: Plmn) -> Self {
+        Self(plmn.to_ap_octets())
+    }
+}
+
+impl<'a> Codec<'a> for PlmnId {
+    type P = crate::Gtpv2c;
+
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
+        octets.try_into().ok().map(Self)
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        out.extend_from_slice(&self.0);
+        Ok(())
+    }
+
+    fn encoded_len(&self) -> usize {
+        3
+    }
+}
+
+/// Integer Number (§8.118): a number of 1, 2 or 4 octets.
+///
+/// | IE | Octets |
+/// |----|--------|
+/// | UE Usage Type | 1 |
+/// | DL Buffering Suggested Packet Count | 1 or 2 |
+/// | Maximum Wait Time, DL Data Packets Size | 2 |
+/// | Remaining Running Service Gap Timer | 4 |
+///
+/// A `u8`, a `u16` and a `u32` convert into a number of their size:
+///
+/// ```
+/// use oxirush_gtpv2c::{ContextResponse, IntegerNumber};
+///
+/// let response = ContextResponse::default().with_ue_usage_type(7u8);
+/// assert_eq!(response.ue_usage_type()?, &IntegerNumber { value: 7, size: 1 });
+/// # Ok::<(), oxirush_gtpv2c::Error>(())
+/// ```
+///
+/// A UE Usage Type of 0 octets says that the subscriber has none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct IntegerNumber {
+    /// The number. 0 if there are no octets.
+    pub value: u32,
+    /// The number of octets, 0 to 4.
+    pub size: u8,
+}
+
+impl From<u8> for IntegerNumber {
+    fn from(value: u8) -> Self {
+        let value = value.into();
+        Self { value, size: 1 }
+    }
+}
+
+impl From<u16> for IntegerNumber {
+    fn from(value: u16) -> Self {
+        let value = value.into();
+        Self { value, size: 2 }
+    }
+}
+
+impl From<u32> for IntegerNumber {
+    fn from(value: u32) -> Self {
+        Self { value, size: 4 }
+    }
+}
+
+/// The numbers of octets of each Integer Number, by the name of its row (§8.118).
+const SIZES: [(&str, &[u8], &str); 5] = [
+    ("UE Usage Type", &[0, 1], "invalid size: expected 1 octet"),
+    (
+        "DL Buffering Suggested Packet Count",
+        &[1, 2],
+        "invalid size: expected 1 or 2 octets",
+    ),
+    ("Maximum Wait Time", &[2], "invalid size: expected 2 octets"),
+    (
+        "DL Data Packets Size",
+        &[2],
+        "invalid size: expected 2 octets",
+    ),
+    (
+        "Remaining Running Service Gap Timer",
+        &[4],
+        "invalid size: expected 4 octets",
+    ),
+];
+
+impl IntegerNumber {
+    /// Whether the number fits its octets.
+    fn fits(&self) -> Result<(), Error> {
+        let most = [0, 0xff, 0xffff, 0xff_ffff, u32::MAX];
+        let most = most.get(usize::from(self.size));
+        match most.is_some_and(|most| self.value <= *most) {
+            true => Ok(()),
+            false => Err(Error::FieldLength {
+                ie: "Integer Number",
+                field: "Integer Number Value",
+            }),
+        }
+    }
+}
+
+impl<'a> Codec<'a> for IntegerNumber {
+    type P = crate::Gtpv2c;
+
+    fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+    ) -> Option<Self> {
+        let size = u8::try_from(octets.len()).ok().filter(|size| *size <= 4)?;
+        let value = octets
+            .iter()
+            .fold(0, |value, octet| value << 8 | u32::from(*octet));
+        Some(Self { value, size })
+    }
+
+    fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        self.fits()?;
+        out.extend_from_slice(&self.value.to_be_bytes()[4 - usize::from(self.size)..]);
+        Ok(())
+    }
+
+    fn encoded_len(&self) -> usize {
+        self.size.into()
+    }
+
+    fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
+        refused(path, "8.118", self.fits(), found);
+        let Path::Row { row, .. } = path else { return };
+        let sizes = SIZES.iter().find(|(name, ..)| name == row);
+        if let Some((_, expected, rule)) = sizes
+            && !expected.contains(&self.size)
+        {
+            found.push(Deviation::new(path, "8.118", DeviationKind::Rule(rule)));
+        }
+    }
+}
+
 macro_rules! consts {
     ($($ty:ident [$($name:literal),*];)*) => {$(
         impl $ty {
@@ -448,7 +691,38 @@ macro_rules! consts {
     )*};
 }
 
+/// The items of an IE whose tree is text.
+macro_rules! text_consts {
+    ($($ty:ident $name:literal $takes:expr;)*) => {$(
+        impl $ty {
+            /// The name of its field.
+            pub(crate) const FIELDS: &'static [&'static str] = &[$name];
+            /// The members of its tree.
+            pub(crate) const MEMBERS: &'static [&'static str] = &[];
+            /// What its tree takes.
+            #[cfg(feature = "tree")]
+            pub(crate) const TAKES: &'static oxirush_utils::tree::Takes = {
+                use oxirush_utils::tree::Takes;
+                $takes
+            };
+            /// Not compared with the specification by `tests/spec.rs`.
+            #[doc(hidden)]
+            #[cfg(feature = "spec")]
+            pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;
+        }
+    )*};
+}
+
+text_consts! {
+    IpAddress "IP Address" &Takes::OneOf(&[&Takes::Ipv4, &Takes::Ipv6]);
+    PlmnId "PLMN ID" &Takes::OneOf(&[
+        &Takes::Plmn,
+        &Takes::Members(None, &[("PLMN ID", &Takes::Octets(Some(3)))]),
+    ]);
+}
+
 consts! {
+    IntegerNumber ["Integer Number Value", "length"];
     Cause ["Cause value", "PCE", "BCE", "CS", "Spare", "Offending IE", "unknown octets"];
     Paa ["PDN Type", "Spare", "IPv6 Prefix Length", "IPv6 address", "IPv4 address", "unknown octets"];
     FqCsid ["Node-ID", "PDN Connection Set Identifier (CSID)", "unknown octets"];
@@ -555,6 +829,63 @@ mod tree_form {
             .ok_or_else(|| r.mismatch(what, v))
     }
 
+    /// `"10.0.0.1"`.
+    impl Tree for IpAddress {
+        const NAME: &'static str = "IP Address";
+        fn to_tree(&self) -> Value {
+            tree::text(alloc::format!("{}", self.0))
+        }
+        fn from_tree(value: &Value, reading: &mut Reading) -> Result<Self, Refused> {
+            address(value, reading, "an IPv4 or IPv6 address").map(Self)
+        }
+    }
+
+    /// `"208-93"`, or `{"PLMN ID": "0af839"}` for a digit that is invalid.
+    impl Tree for PlmnId {
+        const NAME: &'static str = "PLMN ID";
+        fn to_tree(&self) -> Value {
+            match self.plmn().filter(|plmn| Self::from(*plmn) == *self) {
+                Some(plmn) => tree::text(alloc::format!("{plmn}")),
+                None => tree::alternative("PLMN ID", tree::octets(&self.0)),
+            }
+        }
+        fn from_tree(value: &Value, reading: &mut Reading) -> Result<Self, Refused> {
+            if value.as_object().is_none() {
+                return address::<Plmn>(value, reading, "a PLMN such as 208-93").map(Self::from);
+            }
+            let (_, octets) = reading.alternative(value, &["PLMN ID"])?;
+            reading.within("PLMN ID", octets, |value, reading| {
+                let octets = reading.octets(value)?;
+                let octets = <[u8; 3]>::try_from(&octets[..]).ok();
+                octets
+                    .map(Self)
+                    .ok_or_else(|| reading.mismatch("3 octets", value))
+            })
+        }
+    }
+
+    /// `{"Integer Number Value": 7, "length": 1}`.
+    impl Tree for IntegerNumber {
+        const NAME: &'static str = "Integer Number";
+        fn to_tree(&self) -> Value {
+            let mut m = Members::new();
+            m.put("Integer Number Value", tree::unsigned(self.value.into()));
+            m.put("length", tree::unsigned(self.size.into()));
+            m.finish()
+        }
+        fn from_tree(value: &Value, reading: &mut Reading) -> Result<Self, Refused> {
+            let read = reading.members(value, Self::FIELDS)?;
+            let number = reading.member(&read, "Integer Number Value", |v, r| {
+                r.unsigned(v, 0, u32::MAX.into())
+            })?;
+            let size = reading.member(&read, "length", |v, r| r.unsigned(v, 0, 4))?;
+            Ok(Self {
+                value: number as u32,
+                size: size as u8,
+            })
+        }
+    }
+
     /// `{"PDN Type": 3, "IPv6 Prefix Length": 64, "IPv6 address": "2001:db8::1", "IPv4 address": "10.45.0.2"}`.
     impl Tree for Paa {
         const NAME: &'static str = "PDN Address Allocation (PAA)";
@@ -652,7 +983,7 @@ mod tree_form {
     }
 }
 
-oxirush_utils::owned_as_itself!(Cause, Paa, FqCsid, Uli);
+oxirush_utils::owned_as_itself!(Cause, Paa, FqCsid, IntegerNumber, IpAddress, PlmnId, Uli);
 
 use crate::mm_context::MmContextEpsSecurityContextQuadrupletsAndQuintuplets;
 use crate::tft::{EpsBearerLevelTrafficFlowTemplate, Tad};
@@ -661,8 +992,27 @@ oxirush_utils::reads_itself!(
     Cause,
     Paa,
     FqCsid,
+    IntegerNumber,
+    PlmnId,
     Uli,
     EpsBearerLevelTrafficFlowTemplate<'a>,
     Tad<'a>,
     MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a>,
 );
+
+#[cfg(test)]
+mod tests {
+    use super::SIZES;
+    use alloc::collections::BTreeSet;
+
+    /// `check()` finds the sizes of an Integer Number by the name of its row.
+    #[test]
+    fn each_integer_number_has_its_sizes() {
+        let rows = (crate::table::MESSAGE_TYPES.iter())
+            .flat_map(|info| info.table.rows)
+            .filter(|row| row.key.0 == 187)
+            .map(|row| row.name);
+        let names = SIZES.iter().map(|(name, ..)| *name);
+        assert_eq!(names.collect::<BTreeSet<_>>(), rows.collect());
+    }
+}
