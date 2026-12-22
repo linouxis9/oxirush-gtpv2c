@@ -276,6 +276,78 @@ fn a_bearer_tft_by_its_packet_filters() {
     );
 }
 
+/// The receiver ignores a TFT of operation 0, and 7 is reserved (TS 24.008 Table 10.5.162).
+#[test]
+fn the_operation_of_a_tft() {
+    let found = |octets: &[u8]| -> Vec<DeviationKind> {
+        let tft = EpsBearerLevelTrafficFlowTemplate::decode(octets).unwrap();
+        tft.deviations().into_iter().map(|d| d.kind).collect()
+    };
+    assert_eq!(found(&[0x00]), []);
+    assert_eq!(found(&[0x01, 0x31, 0x10, 0x01, 0x30]), []);
+    assert_eq!(found(&[0xe0]), [DeviationKind::ReservedValue { value: 7 }]);
+}
+
+/// An identifier has 2 spare bits beside the direction, and 4 without it.
+#[cfg(feature = "tree")]
+#[test]
+fn the_spare_bits_of_a_packet_filter_in_a_tree() {
+    use oxirush_gtpv2c::tree::{Value, from_value};
+    let read = |operation: u8, filter: Value| {
+        let tree = tree!({"TFT operation code": operation, "Packet filters": [filter]});
+        let tft = from_value::<EpsBearerLevelTrafficFlowTemplate>(&tree)?;
+        let mut octets = Vec::new();
+        tft.encode(&mut octets).unwrap();
+        Ok::<u8, tree::Error>(octets[1])
+    };
+    let create = |spare: u8| tree!({"Packet filter identifier": 1, "Spare": spare, "Packet filter evaluation precedence": 1});
+    assert_eq!(read(1, create(3)).unwrap(), 0xc1);
+    assert!(read(1, create(4)).is_err());
+    assert_eq!(
+        read(5, tree!({"Packet filter identifier": 1, "Spare": 15})).unwrap(),
+        0xf1
+    );
+    assert!(
+        read(
+            5,
+            tree!({"Packet filter identifier": 1, "Packet filter direction": 1})
+        )
+        .is_err()
+    );
+}
+
+/// Only a header with a TEID has a message priority (§5.5.1).
+#[test]
+fn a_message_priority_needs_a_teid() {
+    let mut echo = Message::path(1, EchoRequest::new(Recovery::new(5)));
+    echo.header.priority = Some(3);
+    let found = echo.check();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path, "/header/Message Priority");
+    assert_eq!(
+        echo.encode().unwrap_err().to_string(),
+        "invalid header: Message Priority does not match its flags or other fields (TS 29.274 5.5.1)"
+    );
+}
+
+/// The number of digits of an identity (§8.3, §8.10, §8.11).
+#[test]
+fn an_identity_has_its_number_of_digits() {
+    let imsi = Imsi::new("208930000000001").unwrap();
+    assert_eq!(imsi.text().as_deref(), Some("208930000000001"));
+    assert!(Imsi::new("1").is_ok());
+    for wrong in ["", "2089300000000001", "20893000000000a"] {
+        assert!(Imsi::new(wrong).is_err(), "{wrong}");
+    }
+    assert_eq!(
+        Imsi::new("20893A").unwrap_err().to_string(),
+        "invalid IMSI: expected 1 to 15 digits, found \"20893A\""
+    );
+    assert!(Mei::new("123456789012345").is_ok() && Mei::new("1234567890123456").is_ok());
+    assert!(Mei::new("123").is_err());
+    assert!(Msisdn::new(&"3".repeat(20)).is_ok() && Msisdn::new("").is_err());
+}
+
 #[test]
 fn two_rows_of_one_key_are_one_field() {
     // Update Bearer Response: Cause, then an IP Address of instance 0, which is the

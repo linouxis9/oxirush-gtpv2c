@@ -322,7 +322,10 @@ impl<'a> Message<'a> {
         written
     }
 
-    /// Checks the message against TS 29.274 V19.6.0, and returns every deviation.
+    /// Checks the message against TS 29.274 V19.6.0, and returns what is wrong.
+    ///
+    /// The deviations that have a Cause come first, in the order in which a receiver handles
+    /// them (§7.7.1). Answer the first one, with [`Deviation::answer`].
     ///
     /// It checks:
     ///
@@ -334,16 +337,15 @@ impl<'a> Message<'a> {
     ///
     /// It does not check:
     ///
-    /// - a condition for an IE that depends on more than the message itself;
+    /// - most conditions of the conditional IEs, such as the interface or the procedure;
     /// - the content of an IE that this crate keeps as octets;
     /// - the TEIDs, the sequence numbers and the procedures.
     ///
     /// So a message without deviations can still be wrong.
     pub fn check(&self) -> Vec<Deviation> {
-        let message_type = self.body.message_type();
         let mut found = Vec::new();
         let context = Context {
-            request: answered(message_type),
+            request: self.is_answered(),
             ..Context::message()
         };
         let read = self.body.as_read(context, &mut found).map(|body| Self {
@@ -351,19 +353,27 @@ impl<'a> Message<'a> {
             body,
         });
         found.extend(read.as_ref().unwrap_or(self).check_read());
+        found.sort_by_key(Deviation::priority);
         found
+    }
+
+    /// Whether the receiver answers the message with a Cause if it is wrong. It discards a
+    /// message of another version (§7.7.2).
+    fn is_answered(&self) -> bool {
+        self.header.version == 2 && answered(self.body.message_type())
     }
 
     fn check_read(&self) -> Vec<Deviation> {
         let message_type = self.body.message_type();
-        // The rules for the IEs of a rejection are not for a Failure Indication (§6.1.1).
-        let failure = matches!(message_type, 65 | 67 | 69 | 70);
+        // An initial message can have such a Cause and rejects nothing (Table 8.4-1). The
+        // rules for the IEs of a rejection are not for a Failure Indication (§6.1.1).
+        let failure = matches!(message_type, 65 | 67 | 69) || is_initial(message_type);
         let rejection = self
             .body
             .cause()
             .filter(|cause| cause.rejects() && !failure);
         let context = Context {
-            request: answered(message_type),
+            request: self.is_answered(),
             rejected: rejection,
             ..Context::message()
         };
@@ -379,6 +389,15 @@ impl<'a> Message<'a> {
             let mut deviation = Deviation::new("/gtpv2c", "7.7.6", kind);
             deviation.cause = context.cause(true);
             found.push(deviation);
+        }
+        // The one rejection that needs another IE than the Cause (§6.1.1)
+        if let Body::UeRegistrationQueryResponse(response) = &self.body
+            && rejection.is_some()
+            && response.imsi.is_none()
+            && !response.raw.iter().any(|ie| ie.ie_type == 1)
+        {
+            let missing = DeviationKind::MandatoryMissing { ie: (1, 0) };
+            found.push(Deviation::new("/gtpv2c/IMSI", "6.1.1", missing));
         }
         self.body.check_read(context, &mut found);
         found
@@ -411,13 +430,14 @@ impl<'a> Message<'a> {
         let (wide_field, too_wide) = wide.unwrap_or_default();
         #[rustfmt::skip]
         let rules = [
-            (header.version != 2, "/header/Version", "5.5.1", Rule("invalid version: expected 2")),
+            (header.version != 2, "/header/Version", "7.7.2", DeviationKind::Version { found: header.version }),
             (wide.is_some(), wide_field, "5.5.1", Rule(too_wide)),
             (header.spare != 0, "/header/Spare", "5.5.1", DeviationKind::SpareBits),
             (header.spare_last != 0, "/header/Spare octet", "5.5.1", DeviationKind::SpareBits),
             (path && header.teid.is_some(), "/header/TEID", "5.5.1", Rule("unexpected TEID: an Echo message or a Version Not Supported Indication has none")),
             (tunnel && header.teid.is_none(), "/header/TEID", "5.5.1", Rule("missing TEID")),
-            (path && header.piggybacked, "/header/P", "5.5.1", Rule("unexpected P flag: this message cannot have it")),
+            (header.priority.is_some() && header.teid.is_none(), "/header/Message Priority", "5.5.1", Rule("unexpected message priority: a header without a TEID has none")),
+            (known && header.piggybacked && !can_carry(message_type), "/header/P", "5.5.1", Rule("unexpected P flag: only a Create Session Response and a Create Bearer Response can have it")),
         ];
         let broken = rules.into_iter().filter(|(broken, ..)| *broken);
         let mut found: Vec<Deviation> = broken

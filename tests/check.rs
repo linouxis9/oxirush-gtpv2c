@@ -1,0 +1,348 @@
+/*
+   OxiRush
+   Copyright 2026 Valentin D'Emmanuele
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+//! The rules of `check()` that need more than the table of a message: which messages reject,
+//! which IEs a rejection needs, spare bits of an IE header, and values that do not encode.
+
+use oxirush_gtpv2c::*;
+
+fn check(octets: &str) -> Vec<Deviation> {
+    Message::decode(&hex::decode(octets).unwrap())
+        .unwrap()
+        .check()
+}
+
+fn kinds(found: Vec<Deviation>) -> Vec<DeviationKind> {
+    found.into_iter().map(|deviation| deviation.kind).collect()
+}
+
+/// A Delete Bearer Request can have a Cause that rejects, such as "S1-U Path Failure" (Table
+/// 8.4-1, NOTE 8). It is a request: its other IEs are not those of a rejection.
+#[test]
+fn an_initial_message_is_no_rejection() {
+    let request = DeleteBearerRequest::default()
+        .with_linked_eps_bearer_id(Ebi::new(5))
+        .with_cause(CauseValue::S1uPathFailure.into());
+    let found = Message::tunnel(1, 1, request).check();
+    assert!(found.is_empty(), "{found:?}");
+    // And its mandatory IEs are mandatory
+    let restart = PgwRestartNotification::default().with_cause(CauseValue::S1uPathFailure.into());
+    let found = kinds(Message::tunnel(1, 1, restart).check());
+    let missing = |kind: &DeviationKind| matches!(kind, DeviationKind::MandatoryMissing { .. });
+    assert_eq!(found.iter().filter(|kind| missing(kind)).count(), 2);
+}
+
+/// The rejection of a UE Registration Query has the IMSI too (§6.1.1).
+#[test]
+fn a_rejected_ue_registration_query_has_the_imsi() {
+    let response = UeRegistrationQueryResponse::rejected(CauseValue::ImsiImeiNotKnown);
+    let found = kinds(Message::tunnel(1, 1, response.clone()).check());
+    assert_eq!(found, [DeviationKind::MandatoryMissing { ie: (1, 0) }]);
+    let response = response.with_imsi(Imsi::new("208930000000001").unwrap());
+    let found = Message::tunnel(1, 1, response).check();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// A Bearer Context whose Cause rejects needs no other IE (§6.1.1), and can have them.
+#[test]
+fn a_rejected_bearer_context_needs_only_its_cause() {
+    let bearer = |cause: CauseValue| BearerContextModifiedInModifyBearerResponse {
+        cause: Some(cause.into()),
+        ..Default::default()
+    };
+    let check = |bearer| {
+        let response = ModifyBearerResponse::new(CauseValue::RequestAcceptedPartially.into());
+        let response = response.with_bearer_contexts_modified(bearer);
+        kinds(Message::tunnel(1, 1, response).check())
+    };
+    let rejected = bearer(CauseValue::ContextNotFound);
+    assert_eq!(check(rejected.clone()), []);
+    assert_eq!(check(rejected.with_eps_bearer_id(Ebi::new(5))), []);
+    let missing = DeviationKind::MandatoryMissing { ie: (73, 0) };
+    assert_eq!(check(bearer(CauseValue::RequestAccepted)), [missing]);
+}
+
+/// A Cause that is about an IE names it (§8.4). "Invalid length" can be about the message.
+#[test]
+fn a_cause_about_an_ie_names_it() {
+    let found = |cause: CauseValue| {
+        let response = CreateSessionResponse::rejected(cause);
+        Message::tunnel(1, 1, response).check().len()
+    };
+    assert_eq!(found(CauseValue::MandatoryIeMissing), 1);
+    assert_eq!(found(CauseValue::MandatoryIeIncorrect), 1);
+    assert_eq!(found(CauseValue::ConditionalIeMissing), 1);
+    assert_eq!(found(CauseValue::InvalidLength), 0);
+}
+
+/// Only a Create Session Response and a Create Bearer Response can have the P flag (§5.5.1).
+#[test]
+fn the_p_flag_is_of_two_messages() {
+    let found = |body: Body| {
+        let mut message = Message::tunnel(1, 1, body);
+        message.header.piggybacked = true;
+        let found = message.check();
+        found.iter().any(|deviation| deviation.path == "/header/P")
+    };
+    let cause = CauseValue::NoResourcesAvailable;
+    assert!(!found(CreateSessionResponse::rejected(cause).into()));
+    assert!(!found(CreateBearerResponse::rejected(cause).into()));
+    assert!(found(DeleteSessionRequest::default().into()));
+    assert!(found(EchoRequest::default().into()));
+}
+
+/// The receiver discards a message of another version, and gives it no Cause (§7.7.2).
+#[test]
+fn another_version_has_no_cause() {
+    // Version 3 of a Create Session Request without IEs
+    let found = check("682000080000000000000100");
+    assert_eq!(
+        found[0].to_string(),
+        "invalid version: expected 2, found 3 (TS 29.274 7.7.2) at /header/Version"
+    );
+    assert!(found.iter().all(|deviation| deviation.answer().is_none()));
+    // A GTPv1 Echo Request, whose header has other fields
+    let octets = hex::decode("320100040000000000010000").unwrap();
+    assert_eq!(Message::decode(&octets).unwrap_err().answer(), None);
+}
+
+/// A receiver applies the error handling "in decreasing priority" (§7.7.1): a missing IE
+/// (§7.7.6) before an IE that is too short (§7.7.7) before a wrong value (§7.7.8).
+#[test]
+fn the_deviation_to_answer_comes_first() {
+    // A Create Session Request with an empty RAT Type, an IMSI without digits, a Sender F-TEID
+    // and one Bearer Context, but no APN
+    let found = check(concat!(
+        "482000420000000000000100",
+        "52000000",
+        "570009008a000000010a000001",
+        "01000200ffff",
+        "5d001f00",
+        "4900010005",
+        "5000160008",
+        "09",
+        "0000000000000000000000000000000000000000"
+    ));
+    let causes: Vec<_> = found.iter().map(|deviation| deviation.cause).collect();
+    assert_eq!(
+        causes,
+        [
+            Some(CauseValue::MandatoryIeMissing),
+            Some(CauseValue::InvalidLength),
+            Some(CauseValue::MandatoryIeIncorrect),
+        ],
+        "{found:#?}"
+    );
+}
+
+/// The receiver does not evaluate the spare bits of octet 4 (§8.2.1): an IE that has them is
+/// there.
+#[test]
+fn an_ie_with_spare_bits_is_not_missing() {
+    // A Delete Bearer Failure Indication without its Bearer Context, whose Cause has a spare bit,
+    // then without a Cause
+    let missing = |octets: &str| -> Vec<(u16, u8)> {
+        let missing = kinds(check(octets))
+            .into_iter()
+            .filter_map(|kind| match kind {
+                DeviationKind::MandatoryMissing { ie } => Some(ie),
+                _ => None,
+            });
+        missing.collect()
+    };
+    assert_eq!(
+        missing(
+            "4843000e00000001000001000200020010 00"
+                .replace(' ', "")
+                .as_str()
+        ),
+        [(93, 0)]
+    );
+    assert_eq!(
+        missing(
+            "4843000e000000010000010002000210 1000"
+                .replace(' ', "")
+                .as_str()
+        ),
+        [(93, 0)]
+    );
+    assert_eq!(missing("484300080000000100000100"), [(2, 0), (93, 0)]);
+}
+
+/// A UE Usage Type of no octets says that the subscriber has none (Table 7.3.9-1, NOTE 1).
+#[test]
+fn an_empty_ue_usage_type_is_a_value() {
+    let request = ContextResponse::default().with_ue_usage_type(IntegerNumber::default());
+    let octets = Message::tunnel(1, 1, request.clone()).encode().unwrap();
+    let message = Message::decode(&octets).unwrap();
+    let decoded = message.as_context_response().unwrap();
+    assert!(decoded.ue_usage_type().unwrap().octets.0.is_empty());
+    assert_eq!(*decoded, request);
+}
+
+/// `check()` reports each value that `encode()` refuses.
+#[test]
+fn a_value_that_does_not_encode_is_reported() {
+    fn refused<'a, T: Codec<'a, P = Gtpv2c>>(value: T, field: &str) {
+        let error = value.encode(&mut Vec::new()).unwrap_err().to_string();
+        assert!(error.contains(field), "{error}");
+        let found = value.deviations();
+        let texts: Vec<String> = found.iter().map(ToString::to_string).collect();
+        assert!(texts.iter().any(|text| text.contains(field)), "{texts:?}");
+    }
+    let address = std::net::Ipv4Addr::new(10, 45, 0, 2);
+    let mut paa = Paa::ipv4(address);
+    assert!(paa.deviations().is_empty());
+    paa.pdn_type = PdnTypeValue::Ipv6;
+    refused(paa, "PDN Address and Prefix");
+
+    let tac = Location::new(Plmn([0x02, 0xf8, 0x39]), 0x1_0000);
+    refused(Uli::default().with(LocationKind::Tai, tac), "TAI");
+
+    let csids = vec![1; 16];
+    refused(
+        FqCsid {
+            csids,
+            ..Default::default()
+        },
+        "Number of CSIDs",
+    );
+
+    type Context = MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>;
+    assert!(Context::default().deviations().is_empty());
+    let count = Context {
+        nas_uplink_count: 1 << 24,
+        ..Default::default()
+    };
+    refused(count, "NAS Uplink Count");
+    refused(
+        Context {
+            ksi_asme: 8,
+            ..Default::default()
+        },
+        "KSIASME",
+    );
+    let nh = Some(NextHop {
+        ncc: 8,
+        ..Default::default()
+    });
+    refused(
+        Context {
+            nh,
+            ..Default::default()
+        },
+        "NCC",
+    );
+
+    let template = |operation: u8, filter: PacketFilter<'static>, count: usize| {
+        EpsBearerLevelTrafficFlowTemplate {
+            operation,
+            filters: vec![filter; count],
+            ..Default::default()
+        }
+    };
+    let filter = PacketFilter {
+        identifier: 1,
+        direction: 3,
+        spare: 0,
+        filter: Some((16, Octets::from(&[0x30, 0x11]))),
+    };
+    assert!(template(1, filter.clone(), 1).deviations().is_empty());
+    refused(template(1, filter.clone(), 16), "Number of packet filters");
+    refused(template(5, filter.clone(), 1), "Packet filter direction");
+    let empty = PacketFilter {
+        filter: None,
+        ..filter.clone()
+    };
+    refused(template(1, empty, 1), "Packet filter contents");
+    let wide = PacketFilter {
+        identifier: 16,
+        ..filter
+    };
+    refused(template(1, wide, 1), "Packet filter identifier");
+}
+
+/// A ULI has one eNodeB ID at most (§8.21).
+#[test]
+fn a_uli_has_one_enodeb_id() {
+    let location = Location::new(Plmn([0x02, 0xf8, 0x39]), 1);
+    let uli = Uli::default().with(LocationKind::MacroEnodeB, location);
+    assert!(uli.deviations().is_empty());
+    let uli = uli.with(LocationKind::ExtendedMacroEnodeB, location);
+    let found = uli.deviations();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].clause, "8.21");
+}
+
+/// The constructors of a PAA: the IPv6 prefix has 64 bits (§8.14).
+#[test]
+fn a_paa_by_its_addresses() {
+    let (v4, v6) = ("10.45.0.2".parse().unwrap(), "2001:db8::1".parse().unwrap());
+    let encoded = |paa: Paa| {
+        let mut octets = Vec::new();
+        paa.encode(&mut octets).unwrap();
+        assert!(paa.deviations().is_empty());
+        hex::encode(octets)
+    };
+    assert_eq!(encoded(Paa::ipv4(v4)), "010a2d0002");
+    assert_eq!(
+        encoded(Paa::ipv6(v6)),
+        "024020010db8000000000000000000000001"
+    );
+    assert_eq!(
+        encoded(Paa::dual(v4, v6)),
+        "034020010db80000000000000000000000010a2d0002"
+    );
+}
+
+/// `Debug` prints no octet of an unknown message, nor of an unknown IE: both can have keys,
+/// as those of TS 29.280 have.
+#[test]
+fn the_debug_of_an_unknown_message_hides_its_octets() {
+    let octets = hex::decode("48190010000000010000010036000400a5a5a5a5").unwrap();
+    let message = Message::decode(&octets).unwrap();
+    let text = format!("{message:?}");
+    assert!(text.contains("Other(25, 8 octets)"), "{text}");
+    let ie = format!("{:?}", RawIe::new(54, 0, &octets[16..]));
+    assert!(ie.contains("4 octets") && !ie.contains("165"), "{ie}");
+}
+
+/// A message full of short, empty or unexpected IEs: `check()` gives each one its path. The
+/// time grows with their number, not with its square, which would be minutes here.
+#[test]
+fn a_message_full_of_wrong_ies_is_checked() {
+    let shapes = [
+        ("an empty RAT Type", "52000000"),
+        ("an AMBR of 1 octet", "4800010000"),
+        ("an unknown type", "f9000000"),
+        ("spare bits", "5200010006"),
+        ("an instance of no row", "5200010106"),
+        ("a Private Extension", "ff000200000a"),
+    ];
+    for (what, ie) in shapes {
+        let ie = hex::decode(ie).unwrap();
+        let count = 65_000 / ie.len();
+        let mut octets = vec![0x48, 32, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0];
+        octets.extend(ie.repeat(count));
+        let length = u16::try_from(octets.len() - 4).unwrap();
+        octets[2..4].copy_from_slice(&length.to_be_bytes());
+        let found = Message::decode(&octets).unwrap().check();
+        if what != "a Private Extension" {
+            assert!(found.len() >= count, "{what}: {}", found.len());
+        }
+    }
+}

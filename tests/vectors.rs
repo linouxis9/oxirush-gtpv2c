@@ -69,7 +69,17 @@ const EXPECTED: &[(&str, &str, &str)] = &[
     (
         "change-notification-req_test.go",
         "Normal",
+        "unexpected Macro eNodeB ID: the ULI has an Extended Macro eNodeB ID too (TS 29.274 8.21) at /gtpv2c/User Location Information (ULI)",
+    ),
+    (
+        "change-notification-req_test.go",
+        "Normal",
         "invalid RAI: the bits of its last octet are not all 1 (TS 29.274 8.21.3) at /gtpv2c/User Location Information (ULI)",
+    ),
+    (
+        "context-res_test.go",
+        "Normal",
+        "missing conditional MM Context (EPS Security Context, Quadruplets and Quintuplets) (TS 29.274 7.7.6) at /gtpv2c",
     ),
     (
         "create-bearer-res_test.go",
