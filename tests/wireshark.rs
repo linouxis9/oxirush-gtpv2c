@@ -26,8 +26,9 @@
 //!     cargo test --release --all-features --test wireshark -- --ignored
 //! ```
 
+use oxirush_gtpv2c::Message;
 use oxirush_gtpv2c::framing::{self, Ies};
-use oxirush_gtpv2c::{Form, Message, ie_type_info};
+use oxirush_gtpv2c::table::{Form, ie_type_info};
 use serde_json::{Value, json};
 use std::io::Write;
 

@@ -23,6 +23,7 @@
 
 use std::collections::BTreeMap;
 
+use oxirush_gtpv2c::table::{Form, MESSAGE_TYPES, ie_type_info};
 use oxirush_gtpv2c::*;
 
 /// The values of each IE type that the captures and the vectors have, at any depth.

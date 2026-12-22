@@ -17,7 +17,8 @@ the fixtures:
 
 `tests/spec/errata.tsv` lists where the crate differs from the text of the
 specification, and why. For a new release of the specification,
-`tests/spec/draft.py` drafts `src/registry_tables.rs`.
+`tests/spec/draft.py` drafts `src/registry_tables.rs`, `src/ie_types.rs`,
+`src/message_types.rs` and `src/values_octets.rs`.
 
 ## Fuzzing
 

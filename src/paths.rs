@@ -42,8 +42,7 @@ use oxirush_utils::tree::{self, Members, Reading, Refused, Takes, Value};
 
 use crate::Gtpv2c;
 use crate::ie::RawIe;
-use crate::registry::IeTypeInfo;
-use crate::table::Row;
+use crate::table::{IeTypeInfo, Row};
 
 /// The tree of an IE that is kept as octets.
 fn raw_tree(ie: &RawIe) -> Value {

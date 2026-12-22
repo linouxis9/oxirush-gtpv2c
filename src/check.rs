@@ -26,8 +26,7 @@ use core::fmt;
 use crate::Error;
 use crate::enums::CauseValue;
 use crate::ie::{Codec, IeType, RawIe};
-use crate::registry::ie_type_info;
-use crate::table::{Interfaces, Presence, Row, Table};
+use crate::table::{Interfaces, Presence, Row, Table, ie_type_info};
 use crate::values_hand::{Cause, OffendingIe};
 use oxirush_utils::tables::{Raw as _, Scope, TableFinding};
 

@@ -72,7 +72,7 @@ pub type OwnedRawIe = RawIe<'static>;
 /// Whether an IE of this type can hold a key or a password. Nobody knows what an unknown one
 /// holds: IE type 54 has the keys of an SRVCC request (TS 29.280, 6.5).
 pub(crate) fn can_hold_secret(ie_type: u16) -> bool {
-    crate::registry::ie_type_info(ie_type).is_none()
+    crate::table::ie_type_info(ie_type).is_none()
         || oxirush_utils::tables::holds_secret::<crate::Gtpv2c>(ie_type)
 }
 

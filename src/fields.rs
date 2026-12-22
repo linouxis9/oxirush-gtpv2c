@@ -31,9 +31,10 @@ pub(crate) use oxirush_utils::fields::*;
 #[cfg(feature = "spec")]
 #[doc(hidden)]
 pub use oxirush_utils::fields::{Bits, Layout, Member, NarrowCell};
+#[doc(hidden)]
+pub use oxirush_utils::fields::{Borrowing, Copying, IntoOwned, MakeOctets};
 pub use oxirush_utils::fields::{
-    Borrowing, Copying, Extra, IntoOwned, List, MakeOctets, OwnedRest, OwnedSecretRest, Rest,
-    SecretRest, U24, U40,
+    Extra, List, OwnedRest, OwnedSecretRest, Rest, SecretRest, U24, U40,
 };
 
 /// Writes a field of an IE. An error if its length, its number or its type does not fit.
