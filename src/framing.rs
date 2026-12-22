@@ -115,6 +115,18 @@ pub(crate) fn next_ie<'a>(octets: &mut &'a [u8]) -> Result<((u16, u8), &'a [u8])
     Ok(((u16::from(ie_type), octet4), content))
 }
 
+/// The instance of the IE that is longer than the rest of `octets`.
+#[cold]
+pub(crate) fn instance_of_fault(mut octets: &[u8]) -> Option<u8> {
+    while !octets.is_empty() {
+        let ie = octets;
+        if next_ie(&mut octets).is_err() {
+            return Some(ie.get(3)? & 0x0f);
+        }
+    }
+    None
+}
+
 impl<'a> Iterator for Ies<'a> {
     type Item = Result<IeSlice<'a>, IeFault>;
 
