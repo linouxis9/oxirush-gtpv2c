@@ -45,14 +45,14 @@ fn a_serving_network_is_built_with_the_names_of_the_crate() {
 /// by a function generic over the maker.
 #[test]
 fn a_value_is_decoded_with_either_maker() {
-    fn decode<'i, 'a, M: MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<IpAddress<'a>> {
-        IpAddress::decode_with::<M>(octets)
+    fn decode<'i, 'a, M: MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Uri<'a>> {
+        Uri::decode_with::<M>(octets)
     }
     let octets = vec![10, 0, 0, 1];
-    let borrowed = IpAddress::decode_with::<Borrowing>(&octets).unwrap();
-    let kept: OwnedIpAddress = IpAddress::decode_with::<Copying>(&octets).unwrap();
+    let borrowed = Uri::decode_with::<Borrowing>(&octets).unwrap();
+    let kept: OwnedUri = Uri::decode_with::<Copying>(&octets).unwrap();
     assert_eq!(borrowed, kept);
     assert_eq!(decode::<Copying>(&octets), Some(kept.clone()));
     drop(octets);
-    assert_eq!(kept.octets.0, [10, 0, 0, 1]);
+    assert_eq!(kept.0, [10, 0, 0, 1]);
 }

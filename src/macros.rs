@@ -63,6 +63,119 @@ macro_rules! gtpv2c_table {
     };
 }
 
+/// An IE whose value is octets for this crate: `Type "Name" "clause";`. With `, secret`,
+/// `Debug` and the errors of a tree show the number of octets only.
+macro_rules! gtpv2c_octets {
+    ($($(#[$meta:meta])* $ty:ident $name:literal $clause:literal $(, $secret:ident)?;)*) => {$(
+        $(#[$meta])*
+        #[derive(Clone, Default, PartialEq, Eq)]
+        pub struct $ty<'a>(pub oxirush_utils::fields::Octets<'a>);
+
+        impl<'a> $ty<'a> {
+            /// Creates the IE from its octets.
+            pub fn new(octets: impl Into<oxirush_utils::fields::Octets<'a>>) -> Self {
+                Self(octets.into())
+            }
+
+            #[doc = concat!("Copies the borrowed octets and returns the value as `", stringify!($ty), "<'static>`.")]
+            #[doc(alias("to_owned", "owned", "keep"))]
+            pub fn into_owned(self) -> $ty<'static> {
+                $ty(self.0.into_owned())
+            }
+
+            const SECRET: bool = {
+                let secret: &[&str] = &[$(stringify!($secret))?];
+                secret.len() == 1
+            };
+            /// The name of its field.
+            pub(crate) const FIELDS: &'static [&'static str] = &[$name];
+            /// Its tree is text.
+            pub(crate) const MEMBERS: &'static [&'static str] = &[];
+            /// What its tree takes.
+            #[cfg(feature = "tree")]
+            pub(crate) const TAKES: &'static oxirush_utils::tree::Takes = &oxirush_utils::tree::Takes::Octets(None);
+            /// Not compared with the specification by `tests/spec.rs`.
+            #[doc(hidden)]
+            #[cfg(feature = "spec")]
+            pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;
+        }
+
+        impl oxirush_utils::fields::IntoOwned for $ty<'_> {
+            type Owned = $ty<'static>;
+            fn into_owned(self) -> $ty<'static> {
+                $ty(self.0.into_owned())
+            }
+        }
+
+        oxirush_utils::fields::__pastey::paste! {
+            #[doc = concat!("[`", stringify!($ty), "`] with octets of its own, for a struct that keeps it.")]
+            pub type [<Owned $ty>] = $ty<'static>;
+        }
+
+        oxirush_utils::reads_itself!($ty<'a>);
+
+        impl<'a> From<oxirush_utils::fields::Octets<'a>> for $ty<'a> {
+            fn from(octets: oxirush_utils::fields::Octets<'a>) -> Self {
+                Self(octets)
+            }
+        }
+
+        impl<'a> From<&'a [u8]> for $ty<'a> {
+            fn from(octets: &'a [u8]) -> Self {
+                Self(octets.into())
+            }
+        }
+
+        impl From<alloc::vec::Vec<u8>> for $ty<'_> {
+            fn from(octets: alloc::vec::Vec<u8>) -> Self {
+                Self(octets.into())
+            }
+        }
+
+        impl core::fmt::Debug for $ty<'_> {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                match Self::SECRET {
+                    true => write!(f, concat!(stringify!($ty), "({} octets)"), self.0.len()),
+                    false => f.debug_tuple(stringify!($ty)).field(&self.0).finish(),
+                }
+            }
+        }
+
+        impl<'a> crate::ie::Codec<'a> for $ty<'a> {
+            type P = crate::Gtpv2c;
+            const SECRET: bool = Self::SECRET;
+
+            fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Self> {
+                Some(Self(M::octets(octets)))
+            }
+
+            fn encode(&self, out: &mut alloc::vec::Vec<u8>) -> Result<(), crate::Error> {
+                out.extend_from_slice(&self.0);
+                Ok(())
+            }
+
+            fn encoded_len(&self) -> usize {
+                self.0.len()
+            }
+        }
+
+        #[cfg(feature = "tree")]
+        impl oxirush_utils::tree::Tree for $ty<'_> {
+            const NAME: &'static str = $name;
+            fn to_tree(&self) -> oxirush_utils::tree::Value {
+                oxirush_utils::tree::octets(&self.0)
+            }
+            fn from_tree(
+                value: &oxirush_utils::tree::Value,
+                reading: &mut oxirush_utils::tree::Reading,
+            ) -> Result<Self, oxirush_utils::tree::Refused> {
+                let octets = reading.secret_if(Self::SECRET, |reading| reading.octets(value))?;
+                Ok(Self(octets.into()))
+            }
+        }
+    )*};
+}
+
 #[allow(unused_imports)]
 pub(crate) use gtpv2c_bits;
-pub(crate) use {gtpv2c_ies, gtpv2c_layout, gtpv2c_messages, gtpv2c_table};
+pub(crate) use {gtpv2c_ies, gtpv2c_layout, gtpv2c_messages, gtpv2c_octets, gtpv2c_table};

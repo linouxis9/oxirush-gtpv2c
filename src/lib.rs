@@ -126,8 +126,10 @@ pub use tft::{
 pub use uli::{Location, LocationKind, Uli};
 pub use values::*;
 // Explicit, as `fields::*` brings field kinds of the same names to the root of the crate.
-pub use values::{Fqdn, OwnedFqdn, PlmnId};
-pub use values_hand::{Cause, FqCsid, NodeId, OffendingIe, Paa};
+pub use values::{Fqdn, OwnedFqdn};
+pub use values_hand::{Cause, FqCsid, IntegerNumber, IpAddress, NodeId, OffendingIe, Paa, PlmnId};
+
+pub use oxirush_utils::identity;
 
 /// JSON trees, from oxirush-utils: [`tree::Value`], and the macro `tree!` that creates
 /// one.

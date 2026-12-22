@@ -116,7 +116,7 @@ pub fn read(message: &Message) -> u64 {
             sum += request
                 .protocol_configuration_options
                 .as_ref()
-                .map_or(0, |pco| octets(&pco.octets.0));
+                .map_or(0, |pco| octets(&pco.0));
             for bearer in &request.bearer_contexts_to_be_created {
                 sum += bearer
                     .eps_bearer_id
@@ -155,7 +155,7 @@ pub fn read(message: &Message) -> u64 {
             sum += response
                 .protocol_configuration_options
                 .as_ref()
-                .map_or(0, |pco| octets(&pco.octets.0));
+                .map_or(0, |pco| octets(&pco.0));
             for bearer in &response.bearer_contexts_created {
                 sum += bearer
                     .eps_bearer_id

@@ -208,7 +208,8 @@ fn an_empty_ue_usage_type_is_a_value() {
     let octets = Message::tunnel(1, 1, request.clone()).encode().unwrap();
     let message = Message::decode(&octets).unwrap();
     let decoded = message.as_context_response().unwrap();
-    assert!(decoded.ue_usage_type().unwrap().octets.0.is_empty());
+    let expected = IntegerNumber { value: 0, size: 0 };
+    assert_eq!(*decoded.ue_usage_type().unwrap(), expected);
     assert_eq!(*decoded, request);
 }
 
@@ -227,6 +228,22 @@ fn a_value_that_does_not_encode_is_reported() {
     assert!(paa.deviations().is_empty());
     paa.pdn_type = PdnTypeValue::Ipv6;
     refused(paa, "PDN Address and Prefix");
+
+    // The flags V4 and V6 of an F-TEID, and its addresses
+    let teid = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, address);
+    assert!(teid.deviations().is_empty());
+    let without = |v4, v6| FTeid {
+        v4,
+        v6,
+        ..teid.clone()
+    };
+    refused(without(false, false), "IPv4 address");
+    refused(without(true, true), "IPv6 address");
+    let no_address = FTeid {
+        ipv4: None,
+        ..teid.clone()
+    };
+    refused(no_address, "IPv4 address");
 
     let tac = Location::new(Plmn([0x02, 0xf8, 0x39]), 0x1_0000);
     refused(Uli::default().with(LocationKind::Tai, tac), "TAI");

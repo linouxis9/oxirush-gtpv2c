@@ -22,7 +22,7 @@ use core::net::{Ipv4Addr, Ipv6Addr};
 use crate::Octets;
 use crate::check::{Deviation, DeviationKind};
 use crate::enums::{InterfaceType, PdnTypeValue, RatTypeValue, SelectionModeValue};
-use crate::fields::{Rest, SecretRest, U24, U40};
+use crate::fields::{Rest, U24, U40};
 
 /// Nine octets of a field.
 type Octets9 = [u8; 9];

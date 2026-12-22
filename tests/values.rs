@@ -177,7 +177,7 @@ fn a_list_in_place_is_at_most_56_octets() {
 #[test]
 fn a_kept_part_is_named_by_the_crate() {
     struct Kept {
-        address: OwnedIpAddress,
+        pco: OwnedPco,
         octets: OwnedOctets,
         rest: OwnedRest,
         extra: Extra,
@@ -188,20 +188,104 @@ fn a_kept_part_is_named_by_the_crate() {
     }
     let received = vec![10, 0, 0, 1];
     let kept = Kept {
-        address: keep(IpAddress::decode(&received).unwrap()),
+        pco: keep(Pco::decode(&received).unwrap()),
         octets: keep(Octets::from(&received[..])),
         rest: keep(Rest(Octets::from(&received[..]))),
         extra: Extra::from(&received[..]),
         ebis: [Ebi::new(5)].into(),
     };
     drop(received);
-    assert_eq!(kept.address.octets.0, [10, 0, 0, 1]);
+    assert_eq!(kept.pco.0, [10, 0, 0, 1]);
     assert_eq!(
         (kept.octets.len(), kept.rest.0.len(), kept.extra.len()),
         (4, 4, 4)
     );
     assert_eq!(kept.ebis.len(), 1);
     let _: Option<OwnedSecretRest> = None;
+}
+
+/// An IP Address of 4 or 16 octets, a PLMN ID in the encoding of TS 36.413, and a number of 1,
+/// 2 or 4 octets are values, not octets.
+#[test]
+fn an_address_a_plmn_and_a_number_are_values() {
+    use core::net::{Ipv4Addr, Ipv6Addr};
+
+    fn both<'a, T: Codec<'a> + PartialEq + core::fmt::Debug>(value: T, octets: &'a str) {
+        let expected = hex::decode(octets).unwrap();
+        let mut written = Vec::new();
+        assert!(value.encode(&mut written).is_ok());
+        assert_eq!(written, expected);
+        assert_eq!(value.encoded_len(), expected.len());
+        let decoded = T::decode_with::<Copying>(&expected);
+        assert_eq!(decoded, Some(value));
+    }
+    both(IpAddress::new(Ipv4Addr::new(10, 0, 0, 1)), "0a000001");
+    let address = Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1);
+    both(IpAddress::from(address), "20010db8000000000000000000000001");
+    for octets in ["", "0a0000", "0a00000101"] {
+        assert_eq!(IpAddress::decode(&hex::decode(octets).unwrap()), None);
+    }
+
+    both(PlmnId::new("208", "93").unwrap(), "02f839");
+    both(PlmnId::new("310", "410").unwrap(), "134001");
+    let plmn = PlmnId([0x13, 0x40, 0x01]).plmn().unwrap();
+    assert_eq!(plmn, identity::Plmn::new("310", "410").unwrap());
+    assert_eq!(PlmnId([0xaa; 3]).plmn(), None);
+
+    both(IntegerNumber::from(7u8), "07");
+    both(IntegerNumber::from(300u16), "012c");
+    both(IntegerNumber::from(300u32), "0000012c");
+    both(
+        IntegerNumber {
+            value: 300,
+            size: 3,
+        },
+        "00012c",
+    );
+    assert_eq!(IntegerNumber::decode(&[0; 5]), None);
+    for wrong in [
+        IntegerNumber {
+            value: 256,
+            size: 1,
+        },
+        IntegerNumber { value: 1, size: 5 },
+    ] {
+        assert!(wrong.encode(&mut Vec::new()).is_err());
+        assert_eq!(wrong.deviations().len(), 1);
+    }
+}
+
+/// `check()` knows the size of each number that §8.118 names.
+#[test]
+fn the_size_of_a_number_is_checked() {
+    let texts = |request: ContextResponse<'static>| -> Vec<String> {
+        let message = Message::tunnel(1, 1, request);
+        let found = message.check().into_iter();
+        found
+            .map(|deviation| deviation.to_string())
+            .filter(|text| text.contains("8.118"))
+            .collect()
+    };
+    assert_eq!(
+        texts(ContextResponse::default().with_ue_usage_type(7u8)),
+        Vec::<String>::new()
+    );
+    let found = texts(ContextResponse::default().with_ue_usage_type(7u16));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("expected 1 octet"), "{found:?}");
+
+    // No row has a number of 3 octets
+    let mut rows = 0;
+    for info in MESSAGE_TYPES {
+        for row in info.table.rows.iter().filter(|row| row.key.0 == 187) {
+            let octets = message(info.message_type, &ie(187, row.key.1, &[0; 3]));
+            let found = Message::decode(&octets).unwrap().check();
+            let found = found.iter().filter(|found| found.clause == "8.118").count();
+            assert_eq!(found, 1, "{} of {}", row.name, info.table.id);
+            rows += 1;
+        }
+    }
+    assert_eq!(rows, 7);
 }
 
 /// `Debug` prints no octet of an IE that can hold a key or a password: decoded, kept as it
@@ -220,7 +304,7 @@ fn the_debug_of_an_ie_hides_a_password_and_a_key() {
         marks.iter().any(|mark| text.contains(mark))
     };
     assert!(shows(&format!("{pap:?}")));
-    assert!(shows(&format!("{:?}", RawIe::new(255, 0, &pap[..]))));
+    assert!(shows(&format!("{:?}", RawIe::new(1, 0, &pap[..]))));
 
     let values = [
         (78, shown!(Pco, &pap)),
@@ -233,6 +317,8 @@ fn the_debug_of_an_ie_hides_a_password_and_a_key() {
         (105, shown!(MmContextGsmKeyUsedCipherAndQuintuplets, &pap)),
         (106, shown!(MmContextUmtsKeyAndQuintuplets, &pap)),
         (108, shown!(MmContextUmtsKeyQuadrupletsAndQuintuplets, &pap)),
+        // Nobody but its vendor knows what it holds
+        (255, shown!(PrivateExtension, &pap)),
     ];
     for (ie_type, value) in values {
         assert!(value.contains("(23 octets)"), "IE type {ie_type}: {value}");
