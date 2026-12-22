@@ -237,7 +237,7 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     pub kasme: Key<32>,
     /// The unused authentication vectors of EPS, at most 5.
     pub quadruplets: Vec<Quadruplet<'a>>,
-    /// The unused authentication vectors of UMTS, at most 5.
+    /// The unused authentication vectors of UMTS. A sender must leave them out (§8.38).
     pub quintuplets: Vec<Quintuplet<'a>>,
     /// The DRX parameter (TS 24.008, 10.5.5.6).
     pub drx_parameter: Option<[u8; 2]>,
@@ -682,10 +682,11 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
             found.push(rule("invalid Security Mode: expected 4 (Table 8.38-1)"));
         }
-        if self.quadruplets.len() > 5 || self.quintuplets.len() > 5 {
-            found.push(rule(
-                "too many authentication vectors: expected at most 5 of each kind",
-            ));
+        if self.quadruplets.len() > 5 {
+            found.push(rule("too many Quadruplets: expected at most 5"));
+        }
+        if !self.quintuplets.is_empty() {
+            found.push(rule("unexpected Quintuplets: a sender must leave them out"));
         }
         let spare_nh = self.nh.is_some_and(|next| next.spare != 0);
         let spare_a = self.later.octet_a.is_some_and(|octet| octet > 0x07);

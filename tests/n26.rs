@@ -133,6 +133,25 @@ fn a_forward_relocation_request_without_an_mm_context() {
     assert_eq!(found[0].cause, Some(CauseValue::MandatoryIeMissing));
 }
 
+/// Quintuplets are not sent to an MME or an AMF, and at most 5 quadruplets are (§8.38).
+#[test]
+fn the_number_of_vectors_is_checked() {
+    let found = |quadruplets, quintuplets| -> Vec<String> {
+        let context = MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
+            quadruplets: vec![Quadruplet::default(); quadruplets],
+            quintuplets: vec![Quintuplet::default(); quintuplets],
+            ..Default::default()
+        };
+        let found = context.deviations();
+        found.iter().map(ToString::to_string).collect()
+    };
+    assert_eq!(found(5, 0), Vec::<String>::new());
+    let (many, wrong) = (found(6, 0), found(0, 1));
+    assert_eq!((many.len(), wrong.len()), (1, 1), "{many:?} {wrong:?}");
+    assert!(many[0].contains("Quadruplets"), "{many:?}");
+    assert!(wrong[0].contains("Quintuplets"), "{wrong:?}");
+}
+
 /// A field that is longer than its length can say, which was written with a wrong length.
 #[test]
 fn a_field_that_does_not_fit_is_an_error() {
