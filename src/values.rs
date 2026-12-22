@@ -111,6 +111,12 @@ macro_rules! gtpv2c_field {
                 Self { value, extra: crate::fields::Extra::EMPTY }
             }
         }
+
+        impl From<$t> for $ty {
+            fn from(value: $t) -> Self {
+                Self::new(value)
+            }
+        }
     )*};
 }
 
@@ -455,6 +461,30 @@ impl FTeid {
             ipv6: Some(ipv6),
             ..Self::default()
         }
+    }
+}
+
+impl ServingNetwork {
+    /// Creates the IE from its PLMN.
+    ///
+    /// ```
+    /// use oxirush_gtpv2c::{Plmn, ServingNetwork};
+    ///
+    /// let network = ServingNetwork::new(Plmn::new("208", "93")?);
+    /// assert_eq!(network.value, Plmn([0x02, 0xf8, 0x39]));
+    /// # Ok::<(), oxirush_gtpv2c::identity::Error>(())
+    /// ```
+    pub fn new(plmn: impl Into<Plmn>) -> Self {
+        Self {
+            value: plmn.into(),
+            ..Self::default()
+        }
+    }
+}
+
+impl From<Plmn> for ServingNetwork {
+    fn from(plmn: Plmn) -> Self {
+        Self::new(plmn)
     }
 }
 

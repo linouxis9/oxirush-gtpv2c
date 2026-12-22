@@ -98,13 +98,12 @@ const KINDS: [(&str, usize, &str, Option<&str>, u32); 8] = [
 /// User Location Information (ULI) (§8.21): where the UE is.
 ///
 /// ```
-/// use oxirush_gtpv2c::{Location, LocationKind, Plmn, Uli};
+/// use oxirush_gtpv2c::{LocationKind, Plmn, Uli};
 ///
-/// let plmn = Plmn([0x02, 0xf8, 0x39]); // 208-93
-/// let uli = Uli::default()
-///     .with(LocationKind::Tai, Location::new(plmn, 1))
-///     .with(LocationKind::Ecgi, Location::new(plmn, 0x101));
+/// let plmn = Plmn::new("208", "93")?;
+/// let uli = Uli::default().with_tai(plmn, 1).with_ecgi(plmn, 0x101);
 /// assert_eq!(uli.get(LocationKind::Tai).unwrap().code, 1);
+/// # Ok::<(), oxirush_gtpv2c::identity::Error>(())
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Uli {
@@ -126,6 +125,18 @@ impl Uli {
     pub fn with(mut self, kind: LocationKind, location: Location) -> Self {
         self.locations[kind as usize] = Some(location);
         self
+    }
+
+    /// Adds the tracking area of the UE: its PLMN and its TAC.
+    #[must_use]
+    pub fn with_tai(self, plmn: impl Into<PlmnId>, tac: u16) -> Self {
+        self.with(LocationKind::Tai, Location::new(plmn, tac.into()))
+    }
+
+    /// Adds the E-UTRAN cell of the UE: its PLMN and its ECI, of 28 bits.
+    #[must_use]
+    pub fn with_ecgi(self, plmn: impl Into<PlmnId>, eci: u32) -> Self {
+        self.with(LocationKind::Ecgi, Location::new(plmn, eci))
     }
 
     /// Whether each location fits its fields.

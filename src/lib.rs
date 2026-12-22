@@ -28,7 +28,7 @@
 //!
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     // An MME asks an SGW whether it is alive
-//!     let octets = Message::path(1, EchoRequest::new(Recovery::new(5))).encode()?;
+//!     let octets = Message::path(1, EchoRequest::new(5)).encode()?;
 //!     assert_eq!(hex::encode(&octets), "40010009000001000300010005");
 //!
 //!     // The SGW decodes the message and reads its IE
