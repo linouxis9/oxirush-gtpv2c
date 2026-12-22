@@ -21,7 +21,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use crate::Error;
-use crate::check::{Deviation, DeviationKind, Path};
+use crate::check::{Deviation, DeviationKind, Path, refused};
 use crate::enums::{NasCipher, NasIntegrity, SecurityMode};
 use crate::ie::Codec;
 use oxirush_utils::fields::{IntoOwned, Octets};
@@ -59,7 +59,7 @@ pub struct NextHop {
     pub spare: u8,
 }
 
-/// An authentication vector of EPS.
+/// An authentication vector of EPS. `Debug` prints no key and no XRES.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Quadruplet<'a> {
     /// RAND.
@@ -72,7 +72,7 @@ pub struct Quadruplet<'a> {
     pub kasme: Key<32>,
 }
 
-/// An authentication vector of UMTS.
+/// An authentication vector of UMTS. `Debug` prints no key and no XRES.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Quintuplet<'a> {
     /// RAND.
@@ -87,8 +87,31 @@ pub struct Quintuplet<'a> {
     pub autn: Octets<'a>,
 }
 
+impl fmt::Debug for Quadruplet<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Quadruplet")
+            .field("rand", &self.rand)
+            .field("xres", &format_args!("{} octets", self.xres.len()))
+            .field("autn", &self.autn)
+            .field("kasme", &self.kasme)
+            .finish()
+    }
+}
+
+impl fmt::Debug for Quintuplet<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Quintuplet")
+            .field("rand", &self.rand)
+            .field("xres", &format_args!("{} octets", self.xres.len()))
+            .field("ck", &self.ck)
+            .field("ik", &self.ik)
+            .field("autn", &self.autn)
+            .finish()
+    }
+}
+
 /// The old EPS security context, which a Forward Relocation Request on S10 can have.
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OldSecurityContext {
     /// RLOS: the UE is attached for restricted local operator services.
     pub rlos: bool,
@@ -156,8 +179,9 @@ impl AccessRestriction {
 
 /// The last fields of an MM Context, which later releases added.
 ///
-/// A sender of an earlier release leaves them out.
-#[derive(Clone, Default, PartialEq, Eq)]
+/// A sender of an earlier release leaves them out. A field that is `None` before one that is
+/// `Some` is written with a length of 0, and decodes as empty octets (§8.38).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Later<'a> {
     /// Voice Domain Preference and UE's Usage Setting (TS 24.008, 10.5.5.28).
     pub voice_domain_preference: Option<Octets<'a>>,
@@ -184,10 +208,10 @@ pub struct Later<'a> {
 ///
 /// When the UE moves, its MME or AMF sends it to the next one. `Debug` prints no key and no
 /// authentication vector.
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     /// The security mode. For this context, it is
-    /// [`SecurityMode::EpsSecurityContextAndQuadruplets`].
+    /// [`SecurityMode::EpsSecurityContextAndQuadruplets`], the default.
     pub security_mode: SecurityMode,
     /// KSIASME, of 3 bits.
     pub ksi_asme: u8,
@@ -195,9 +219,10 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     pub used_nas_integrity: NasIntegrity,
     /// The NAS ciphering algorithm in use.
     pub used_nas_cipher: NasCipher,
-    /// The downlink NAS COUNT, of 24 bits.
+    /// The downlink NAS COUNT of the next NAS message, of 24 bits.
     pub nas_downlink_count: u32,
-    /// The uplink NAS COUNT, of 24 bits.
+    /// The largest uplink NAS COUNT of a NAS message whose integrity was verified, of 24
+    /// bits.
     pub nas_uplink_count: u32,
     /// KASME.
     pub kasme: Key<32>,
@@ -227,6 +252,33 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     pub later: Later<'a>,
     /// Octets of a later release.
     pub extra: Octets<'a>,
+}
+
+impl Default for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
+    fn default() -> Self {
+        Self {
+            security_mode: SecurityMode::EpsSecurityContextAndQuadruplets,
+            ksi_asme: 0,
+            used_nas_integrity: NasIntegrity::default(),
+            used_nas_cipher: NasCipher::default(),
+            nas_downlink_count: 0,
+            nas_uplink_count: 0,
+            kasme: Key::default(),
+            quadruplets: Vec::new(),
+            quintuplets: Vec::new(),
+            drx_parameter: None,
+            nh: None,
+            subscribed_ue_ambr: None,
+            used_ue_ambr: None,
+            ue_network_capability: Octets::default(),
+            ms_network_capability: Octets::default(),
+            mei: Octets::default(),
+            access_restriction: AccessRestriction::default(),
+            old_security_context: None,
+            later: Later::default(),
+            extra: Octets::default(),
+        }
+    }
 }
 
 impl fmt::Debug for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
@@ -404,18 +456,21 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn lv8(octets: &Octets, out: &mut Vec<u8>) {
-    out.push(u8::try_from(octets.len()).unwrap_or(u8::MAX));
-    out.extend_from_slice(octets);
+fn too_long(field: &'static str) -> Error {
+    Error::FieldLength { ie: IE, field }
 }
 
-fn lv16(octets: &Octets, out: &mut Vec<u8>) {
-    out.extend_from_slice(
-        &u16::try_from(octets.len())
-            .unwrap_or(u16::MAX)
-            .to_be_bytes(),
-    );
+fn lv8(field: &'static str, octets: &Octets, out: &mut Vec<u8>) -> Result<(), Error> {
+    out.push(u8::try_from(octets.len()).map_err(|_| too_long(field))?);
     out.extend_from_slice(octets);
+    Ok(())
+}
+
+fn lv16(field: &'static str, octets: &Octets, out: &mut Vec<u8>) -> Result<(), Error> {
+    let length = u16::try_from(octets.len()).map_err(|_| too_long(field))?;
+    out.extend_from_slice(&length.to_be_bytes());
+    out.extend_from_slice(octets);
+    Ok(())
 }
 
 const IE: &str = "MM Context (EPS Security Context, Quadruplets and Quintuplets)";
@@ -513,10 +568,9 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
     }
 
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        let wide = |field: &'static str| Error::FieldLength { ie: IE, field };
         let fits = |value: u32, bits: u32, field: &'static str| match value >> bits {
             0 => Ok(()),
-            _ => Err(wide(field)),
+            _ => Err(too_long(field)),
         };
         fits(self.security_mode.value().into(), 3, "Security Mode")?;
         fits(self.ksi_asme.into(), 3, "KSIASME")?;
@@ -528,17 +582,12 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         fits(self.used_nas_cipher.value().into(), 4, "Used NAS Cipher")?;
         fits(self.nas_downlink_count, 24, "NAS Downlink Count")?;
         fits(self.nas_uplink_count, 24, "NAS Uplink Count")?;
-        let count = |n: usize, field| u8::try_from(n).ok().filter(|n| *n < 8).ok_or(wide(field));
-        let quadruplets = count(self.quadruplets.len(), "Number of Quadruplet")?;
-        let quintuplets = count(self.quintuplets.len(), "Number of Quintuplets")?;
-        let lengths = [
-            &self.ue_network_capability,
-            &self.ms_network_capability,
-            &self.mei,
-        ];
-        if lengths.iter().any(|octets| octets.len() > 255) {
-            return Err(wide("a field after a length of one octet"));
-        }
+        let count = |n: usize, field| {
+            let count = u8::try_from(n).ok().filter(|n| *n < 8);
+            count.ok_or(too_long(field))
+        };
+        let quadruplets = count(self.quadruplets.len(), "Authentication Quadruplet")?;
+        let quintuplets = count(self.quintuplets.len(), "Authentication Quintuplet")?;
         out.push(
             self.security_mode.value() << 5
                 | u8::from(self.nh.is_some()) << 4
@@ -561,16 +610,16 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         out.extend_from_slice(&self.kasme.0);
         for q in &self.quadruplets {
             out.extend_from_slice(&q.rand);
-            lv8(&q.xres, out);
-            lv8(&q.autn, out);
+            lv8("XRES", &q.xres, out)?;
+            lv8("AUTN", &q.autn, out)?;
             out.extend_from_slice(&q.kasme.0);
         }
         for q in &self.quintuplets {
             out.extend_from_slice(&q.rand);
-            lv8(&q.xres, out);
+            lv8("XRES", &q.xres, out)?;
             out.extend_from_slice(&q.ck.0);
             out.extend_from_slice(&q.ik.0);
-            lv8(&q.autn, out);
+            lv8("AUTN", &q.autn, out)?;
         }
         if let Some(drx) = &self.drx_parameter {
             out.extend_from_slice(drx);
@@ -588,9 +637,9 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
             out.extend_from_slice(&uplink.to_be_bytes());
             out.extend_from_slice(&downlink.to_be_bytes());
         }
-        for octets in lengths {
-            lv8(octets, out);
-        }
+        lv8("UE Network Capability", &self.ue_network_capability, out)?;
+        lv8("MS Network Capability", &self.ms_network_capability, out)?;
+        lv8("Mobile Equipment Identity (MEI)", &self.mei, out)?;
         out.push(self.access_restriction.octet());
         if let Some(old) = &self.old_security_context {
             fits(old.ksi_asme.into(), 3, "old KSIASME")?;
@@ -625,6 +674,7 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
     }
 
     fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
+        refused(path, "8.38", self.encode(&mut Vec::new()), found);
         let rule = |what| Deviation::new(path, "8.38", DeviationKind::Rule(what));
         if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
             found.push(rule("invalid Security Mode: expected 4 (Table 8.38-1)"));
@@ -646,35 +696,63 @@ impl<'a> Later<'a> {
     /// Writes the fields in order. A missing field before the last one is written with a
     /// length of 0 (§8.38).
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        let fields: [(Option<&Octets<'a>>, bool); 8] = [
-            (self.voice_domain_preference.as_ref(), false),
-            (self.ue_radio_capability_for_paging.as_ref(), true),
-            (self.extended_access_restriction.as_ref(), false),
-            (self.ue_additional_security_capability.as_ref(), false),
-            (self.ue_nr_security_capability.as_ref(), false),
-            (self.apn_rate_control_statuses.as_ref(), true),
-            (self.core_network_restrictions.as_ref(), false),
-            (self.ue_radio_capability_id.as_ref(), false),
+        const NARROW: bool = false;
+        const WIDE: bool = true;
+        let fields = [
+            (
+                &self.voice_domain_preference,
+                NARROW,
+                "Voice Domain Preference and UE's Usage Setting",
+            ),
+            (
+                &self.ue_radio_capability_for_paging,
+                WIDE,
+                "UE Radio Capability for Paging information",
+            ),
+            (
+                &self.extended_access_restriction,
+                NARROW,
+                "Extended Access Restriction Data",
+            ),
+            (
+                &self.ue_additional_security_capability,
+                NARROW,
+                "UE additional security capability",
+            ),
+            (
+                &self.ue_nr_security_capability,
+                NARROW,
+                "UE NR security capability",
+            ),
+            (
+                &self.apn_rate_control_statuses,
+                WIDE,
+                "APN Rate Control Statuses",
+            ),
+            (
+                &self.core_network_restrictions,
+                NARROW,
+                "Core Network Restrictions",
+            ),
+            (
+                &self.ue_radio_capability_id,
+                NARROW,
+                "UE Radio Capability ID",
+            ),
         ];
         let written = match self.octet_a {
             Some(_) => fields.len(),
             None => fields
                 .iter()
-                .rposition(|(field, _)| field.is_some())
+                .rposition(|(octets, ..)| octets.is_some())
                 .map_or(0, |last| last + 1),
         };
         let empty = Octets::default();
-        for (field, wide) in &fields[..written] {
-            let octets = field.unwrap_or(&empty);
-            if octets.len() > if *wide { 65535 } else { 255 } {
-                return Err(Error::FieldLength {
-                    ie: IE,
-                    field: "a field of a later release",
-                });
-            }
-            match wide {
-                true => lv16(octets, out),
-                false => lv8(octets, out),
+        for (octets, wide, name) in &fields[..written] {
+            let octets = octets.as_ref().unwrap_or(&empty);
+            match *wide {
+                WIDE => lv16(name, octets, out)?,
+                NARROW => lv8(name, octets, out)?,
             }
         }
         if let Some(octet) = self.octet_a {

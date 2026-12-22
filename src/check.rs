@@ -22,6 +22,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use crate::Error;
 use crate::enums::CauseValue;
 use crate::ie::{Codec, IeType, RawIe};
 use crate::registry::ie_type_info;
@@ -155,6 +156,11 @@ pub enum DeviationKind {
         /// The field.
         field: &'static str,
     },
+    /// A field is too large to encode, in a message that you built.
+    TooLarge {
+        /// The field.
+        field: &'static str,
+    },
     /// Another rule, in words.
     Rule(&'static str),
 }
@@ -247,6 +253,7 @@ impl fmt::Display for Deviation {
                     "{field} does not match the flags or other fields of its IE"
                 )
             }
+            DeviationKind::TooLarge { field } => write!(f, "{field} is too large to encode"),
             DeviationKind::Rule(rule) => write!(f, "{rule}"),
         }?;
         write!(f, " (TS 29.274 {}", self.clause)?;
@@ -378,6 +385,7 @@ fn value_deviations(
             DeviationKind::ReservedValue { .. }
                 | DeviationKind::FixedLength { .. }
                 | DeviationKind::Inconsistent { .. }
+                | DeviationKind::TooLarge { .. }
                 | DeviationKind::Rule(_)
         );
         if invalid && matches!(presence, Presence::Mandatory | Presence::Conditional) {
@@ -387,6 +395,22 @@ fn value_deviations(
             };
         }
     }
+}
+
+/// The deviation of a value that does not encode, if there is one.
+pub(crate) fn refused(
+    path: &Path<'_>,
+    clause: &'static str,
+    encoded: Result<(), Error>,
+    found: &mut Vec<Deviation>,
+) {
+    let kind = match encoded {
+        Ok(()) => return,
+        Err(Error::Inconsistent { field, .. }) => DeviationKind::Inconsistent { field },
+        Err(Error::FieldLength { field, .. }) => DeviationKind::TooLarge { field },
+        Err(_) => DeviationKind::Rule("the value does not encode"),
+    };
+    found.push(Deviation::new(path, clause, kind));
 }
 
 /// Whether the value of an IE does not decode.
