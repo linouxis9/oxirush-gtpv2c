@@ -182,3 +182,29 @@ pub fn row_at(
 pub fn set(tree: &mut Value, path: &str, value: impl Into<Value>) -> Result<(), tree::Error> {
     oxirush_utils::tables::set::<Gtpv2c>(tree, path, value)
 }
+
+/// Removes the value at `path` from the tree of a message.
+///
+/// `path` can be an IE, all the IEs of a list, one entry of a list, or a member of a value.
+///
+/// # Errors
+///
+/// The tree does not change if there is an error. [`ErrorKind`](tree::ErrorKind) has all
+/// kinds. The usual ones are:
+///
+/// - `NoSuchMember`: the path has a name that this part of the message cannot have.
+/// - `NothingSelected`: the message has no value at `path`.
+///
+/// # Examples
+///
+/// ```
+/// use oxirush_gtpv2c::{paths, tree};
+///
+/// let mut tree = tree!({"message": "Echo Request", "header": {"Sequence Number": 1}, "ies": {"Recovery": 7}});
+/// paths::remove(&mut tree, "/gtpv2c/Recovery")?;
+/// assert!(paths::select(&tree, "/gtpv2c/Recovery")?.is_empty());
+/// # Ok::<(), tree::Error>(())
+/// ```
+pub fn remove(tree: &mut Value, path: &str) -> Result<(), tree::Error> {
+    oxirush_utils::tables::remove::<Gtpv2c>(tree, path)
+}
