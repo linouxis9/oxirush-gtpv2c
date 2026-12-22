@@ -186,6 +186,9 @@ pub enum Error {
     /// except for an Echo Request, whose response has no Cause (§7.7.3). For a request that
     /// follows a response in one datagram, the Cause is
     /// [`InvalidOverallLength`](CauseValue::InvalidOverallLength).
+    ///
+    /// Look at `header.version` first: a message of GTPv1 gives this error too, and the
+    /// receiver discards it (§7.7.2).
     MessageLength {
         /// The header.
         header: Header,
@@ -204,6 +207,8 @@ pub enum Error {
         message_type: u8,
         /// The IE and what is wrong with it.
         fault: IeFault,
+        /// The instance of the IE, or `None` if its header is not complete.
+        instance: Option<u8>,
     },
     /// The content of an IE is too long to encode.
     TooLong {
@@ -259,6 +264,39 @@ pub enum Error {
         /// The clause.
         clause: &'static str,
     },
+}
+
+impl Error {
+    /// Returns the Cause of the answer to a message that does not decode (§7.7.3, §7.7.7).
+    ///
+    /// It is "Invalid length", with the IE that is too long. `None` if the receiver discards
+    /// the message, or answers it without a Cause.
+    pub fn answer(&self) -> Option<Cause> {
+        match self {
+            Self::MessageLength {
+                header,
+                message_type,
+                ..
+            }
+            | Self::Ies {
+                header,
+                message_type,
+                ..
+            } if header.version != 2 || !message::answered(*message_type) => None,
+            Self::Ies {
+                fault: IeFault::Length { ie_type, .. },
+                instance: Some(instance),
+                ..
+            } => {
+                let ie = OffendingIe::new(u8::try_from(*ie_type).ok()?, *instance);
+                Some(Cause::new(CauseValue::InvalidLength).with_offending_ie(ie))
+            }
+            Self::MessageLength { .. } | Self::Ies { .. } => {
+                Some(Cause::new(CauseValue::InvalidLength))
+            }
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for Error {

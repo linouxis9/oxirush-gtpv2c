@@ -27,7 +27,8 @@ use crate::enums::CauseValue;
 use crate::ie::{Codec, IeType, RawIe};
 use crate::registry::ie_type_info;
 use crate::table::{Interfaces, Presence, Row, Table};
-use oxirush_utils::tables::{Raw as _, TableFinding};
+use crate::values_hand::{Cause, OffendingIe};
+use oxirush_utils::tables::{Raw as _, Scope, TableFinding};
 
 pub(crate) use oxirush_utils::fields::Path;
 
@@ -46,8 +47,11 @@ pub struct Deviation {
     pub clause: &'static str,
     /// What is wrong.
     pub kind: DeviationKind,
-    /// The Cause that the receiver answers with, if the message is a request that it must
-    /// reject. `None` if the receiver ignores the problem, and in a response.
+    /// The Cause that the receiver answers with, if it must reject the message.
+    ///
+    /// `None` in a response and in a message that has no answer, and if the receiver ignores
+    /// the problem or discards the message ([`Version`](DeviationKind::Version),
+    /// [`UnknownMessage`](DeviationKind::UnknownMessage)).
     pub cause: Option<CauseValue>,
     /// The IE type and instance of the IE at `path`, when the deviation is in its value.
     pub(crate) ie: Option<(u16, u8)>,
@@ -179,7 +183,22 @@ impl Deviation {
 
     /// Returns the type and the instance of the IE that is missing or wrong.
     ///
-    /// A receiver puts them in the Cause of its answer, as the offending IE.
+    /// Give it to `rejected()` of the response, such as
+    /// [`CreateSessionResponse::rejected`](crate::CreateSessionResponse::rejected). `None`
+    /// if [`cause`](Self::cause) is `None`.
+    pub fn answer(&self) -> Option<Cause> {
+        let offending = self.offending_ie().and_then(|(ie_type, instance)| {
+            let ie_type = u8::try_from(ie_type).ok()?;
+            Some(OffendingIe::new(ie_type, instance & 0x0f))
+        });
+        Some(Cause {
+            offending_ie: offending,
+            ..Cause::new(self.cause?)
+        })
+    }
+
+    /// Returns the type and the instance of the IE that is missing or wrong, which
+    /// [`answer`](Self::answer) has.
     pub fn offending_ie(&self) -> Option<(u16, u8)> {
         let ie = match self.kind {
             DeviationKind::MandatoryMissing { ie }

@@ -177,7 +177,8 @@ impl<'a> Message<'a> {
     /// - [`Error::MessageLength`]: the Message Length is not the length of the octets.
     /// - [`Error::Ies`]: an IE is longer than the rest of the message.
     ///
-    /// The last two contain the header, so that you can answer the message.
+    /// The last two contain the header, and [`Error::answer`] is the Cause, so that you can
+    /// answer the message.
     pub fn decode(octets: &'a [u8]) -> Result<Self, Error> {
         Self::decode_with::<Borrowing>(octets)
     }
@@ -226,6 +227,7 @@ impl<'a> Message<'a> {
             header,
             message_type,
             fault,
+            instance: crate::framing::instance_of_fault(content),
         })?;
         Ok((Self { header, body }, end))
     }
@@ -417,10 +419,17 @@ impl<'a> Message<'a> {
     }
 }
 
-/// Whether the receiver answers a wrong message of this type with a Cause: an initial
-/// message, except an Echo Request (§7.1.1).
-fn answered(message_type: u8) -> bool {
-    is_initial(message_type) && message_type != 1
+/// Whether the receiver answers a wrong message of this type with a Cause.
+pub(crate) fn answered(message_type: u8) -> bool {
+    // An Echo Response has no Cause (§7.1.2). The other messages have no answer
+    // (Table 6.1-1).
+    const WITHOUT_CAUSE: [u8; 9] = [1, 70, 71, 72, 73, 141, 151, 152, 157];
+    is_initial(message_type) && !WITHOUT_CAUSE.contains(&message_type)
+}
+
+/// Whether another message can follow a message of this type in its datagram (§5.5.1).
+fn can_carry(message_type: u8) -> bool {
+    matches!(message_type, 33 | 96)
 }
 
 /// The octets of each message of a datagram.

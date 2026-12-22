@@ -108,260 +108,261 @@ impl<'a> Body<'a> {
 
 impl crate::registry::CreateSessionResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::CreateBearerResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::BearerResourceFailureIndication<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ModifyBearerResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteSessionResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteBearerResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::DownlinkDataNotificationAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteIndirectDataForwardingTunnelResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ModifyBearerFailureIndication<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::UpdateBearerResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::DeleteBearerFailureIndication<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::CreateIndirectDataForwardingTunnelResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ReleaseAccessBearersResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ModifyAccessBearersResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::RemoteUeReportAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ForwardRelocationResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ForwardRelocationCompleteAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ContextResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ContextAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::IdentificationResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ForwardAccessContextAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::DetachAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ChangeNotificationResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::RelocationCancelResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::UeRegistrationQueryResponse<'_> {
-    /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    /// Creates a response that rejects the request. It has only the Cause: add the
+    /// IMSI of the request (§6.1.1).
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::SuspendAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::ResumeAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::AlertMmeAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::UeActivityAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::CreateForwardingTunnelResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::DeletePdnConnectionSetResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::UpdatePdnConnectionSetResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::PgwRestartNotificationAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::PgwDownlinkTriggeringAcknowledge<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::MbmsSessionStartResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::MbmsSessionUpdateResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 
 impl crate::registry::MbmsSessionStopResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
-    pub fn rejected(cause: CauseValue) -> Self {
-        Self { cause: Some(crate::Cause::new(cause)), ..Self::default() }
+    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+        Self { cause: Some(cause.into()), ..Self::default() }
     }
 }
 

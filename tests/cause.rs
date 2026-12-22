@@ -40,6 +40,79 @@ fn the_spare_bits_of_a_cause() {
     assert!(spare("10000a000010"));
 }
 
+/// The Cause of the answer has the type and the instance of the IE, where the receiver
+/// answers (§7.7.6).
+#[test]
+fn the_answer_names_the_ie() {
+    let mut request = Message::tunnel(0, 1, ModifyBearerRequest::default());
+    assert!(request.check().is_empty(), "{:?}", request.check());
+    // This bearer has an F-TEID and no EPS Bearer ID
+    let enodeb = FTeid::ipv4(InterfaceType::S1uEnodebGtpU, 1, [10, 0, 0, 1].into());
+    let bearer = BearerContextToBeModifiedInModifyBearerRequest::default();
+    let body = request.as_modify_bearer_request_mut().unwrap();
+    body.push_bearer_contexts_to_be_modified(bearer.with_s1_enodeb_f_teid(enodeb));
+    let found = request.check();
+    let answer = found[0].answer().unwrap();
+    let ebi = OffendingIe::new(73, 0);
+    let expected = Cause::new(CauseValue::ConditionalIeMissing).with_offending_ie(ebi);
+    assert_eq!(answer, expected, "{found:?}");
+    let response = Message::tunnel(1, 1, ModifyBearerResponse::rejected(answer));
+    assert!(response.check().is_empty(), "{:?}", response.check());
+    // Nobody answers a response
+    let found = Message::tunnel(1, 1, ModifyBearerResponse::default()).check();
+    assert_eq!(found[0].answer(), None);
+}
+
+/// A request whose lengths are wrong does not decode, and is answered with "Invalid length"
+/// (§7.7.3, §7.7.7).
+#[test]
+fn a_request_that_does_not_decode_is_answered() {
+    let answer = |octets: &str| {
+        let error = Message::decode(&hex::decode(octets).unwrap()).unwrap_err();
+        error.answer()
+    };
+    let invalid = Cause::new(CauseValue::InvalidLength);
+    // A Create Session Request whose F-TEID of instance 1 has a Length of 9, and 1 octet
+    let expected = invalid.clone().with_offending_ie(OffendingIe::new(87, 1));
+    let cut = "4820000d00000000000001005700090188";
+    assert_eq!(answer(cut), Some(expected));
+    // The header of its last IE is cut, then the message is shorter than its Length
+    assert_eq!(
+        answer("4820000a00000000000001005700"),
+        Some(invalid.clone())
+    );
+    assert_eq!(answer("482000090000000000000100"), Some(invalid));
+    // An Echo Request has no Cause in its answer, and nobody answers a response
+    assert_eq!(answer("4001000500000100"), None);
+    assert_eq!(answer("4821000a00000000000001005700"), None);
+}
+
+/// Some IEs of a response are there if its Cause accepts the request.
+#[test]
+fn the_ies_of_a_response_that_accepts() {
+    let ies = |body: Body| -> Vec<(u16, u8)> {
+        let found = Message::tunnel(1, 1, body).check();
+        let missing = found.into_iter().map(|deviation| match deviation.kind {
+            DeviationKind::ConditionalMissing { ie } => ie,
+            other => panic!("{other:?}"),
+        });
+        missing.collect()
+    };
+    let accepted = || Cause::new(CauseValue::RequestAccepted);
+    assert_eq!(
+        ies(ContextResponse::new(accepted()).into()),
+        [(107, 0), (87, 0)]
+    );
+    assert_eq!(
+        ies(IdentificationResponse::new(accepted()).into()),
+        [(1, 0)]
+    );
+    let forwarding = CreateForwardingTunnelResponse::new(accepted());
+    assert_eq!(ies(forwarding.into()), [(91, 0)]);
+    let rejected = ContextResponse::rejected(CauseValue::ContextNotFound);
+    assert_eq!(ies(rejected.into()), []);
+}
+
 /// What `check()` finds for the IE `name` of a message: the kind, the clause and the Cause.
 fn found(
     message_type: u8,
