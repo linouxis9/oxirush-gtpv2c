@@ -98,6 +98,7 @@ mod uli;
 mod values;
 mod values_hand;
 
+use alloc::boxed::Box;
 use core::fmt;
 
 pub use check::{Deviation, DeviationKind};
@@ -124,8 +125,8 @@ pub use tft::{
 };
 pub use uli::{Location, LocationKind, Uli};
 pub use values::*;
-// Explicit, as `fields::*` brings the field kind of the same name to the root of the crate.
-pub use values::{Fqdn, OwnedFqdn};
+// Explicit, as `fields::*` brings field kinds of the same names to the root of the crate.
+pub use values::{Fqdn, OwnedFqdn, PlmnId};
 pub use values_hand::{Cause, FqCsid, NodeId, OffendingIe, Paa};
 
 /// JSON trees, from oxirush-utils: [`tree::Value`], and the macro `tree!` that creates
@@ -230,15 +231,17 @@ pub enum Error {
     /// The message has another type than the one that you ask for, for example with
     /// `as_create_session_response()`.
     WrongMessage(oxirush_utils::tables::WrongMessage),
-    /// The text is not valid for the field, for example an IMSI with a letter or an APN with
-    /// an empty label.
+    /// The text is not valid for the IE, for example an IMSI with a letter or an APN with an
+    /// empty label.
     FieldValue {
         /// The IE type.
         ie: &'static str,
-        /// The field.
-        field: &'static str,
+        /// What the text must be.
+        expected: &'static str,
+        /// The text.
+        found: Box<str>,
     },
-    /// The value of a field is too long to encode.
+    /// The value of a field is too large to encode.
     FieldLength {
         /// The IE type.
         ie: &'static str,
@@ -289,13 +292,20 @@ impl fmt::Display for Error {
             ),
             Self::Missing(missing) => write!(f, "{missing}"),
             Self::WrongMessage(wrong) => write!(f, "{wrong}"),
-            Self::FieldValue { ie, field } => write!(f, "invalid {field} of {ie}"),
+            Self::FieldValue {
+                ie,
+                expected,
+                found,
+            } => write!(f, "invalid {ie}: expected {expected}, found {found:?}"),
+            Self::FieldLength { ie, field } if ie == field => {
+                write!(f, "invalid {ie}: too large to encode")
+            }
             Self::FieldLength { ie, field } => {
-                write!(f, "{field} of {ie} is too long")
+                write!(f, "invalid {ie}: {field} is too large to encode")
             }
             Self::Inconsistent { ie, field, clause } => write!(
                 f,
-                "{field} of {ie} does not match its flags or other fields (TS 29.274 {clause})"
+                "invalid {ie}: {field} does not match its flags or other fields (TS 29.274 {clause})"
             ),
         }
     }

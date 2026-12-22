@@ -33,6 +33,8 @@ fn a_serving_network_is_built_with_the_names_of_the_crate() {
     let kept = Kept {
         plmn: serving.value,
     };
+    // The PLMN ID IE has a type of its own
+    let _: Option<PlmnId> = None;
     assert_eq!(kept.plmn, Plmn([0x02, 0xf8, 0x39]));
     let mut octets = Vec::new();
     serving.encode(&mut octets).unwrap();

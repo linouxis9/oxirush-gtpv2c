@@ -20,6 +20,7 @@
 use core::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::Octets;
+use crate::check::{Deviation, DeviationKind};
 use crate::enums::{InterfaceType, PdnTypeValue, RatTypeValue, SelectionModeValue};
 use crate::fields::{Rest, SecretRest, U24, U40};
 
@@ -53,6 +54,12 @@ gtpv2c_layout! {
         teid "TEID / GRE Key": u32,
         ipv4 "IPv4 address": Ipv4Addr if v4,
         ipv6 "IPv6 address": Ipv6Addr if v6,
+    } check(this, path, found) {
+        // One of fewer octets is too short (Table 8.1-1)
+        if !this.v4 && !this.v6 && this.extra.len() >= 4 {
+            let rule = DeviationKind::Rule("missing address: expected an IPv4 or IPv6 address");
+            found.push(Deviation::new(path, "8.22", rule));
+        }
     }
     /// Trace Information (§8.31): what to trace (TS 32.422), and the address that collects
     /// the trace.
@@ -118,8 +125,8 @@ gtpv2c_field! {
     ChargingId(u32) "Charging ID value" "8.29";
     /// Charging Characteristics (§8.30), defined in TS 32.251.
     ChargingCharacteristics(u16) "Charging Characteristics value" "8.30";
-    /// Port Number (§8.52).
-    PortNumber(u16) "Port Number" "8.52";
+    /// Port Number (§8.56).
+    PortNumber(u16) "Port Number" "8.56";
     /// APN Restriction (§8.57): a type of Table 8.57-1.
     ApnRestriction(u8) "Restriction Type value" "8.57";
     /// Node Type (§8.65): 0 for an MME, 1 for an SGSN.
@@ -255,10 +262,16 @@ crate::macros::gtpv2c_bits! {
     }
 }
 
+/// Whether the text is `least` to `most` decimal digits, or `least` and more.
+fn is_number(text: &str, least: usize, most: Option<usize>) -> bool {
+    let fits = text.len() >= least && most.is_none_or(|most| text.len() <= most);
+    fits && text.bytes().all(|digit| digit.is_ascii_digit())
+}
+
 /// A value that is a name or digits. Its tree is the text, or `{"FQDN": "00"}` for octets
 /// that are not valid. `{"octets": ...}` is something else: an IE that is kept as octets.
 macro_rules! named_octets {
-    ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident;)*) => {$(
+    ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident $(($least:literal, $most:expr))? expects $expected:literal new $new:literal;)*) => {$(
         $(#[$meta])*
         #[derive(Debug, Clone, Default, PartialEq, Eq)]
         pub struct $ty<'a>(pub Octets<'a>);
@@ -298,27 +311,25 @@ macro_rules! named_octets {
             }
 
             fn check(&self, path: &crate::check::Path<'_>, found: &mut alloc::vec::Vec<crate::check::Deviation>) {
-                named_octets!(@check $kind self path found $clause);
+                named_octets!(@check $kind $(($least, $most))? $expected self path found $clause);
             }
         }
 
         impl $ty<'_> {
-            /// Creates the value from its text, such as `"208930000000001"` or `"internet"`.
+            #[doc = $new]
             ///
             /// # Errors
             ///
-            /// [`Error::FieldValue`](crate::Error::FieldValue): for an identity, the text has a
-            /// character other than a digit, `*`, `#`, `a`, `b` or `c`. For a name, a label is
-            /// empty or longer than 63 octets, or the name is longer than 253.
+            #[doc = concat!("[`Error::FieldValue`](crate::Error::FieldValue): the text is not ", $expected, ".")]
             pub fn new(text: &str) -> Result<Self, crate::Error> {
-                named_octets!(@new $kind text)
+                named_octets!(@new $kind $(($least, $most))? text)
                     .map(|octets| Self(octets.into()))
-                    .ok_or(crate::Error::FieldValue { ie: $field, field: $field })
+                    .ok_or_else(|| crate::Error::FieldValue { ie: $field, expected: $expected, found: text.into() })
             }
 
             /// Returns the text, or `None` if the octets are not a valid one.
             pub fn text(&self) -> Option<alloc::string::String> {
-                named_octets!(@text $kind self)
+                named_octets!(@text $kind $(($least, $most))? self)
             }
 
             /// The name of its field.
@@ -328,7 +339,7 @@ macro_rules! named_octets {
             /// What its tree takes.
             #[cfg(feature = "tree")]
             pub(crate) const TAKES: &'static oxirush_utils::tree::Takes = &oxirush_utils::tree::Takes::OneOf(&[
-                named_octets!(@takes $kind),
+                named_octets!(@takes $kind $(($least, $most))?),
                 &oxirush_utils::tree::Takes::Members(None, &[($field, &oxirush_utils::tree::Takes::Octets(None))]),
             ]);
             /// Not compared with the specification by `tests/spec.rs`.
@@ -341,30 +352,35 @@ macro_rules! named_octets {
         impl oxirush_utils::tree::Tree for $ty<'_> {
             const NAME: &'static str = $field;
             fn to_tree(&self) -> oxirush_utils::tree::Value {
-                named_octets!(@to_tree $kind self $field)
+                named_octets!(@to_tree $kind $(($least, $most))? self $field)
             }
             fn from_tree(
                 value: &oxirush_utils::tree::Value,
                 reading: &mut oxirush_utils::tree::Reading,
             ) -> Result<Self, oxirush_utils::tree::Refused> {
-                named_octets!(@from_tree $kind value reading $field).map(|octets| Self(octets.into()))
+                named_octets!(@from_tree $kind $(($least, $most))? value reading $field).map(|octets| Self(octets.into()))
             }
         }
     )*};
-    (@check name $self:ident $path:ident $found:ident $clause:literal) => {
+    (@check name $expected:literal $self:ident $path:ident $found:ident $clause:literal) => {
         oxirush_utils::fields::Field::check(&oxirush_utils::fields::Fqdn(Octets::borrowed(&$self.0)), $path, $clause, $found)
     };
-    (@check digits $self:ident $path:ident $found:ident $clause:literal) => {{
-        let _ = ($self, $path, $found);
-    }};
+    (@check digits($least:literal, $most:expr) $expected:literal $self:ident $path:ident $found:ident $clause:literal) => {
+        if !$self.text().is_some_and(|text| is_number(&text, $least, $most)) {
+            let rule = concat!("invalid value: expected ", $expected);
+            $found.push(Deviation::new($path, $clause, DeviationKind::Rule(rule)));
+        }
+    };
     (@new name $text:ident) => { oxirush_utils::fields::Fqdn::new($text).ok().map(|labels| labels.0.to_vec()) };
-    (@new digits $text:ident) => { oxirush_utils::identity::tbcd::encode($text).ok() };
+    (@new digits($least:literal, $most:expr) $text:ident) => {
+        is_number($text, $least, $most).then(|| oxirush_utils::identity::tbcd::encode($text).ok()).flatten()
+    };
     (@text name $self:ident) => { oxirush_utils::fields::Fqdn(Octets::borrowed(&$self.0)).name() };
-    (@text digits $self:ident) => { oxirush_utils::fields::Digits(Octets::borrowed(&$self.0)).digits() };
+    (@text digits($least:literal, $most:expr) $self:ident) => { oxirush_utils::fields::Digits(Octets::borrowed(&$self.0)).digits() };
     (@takes name) => { &oxirush_utils::tree::Takes::Name };
-    (@takes digits) => { &oxirush_utils::tree::Takes::Digits };
+    (@takes digits($least:literal, $most:expr)) => { &oxirush_utils::tree::Takes::Digits };
     (@to_tree name $self:ident $field:literal) => { oxirush_utils::fields::name_tree(&$self.0, $field) };
-    (@to_tree digits $self:ident $field:literal) => {
+    (@to_tree digits($least:literal, $most:expr) $self:ident $field:literal) => {
         match oxirush_utils::fields::Digits(Octets::borrowed(&$self.0)).digits() {
             Some(digits) => oxirush_utils::tree::text(digits),
             None => oxirush_utils::tree::alternative($field, oxirush_utils::tree::octets(&$self.0)),
@@ -373,9 +389,10 @@ macro_rules! named_octets {
     (@from_tree name $value:ident $reading:ident $field:literal) => {
         oxirush_utils::fields::name_from_tree($value, $reading, $field)
     };
-    (@from_tree digits $value:ident $reading:ident $field:literal) => {
+    (@from_tree digits($least:literal, $most:expr) $value:ident $reading:ident $field:literal) => {
         match $value.as_str() {
             Some(text) => oxirush_utils::identity::tbcd::encode(text).map_err(|_| $reading.mismatch("digits", $value)),
+            None if $value.as_object().is_none() => Err($reading.mismatch("digits", $value)),
             None => {
                 let (_, octets) = $reading.alternative($value, &[$field])?;
                 $reading.within($field, octets, |octets, reading| reading.octets(octets))
@@ -386,15 +403,20 @@ macro_rules! named_octets {
 
 named_octets! {
     /// International Mobile Subscriber Identity (IMSI) (§8.3).
-    Imsi "IMSI" "8.3" digits;
-    /// Access Point Name (APN) (§8.6).
-    Apn "Access Point Name (APN)" "8.6" name;
+    Imsi "IMSI" "8.3" digits(1, Some(15)) expects "1 to 15 digits" new "Creates an IMSI from its digits.";
+    /// Access Point Name (APN) (§8.6): the name of a network and its operator, such as
+    /// `internet.mnc093.mcc208.gprs`.
+    Apn "Access Point Name (APN)" "8.6" name expects "a name of at most 253 octets, in labels of 1 to 63"
+        new "Creates an APN from its name, such as `internet.mnc093.mcc208.gprs`.";
     /// Mobile Equipment Identity (MEI) (§8.10): an IMEI or an IMEISV.
-    Mei "MEI" "8.10" digits;
+    Mei "MEI" "8.10" digits(15, Some(16)) expects "15 or 16 digits"
+        new "Creates an MEI from the 15 digits of an IMEI, or the 16 of an IMEISV.";
     /// MSISDN (§8.11): the telephone number of the subscriber.
-    Msisdn "MSISDN" "8.11" digits;
+    Msisdn "MSISDN" "8.11" digits(1, None) expects "digits"
+        new "Creates an MSISDN from the digits of a telephone number, with its country code.";
     /// Fully Qualified Domain Name (FQDN) (§8.66).
-    Fqdn "FQDN" "8.66" name;
+    Fqdn "FQDN" "8.66" name expects "a name of at most 253 octets, in labels of 1 to 63"
+        new "Creates an FQDN from its text, such as `mme.example.org`.";
 }
 
 oxirush_utils::reads_itself!(Imsi<'a>, Apn<'a>, Mei<'a>, Msisdn<'a>, Fqdn<'a>);
