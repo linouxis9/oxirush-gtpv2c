@@ -33,7 +33,8 @@ pub use oxirush_utils::tables::{Codec, IeFault, IeType};
 /// - it does not decode, or its length is 0;
 /// - its spare bits are set.
 ///
-/// `Debug` does not print the octets of an IE that can hold a key or a password.
+/// `Debug` prints the number of octets, not the octets, of an IE that can hold a key or a
+/// password, and of an unknown IE.
 #[derive(Clone, PartialEq, Eq)]
 pub struct RawIe<'a> {
     /// The IE type.
@@ -61,6 +62,13 @@ impl oxirush_utils::fields::IntoOwned for RawIe<'_> {
 /// A [`RawIe`] that owns its octets, for a struct that keeps it.
 pub type OwnedRawIe = RawIe<'static>;
 
+/// Whether an IE of this type can hold a key or a password. Nobody knows what an unknown one
+/// holds: IE type 54 has the keys of an SRVCC request (TS 29.280, 6.5).
+pub(crate) fn can_hold_secret(ie_type: u16) -> bool {
+    crate::registry::ie_type_info(ie_type).is_none()
+        || oxirush_utils::tables::holds_secret::<crate::Gtpv2c>(ie_type)
+}
+
 impl core::fmt::Debug for RawIe<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         let mut debug = f.debug_struct("RawIe");
@@ -68,7 +76,7 @@ impl core::fmt::Debug for RawIe<'_> {
             .field("ie_type", &self.ie_type)
             .field("instance", &self.instance)
             .field("length", &self.length);
-        match oxirush_utils::tables::holds_secret::<crate::Gtpv2c>(self.ie_type) {
+        match can_hold_secret(self.ie_type) {
             true => debug.field("octets", &format_args!("{} octets", self.octets.len())),
             false => debug.field("octets", &self.octets),
         };
@@ -91,11 +99,6 @@ impl<'a> RawIe<'a> {
     #[doc(alias("to_owned", "owned", "keep"))]
     pub fn into_owned(self) -> RawIe<'static> {
         oxirush_utils::fields::IntoOwned::into_owned(self)
-    }
-
-    /// Returns whether the content is empty.
-    pub fn is_null(&self) -> bool {
-        self.octets.is_empty()
     }
 }
 

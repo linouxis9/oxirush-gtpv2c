@@ -72,13 +72,32 @@ pub(crate) fn is_path(message_type: u8) -> bool {
 /// A GTPv2-C message.
 ///
 /// A decoded message borrows its octet values from the buffer.
-/// [`into_owned`](Message::into_owned) copies them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// [`into_owned`](Message::into_owned) copies them. `Debug` prints no key and no password.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Message<'a> {
     /// The header.
     pub header: Header,
     /// The message type and the IEs.
     pub body: Body<'a>,
+}
+
+impl core::fmt::Debug for Message<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let mut debug = f.debug_struct("Message");
+        debug.field("header", &self.header);
+        match &self.body {
+            // An unknown message can have keys, as an SRVCC request of TS 29.280 has
+            Body::Other {
+                message_type,
+                octets,
+            } => debug.field(
+                "body",
+                &format_args!("Other({message_type}, {} octets)", octets.len()),
+            ),
+            body => debug.field("body", body),
+        };
+        debug.finish()
+    }
 }
 
 impl oxirush_utils::fields::IntoOwned for Message<'_> {
@@ -591,6 +610,8 @@ pub(crate) mod forms {
 
     impl Message<'_> {
         /// Returns the message as a JSON tree.
+        ///
+        /// The tree has the keys and the passwords of the message in clear.
         pub fn to_tree(&self) -> Value {
             Tree::to_tree(self)
         }

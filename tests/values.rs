@@ -243,6 +243,23 @@ fn the_debug_of_an_ie_hides_a_password_and_a_key() {
         let kept = format!("{:?}", RawIe::new(ie_type, 0, &pap[..]));
         assert!(!shows(&kept), "IE type {ie_type}: {kept}");
     }
+    // An IE read without decoding it, and the iterator that has it
+    let pco = ie(78, 0, &pap);
+    let ies = framing::ies(&pco);
+    assert_eq!(format!("{ies:?}"), "Ies(27 octets)");
+    let slice = format!("{:?}", ies.clone().next().unwrap().unwrap());
+    assert!(slice.ends_with("value: 23 octets }"), "{slice}");
+    // The vectors of an MM Context
+    let vector = Quadruplet {
+        xres: pap[..].into(),
+        kasme: Key(*b"s3cret, s3cret, s3cret, s3cret, "),
+        ..Default::default()
+    };
+    let vector = format!("{vector:?}");
+    assert!(
+        !shows(&vector) && vector.contains("xres: 23 octets"),
+        "{vector}"
+    );
     // An MM Context with fields of their own, a Bearer Context and a PDN Connection, which
     // can contain an F-Container
     for ie_type in [107, 93, 109] {
