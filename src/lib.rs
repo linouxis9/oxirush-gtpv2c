@@ -111,9 +111,10 @@ pub use ie::{Codec, IeFault, OwnedRawIe, RawIe};
 pub use ie::{IeType, Placed};
 pub use message::{Body, Message, OwnedBody, OwnedMessage, is_initial};
 pub use mm_context::{
-    AccessRestriction, Key, Later, MmContextEpsSecurityContextQuadrupletsAndQuintuplets, NextHop,
-    OldSecurityContext, OwnedLater, OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets,
-    OwnedQuadruplet, OwnedQuintuplet, Quadruplet, Quintuplet,
+    AccessRestriction, Key, MmContextEpsSecurityContextQuadrupletsAndQuintuplets,
+    MmContextLaterFields, NextHop, OldSecurityContext,
+    OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets, OwnedMmContextLaterFields,
+    OwnedQuadruplet, OwnedQuintuplet, Quadruplet, Quintuplet, UeAmbr,
 };
 pub use oxirush_utils::fields::{Octets, OwnedOctets};
 pub use oxirush_utils::tables::{Missing, WrongMessage};

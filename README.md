@@ -285,7 +285,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         nas_uplink_count: 3,
         kasme: Key([0x11; 32]),
         nh: Some(NextHop { nh: Key([0x22; 32]), ncc: 2, ..Default::default() }),
-        subscribed_ue_ambr: Some((100_000, 200_000)),
+        subscribed_ue_ambr: Some(UeAmbr { uplink: 100_000, downlink: 200_000 }),
         ue_network_capability: Octets::from(&[0xf0, 0xf0, 0xc0, 0xc0]),
         ..Default::default()
     };
