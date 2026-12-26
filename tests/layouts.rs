@@ -198,3 +198,18 @@ fn the_guti_and_plmn_id_place_a_three_digit_mnc_differently() {
     PlmnId::from(plmn).encode(&mut encoded).unwrap();
     assert_eq!(encoded, plmn_id);
 }
+
+#[test]
+fn the_pgw_control_plane_endpoint_has_one_name_in_both_messages() {
+    let pgw = FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 0, [192, 0, 2, 3].into());
+    let request = CreateSessionRequest::default().with_pgw_control_plane_f_teid(pgw.clone());
+    assert_eq!(request.pgw_control_plane_f_teid().unwrap(), &pgw);
+    let mut response = CreateSessionResponse::default().with_pgw_control_plane_f_teid(pgw);
+    response.pgw_control_plane_f_teid.as_mut().unwrap().teid = 31;
+    let message = Message::tunnel(11, 1, response);
+    let wire = message.encode().unwrap();
+    let message = Message::decode(&wire).unwrap();
+    let response = message.as_create_session_response().unwrap();
+    assert_eq!(response.pgw_control_plane_f_teid().unwrap().teid, 31);
+    assert_eq!(request.pgw_control_plane_f_teid().unwrap().teid, 0);
+}

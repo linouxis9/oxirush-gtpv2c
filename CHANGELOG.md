@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Use `pgw_control_plane_f_teid` on both Create Session Request and Create
+  Session Response for the PGW control-plane endpoint. The JSON names
+  still match Tables 7.2.1-1 and 7.2.2-1.
+
 ## 0.1.0 - unreleased
 
 The first version. It implements TS 29.274 V19.6.0 (2026-03).

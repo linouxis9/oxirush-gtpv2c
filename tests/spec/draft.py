@@ -289,6 +289,9 @@ for number in order:
     fields = set()
     for row in table['rows']:
         field = row.get('field') or snake(re.sub(r'\s*\([^)]*\)', '', row['name']))
+        # Create Session uses IE 87, instance 1 for the PGW in both directions.
+        if number in ('7.2.1-1', '7.2.2-1') and (row['type'], row['instance']) == (87, '1'):
+            field = 'pgw_control_plane_f_teid'
         if field in fields:
             field = f'{field}_{row["instance"]}'
         while field in fields:

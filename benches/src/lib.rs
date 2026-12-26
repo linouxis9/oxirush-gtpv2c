@@ -147,7 +147,7 @@ pub fn read_values(message: &Message, mut field: impl FnMut(&'static str, u64)) 
             if let Some(sender) = &request.sender_f_teid_for_control_plane {
                 f_teid(sender, &mut field);
             }
-            if let Some(pgw) = &request.pgw_s5_s8_address_for_control_plane_or_pmip {
+            if let Some(pgw) = &request.pgw_control_plane_f_teid {
                 f_teid(pgw, &mut field);
             }
             if let Some(apn) = &request.access_point_name {
