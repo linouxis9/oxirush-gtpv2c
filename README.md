@@ -15,6 +15,25 @@ it to create sessions for phones. A 4G and a 5G core use it on the N26
 interface when a phone moves between them. A message consists of *information
 elements* (IEs), such as the IMSI of the subscriber.
 
+## Installation
+
+Until the first crates.io release, add the Git dependency to `Cargo.toml`.
+
+```toml
+[dependencies]
+oxirush-gtpv2c = { git = "https://github.com/linouxis9/oxirush-gtpv2c", features = ["tree"] }
+hex = "0.4" # for the examples on this page
+```
+
+| Feature | Adds |
+|---------|------|
+| `tree` | Messages as JSON trees, and paths to read and edit them |
+
+No feature is enabled by default. The minimum supported Rust version is 1.88.
+`cargo doc --open -p oxirush-gtpv2c` shows the API.
+
+## Exchange an Echo Request and Response
+
 ```rust
 use oxirush_gtpv2c::*;
 
@@ -36,22 +55,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Installation
+## Choose a decoder
 
-The crate is not on crates.io yet. Use the repository:
+| You want | Use |
+|----------|-----|
+| To read a message and drop it | `Message::decode`, which borrows from the buffer |
+| To keep a message | `Message::decode_owned`, which copies |
+| To keep some of the messages | `Message::decode`, then `into_owned()` for those |
+| To read a datagram that can have several messages | `Message::decode_datagram` |
+| To find one IE without decoding the others | The module `framing` |
 
-```toml
-[dependencies]
-oxirush-gtpv2c = { git = "https://github.com/linouxis9/oxirush-gtpv2c", features = ["tree"] }
-hex = "0.4" # for the examples on this page
-```
-
-| Feature | Adds |
-|---------|------|
-| `tree` | Messages as JSON trees, and paths to read and edit them |
-
-No feature is enabled by default. The minimum supported Rust version is 1.88.
-`cargo doc --open -p oxirush-gtpv2c` shows the API.
+A message with an unknown or wrong IE still decodes. The IE is kept as octets,
+and `check()` reports it. Decoding fails if the lengths do not fit the octets.
 
 ## Terms
 
@@ -70,25 +85,19 @@ No feature is enabled by default. The minimum supported Rust version is 1.88.
 | Cause | The IE that says whether a request was accepted, and why not |
 | Instance | A number that tells apart two IEs of one type in a message |
 
-## Which function decodes
-
-| You want | Use |
-|----------|-----|
-| To read a message and drop it | `Message::decode`, which borrows from the buffer |
-| To keep a message | `Message::decode_owned`, which copies |
-| To keep some of the messages | `Message::decode`, then `into_owned()` for those |
-| To read a datagram that can have several messages | `Message::decode_datagram` |
-| To find one IE without decoding the others | The module `framing` |
-
-A message with an unknown or wrong IE still decodes. The IE is kept as octets,
-and `check()` reports it. Decoding fails if the lengths do not fit the octets.
-
 ## Build a message and check it
 
-`new()` takes the mandatory IEs. `with_` methods add the others. An IE of one
-value, such as the EPS Bearer ID or the RAT Type, takes the value itself.
-`encode()` does not check a message: call `check()` first. It returns what is
-wrong, with the Cause for the answer.
+`new()` takes the mandatory IEs. Add other IEs with `with_` methods.
+A Forward Relocation Request also requires one MM Context. Choose its type
+as in the [N26 example](#send-a-security-context-on-n26).
+
+An IE with a single field, such as RAT Type, takes its value directly.
+Call `check()` before `encode()` to find errors. The encoder also writes
+malformed messages for tests.
+
+This example builds the mandatory part of a Create Session Request on S11.
+Your application selects the APN and supplies the conditional IEs for the
+procedure and interface (Table 7.2.1-1).
 
 ```rust
 use std::net::Ipv4Addr;
@@ -129,9 +138,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-If several things are wrong, the one to answer comes first. `check()` looks at
-one message only. It does not know when most conditional IEs are required, and it
-does not look into IEs that the crate keeps as octets.
+For a request, use the first deviation with a Cause. A receiver can ignore
+spare bits and unknown IEs. `check()` examines one message at a time and
+leaves most procedure and interface conditions to your application.
 
 ## Read and change a message
 
@@ -183,10 +192,75 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Edit a bearer without moving unknown IEs
+
+Edit the typed message to keep interleaved IEs in wire order. A JSON tree
+groups all entries from one row together.
+
+```rust
+use oxirush_gtpv2c::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let wire = hex::decode(concat!(
+        "4822001f0000000100000200", // Modify Bearer Request
+        "5d0005004900010005",       // Bearer 5
+        "f9000100a5",               // Unknown IE
+        "5d0005004900010006",       // Bearer 6
+    ))?;
+    let mut message = Message::decode(&wire)?;
+    let request = message.as_modify_bearer_request_mut()?;
+    request.bearer_contexts_to_be_modified[1].set_eps_bearer_id(7);
+
+    let mut out = Vec::with_capacity(wire.len());
+    message.encode_into(&mut out)?;
+    let last = wire.len() - 1;
+    assert_eq!(out[..last], wire[..last]);
+    assert_eq!(out[last], 7);
+    Ok(())
+}
+```
+
+## Read a piggybacked request
+
+A Create Session Response can carry one Create Bearer Request.
+A Create Bearer Response can then carry one Modify Bearer Request.
+Process the response first. Discard the dedicated bearer request if the default
+bearer setup failed (§7.7.0).
+
+```rust
+use oxirush_gtpv2c::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let accepted = CauseValue::RequestAccepted;
+    let bearer = BearerContextInCreateBearerResponse::new(6, accepted);
+    let response = CreateBearerResponse::new(accepted, [bearer]);
+    let existing = BearerContextToBeModifiedInModifyBearerRequest::new(5);
+    let request = ModifyBearerRequest::default().with_bearer_contexts_to_be_modified(existing);
+    let pair = [Message::tunnel(1, 21, response), Message::tunnel(1, 32, request)];
+    let mut wire = Vec::new();
+    Message::encode_datagram(&pair, &mut wire)?;
+    assert_eq!(framing::check_piggyback(&wire), None);
+
+    let parts = Message::decode_datagram(&wire);
+    let [Ok(response), Ok(request)] = &parts[..] else { panic!("expected both messages") };
+    assert_eq!((response.body.message_type(), response.header.sequence), (96, 21));
+    assert_eq!((request.body.message_type(), request.header.sequence), (34, 32));
+
+    // A truncated request leaves the response intact.
+    wire.pop();
+    let parts = Message::decode_datagram(&wire);
+    assert!(parts[0].is_ok());
+    let error = parts[1].as_ref().unwrap_err();
+    assert_eq!(error.answer(), Some(Cause::new(CauseValue::InvalidOverallLength)));
+    Ok(())
+}
+```
+
 ## Receive messages
 
-GTPv2-C uses UDP port 2123. A decoded message borrows from the buffer. Call
-`into_owned()` to keep it after the next datagram.
+GTPv2-C uses UDP port 2123. This SGW example handles one Echo Request or
+Create Session Request per datagram on temporary local ports.
+Call `into_owned()` to keep a message when you reuse the receive buffer.
 
 ```rust
 use std::net::UdpSocket;
@@ -195,9 +269,11 @@ use oxirush_gtpv2c::*;
 
 /// The answer of an SGW to a datagram, or `None` if there is none.
 fn answer(datagram: &[u8]) -> Option<OwnedMessage> {
-    // A later version of GTP gets a Version Not Supported Indication
-    if datagram.first()? >> 5 > 2 {
-        return Some(Message::path(0, VersionNotSupportedIndication::default()));
+    // Check the version before interpreting any other header fields (§7.7.2).
+    match datagram.first()? >> 5 {
+        0 | 1 => return None,
+        2 => {}
+        _ => return Some(Message::path(0, VersionNotSupportedIndication::default())),
     }
     let message = match Message::decode(datagram) {
         Ok(message) => message,
@@ -220,12 +296,17 @@ fn answer(datagram: &[u8]) -> Option<OwnedMessage> {
     let request = message.as_create_session_request().ok()?;
     let mme = request.sender_f_teid_for_control_plane().map_or(0, |mme| mme.teid);
     // Reject a wrong request with its Cause, and any other because this SGW has no resources
-    let wrong = message.check().first().and_then(Deviation::answer);
+    let wrong = message.check().iter().find_map(Deviation::answer);
     let cause = wrong.unwrap_or(CauseValue::NoResourcesAvailable.into());
     Some(Message::tunnel(mme, sequence, CreateSessionResponse::rejected(cause)))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // A lower version can resemble a v2 Echo. An unsupported higher version gets a reply.
+    assert!(answer(&[0x22, 1, 0, 4, 0, 0, 0, 0]).is_none());
+    let higher = answer(&[0x60, 1, 0, 4, 0, 0, 0, 0]).unwrap();
+    assert!(matches!(higher.body, Body::VersionNotSupportedIndication(_)));
+
     // An MME sends an Echo Request, a datagram that is no message, and a request without IEs
     let sgw = UdpSocket::bind("127.0.0.1:0")?;
     let mme = UdpSocket::bind("127.0.0.1:0")?;
@@ -276,7 +357,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Send a security context on N26
 
-When a phone moves from 5G to 4G, the AMF sends its keys to the MME.
+During this 5G-to-4G handover, the AMF sends the UE’s security context to the
+MME. This example uses synthetic data and shows only the context transfer.
+Keep raw octets and JSON trees out of diagnostic logs.
+
+Only a Forward Relocation Request on S10 can carry an old EPS security context.
+Omit it on N26. An MME sender F-TEID alone cannot distinguish S10 from N26.
 
 ```rust
 use std::net::Ipv4Addr;
@@ -284,35 +370,37 @@ use std::net::Ipv4Addr;
 use oxirush_gtpv2c::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // The security of the UE: its algorithms, its NAS COUNTs and its keys
+    // Synthetic state for this example.
     let context = MmContextEpsSecurityContextQuadrupletsAndQuintuplets {
         ksi_asme: 1,
         used_nas_integrity: NasIntegrity::Eia2,
         used_nas_cipher: NasCipher::None,
         nas_downlink_count: 5,
         nas_uplink_count: 3,
-        kasme: Key([0x11; 32]),
-        nh: Some(NextHop { nh: Key([0x22; 32]), ncc: 2, ..Default::default() }),
+        nh: Some(NextHop { ncc: 2, ..Default::default() }),
         subscribed_ue_ambr: Some(UeAmbr { uplink: 100_000, downlink: 200_000 }),
         ue_network_capability: Octets::from(&[0xf0, 0xf0, 0xc0, 0xc0]),
         ..Default::default()
     };
     let amf = FTeid::ipv4(InterfaceType::N26AmfGtpC, 0x1001, Ipv4Addr::new(10, 0, 0, 1));
-    // new() does not take the MM Context, which is mandatory too: it has a method for each type
+    // Choose the EPS form of the mandatory MM Context.
     let request = ForwardRelocationRequest::new(amf).with_mme_sgsn_amf_ue_mm_context_eps(context);
     let octets = Message::tunnel(0, 7, request).encode()?;
 
     // The MME decodes the message and reads the context
     let message = Message::decode(&octets)?;
     assert!(message.check().is_empty());
-    let context = message.as_forward_relocation_request()?.mme_sgsn_amf_ue_mm_context_eps()?;
+    let request = message.as_forward_relocation_request()?;
+    let sender = request.sender_f_teid_for_control_plane()?;
+    assert_eq!(sender.interface_type, InterfaceType::N26AmfGtpC);
+    let context = request.mme_sgsn_amf_ue_mm_context_eps()?;
+    assert!(context.old_security_context.is_none());
     let ncc = context.nh.map(|next| next.ncc);
     assert_eq!((context.ksi_asme, context.nas_downlink_count, ncc), (1, 5, Some(2)));
     assert_eq!(context.used_nas_integrity, NasIntegrity::Eia2);
 
     // `Debug` does not print the keys
     assert_eq!(format!("{:?}", context.kasme), "Key(32 octets)");
-    assert!(!format!("{message:?}").contains("17, 17"));
     Ok(())
 }
 ```
@@ -321,8 +409,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - This is a codec. It does not send messages again, and has no timers. You
   choose the sequence numbers and the TEIDs.
-- Most IE types are kept as octets, such as the GUTI and the F-Container. Their
-  documentation says so.
+- Many IEs, including the GUTI and F-Container, remain opaque octets.
+- An extended IE keeps type 254. Its value starts with the two extension
+  octets (§8.2.1A). `RawIe` cannot encode a type above 255 directly.
 - The crate was tested with messages of one core, Open5GS v2.8.0, and with the
   test messages of go-gtp. No AMF or MME has received its N26 messages yet.
 
@@ -359,17 +448,11 @@ command line, where other processes may see the arguments.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute. To report a
 vulnerability, see [SECURITY.md](SECURITY.md).
 
-## The OxiRush family
+## Related crates
 
-- [oxirush-utils](https://github.com/linouxis9/oxirush-utils): 3GPP identities and JSON trees.
-- [oxirush-aper](https://github.com/linouxis9/oxirush-aper): the aligned PER codec of NGAP and S1AP.
-- [oxirush-nas](https://github.com/linouxis9/oxirush-nas): the NAS messages of 5G and 4G.
-- [oxirush-security](https://github.com/linouxis9/oxirush-security): NAS security, AKA and key derivation.
-- [oxirush-ngap](https://github.com/linouxis9/oxirush-ngap): NGAP, between a gNB and an AMF.
-- [oxirush-s1ap](https://github.com/linouxis9/oxirush-s1ap): S1AP, between an eNB and an MME.
-- [oxirush-gtp-u](https://github.com/linouxis9/oxirush-gtp-u): GTP-U tunnels and a test UPF.
-- [oxirush-pfcp](https://github.com/linouxis9/oxirush-pfcp): PFCP, between an SMF and a UPF.
-- [oxirush-sctp](https://github.com/linouxis9/oxirush-sctp): SCTP sockets for NGAP and S1AP.
+- [oxirush-utils](https://github.com/linouxis9/oxirush-utils) provides 3GPP identities and JSON trees.
+- [oxirush-gtp-u](https://github.com/linouxis9/oxirush-gtp-u) implements GTP-U tunnels.
+- [oxirush-pfcp](https://github.com/linouxis9/oxirush-pfcp) handles PFCP between control and user plane nodes.
 
 ## License
 
