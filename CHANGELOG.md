@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- PDN Address Allocation checks cover IPv6 prefixes, assigned interface
+  identifiers and extra address bytes on Non-IP and Ethernet connections.
 - The ARP and bearer QoS checks report priority level zero.
 - `peer::Peer` tracks Create Session, Modify Bearer and Delete Session
   transactions. The caller supplies messages, sockets and a clock.

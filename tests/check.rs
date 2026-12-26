@@ -418,3 +418,63 @@ fn a_tft_or_tad_has_at_most_255_value_octets() {
         check_template(Tad::decode(&octets).unwrap(), &octets, "8.20");
     }
 }
+
+#[test]
+fn paa_distinguishes_dynamic_and_assigned_ipv6_prefixes() {
+    // Table 7.2.1-1 uses all zeroes for a dynamic address request. §8.14 uses /64
+    // for an assigned address.
+    for kind in [2, 3] {
+        for (prefix, interface, valid) in
+            [(0, 0, true), (0, 1, false), (64, 1, true), (56, 1, false)]
+        {
+            let mut wire = vec![0; if kind == 2 { 18 } else { 22 }];
+            wire[0] = kind;
+            wire[1] = prefix;
+            wire[17] = interface;
+            let paa = Paa::decode(&wire).unwrap();
+            let found = paa.deviations();
+            assert_eq!(found.is_empty(), valid);
+            let mut encoded = Vec::new();
+            paa.encode(&mut encoded).unwrap();
+            assert_eq!(encoded, wire);
+        }
+    }
+}
+
+#[test]
+fn non_ip_and_ethernet_have_no_address_octets() {
+    for kind in [4, 5] {
+        assert!(Paa::decode(&[kind]).unwrap().deviations().is_empty());
+        let wire = [kind, 1, 2, 3, 4];
+        let paa = Paa::decode(&wire).unwrap();
+        let found = paa.deviations();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].clause, "8.14");
+        assert!(matches!(found[0].kind, DeviationKind::Rule(_)));
+        let mut encoded = Vec::new();
+        paa.encode(&mut encoded).unwrap();
+        assert_eq!(encoded, wire);
+    }
+}
+
+#[test]
+fn an_assigned_ipv6_address_has_a_nonzero_interface_identifier() {
+    for address in ["2001:db8::", "2001:db8::1"] {
+        let address: std::net::Ipv6Addr = address.parse().unwrap();
+        let accepted = CauseValue::RequestAccepted;
+        let bearer = BearerContextCreatedInCreateSessionResponse::new(5, accepted);
+        let response = CreateSessionResponse::new(accepted, [bearer])
+            .with_pdn_address_allocation(Paa::ipv6(address));
+        let found = Message::tunnel(11, 1, response).check();
+        if address.octets()[15] == 0 {
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].clause, "Table 7.2.2-1");
+            assert_eq!(found[0].path, "/gtpv2c/PDN Address Allocation (PAA)");
+            assert!(matches!(found[0].kind, DeviationKind::Rule(_)));
+            assert_eq!(found[0].answer(), None);
+            assert_eq!(found[0].offending_ie(), None);
+        } else {
+            assert!(found.is_empty());
+        }
+    }
+}

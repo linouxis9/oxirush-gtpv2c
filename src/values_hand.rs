@@ -312,6 +312,20 @@ impl<'a> Codec<'a> for Paa {
             found.push(Deviation::new(path, "8.14", DeviationKind::SpareBits));
         }
         refused(path, "8.14", self.fits(), found);
+        // A dynamic request has an all-zero IPv6 field (Table 7.2.1-1).
+        if let Some((length, address)) = self.ipv6
+            && length != 64
+            && !(length == 0 && address.is_unspecified())
+        {
+            let rule = "invalid IPv6 prefix length: expected 64 or an all-zero request";
+            found.push(Deviation::new(path, "8.14", DeviationKind::Rule(rule)));
+        }
+        if matches!(self.pdn_type, PdnTypeValue::NonIp | PdnTypeValue::Ethernet)
+            && !self.extra.is_empty()
+        {
+            let rule = "unexpected address octets for Non-IP or Ethernet";
+            found.push(Deviation::new(path, "8.14", DeviationKind::Rule(rule)));
+        }
         if matches!(self.pdn_type.value(), 0 | 6 | 7) {
             found.push(Deviation::new(
                 path,
@@ -320,6 +334,17 @@ impl<'a> Codec<'a> for Paa {
                     value: self.pdn_type.value().into(),
                 },
             ));
+        }
+    }
+
+    fn check_placed(&self, table: &'static str, path: &Path<'_>, found: &mut Vec<Deviation>) {
+        if table == "Table 7.2.2-1"
+            && self
+                .ipv6
+                .is_some_and(|(_, address)| address.octets()[8..] == [0; 8])
+        {
+            let rule = "expected a nonzero IPv6 interface identifier in the assigned address";
+            found.push(Deviation::new(path, table, DeviationKind::Rule(rule)));
         }
     }
 }
