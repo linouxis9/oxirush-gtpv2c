@@ -35,8 +35,11 @@ pub struct Location {
     /// The second code: the CI of a CGI, the SAC of a SAI, or the RAC of an RAI. 0 for the
     /// others.
     pub second: u16,
-    /// The spare bits. For an Extended Macro eNodeB ID, 0x04 is the SMeNB flag. For an RAI,
-    /// the bits of the last octet that are 0: the specification sets them all to 1.
+    /// The SMeNB flag of an Extended Macro eNodeB ID (§8.21.8).
+    /// A short ID has 18 bits and a long ID has 21. Leave this false for other locations.
+    pub smenb: bool,
+    /// The spare bits above the code, including the three ignored bits of a short ID.
+    /// For an RAI, each set bit represents a zero in the final octet.
     pub spare: u8,
 }
 
@@ -74,7 +77,20 @@ pub enum LocationKind {
 
 /// The place of the RAI in [`KINDS`]. Its second code has one octet, and the octet after it
 /// is all 1's (§8.21.3).
-const RAI: usize = 2;
+const RAI: usize = LocationKind::Rai as usize;
+const EXTENDED: usize = LocationKind::ExtendedMacroEnodeB as usize;
+
+/// Widths of the first code and the spare field, excluding SMeNB.
+fn widths(at: usize, smenb: bool) -> (u32, u32) {
+    let (_, size, _, second, bits) = KINDS[at];
+    match at {
+        RAI => (bits, 8),
+        EXTENDED if smenb => (18, 5),
+        EXTENDED => (bits, 2),
+        _ if second.is_some() => (bits, 0),
+        _ => (bits, 8 * size as u32 - bits),
+    }
+}
 
 /// The kinds of locations, in the order of their flags: the name, the octets after the PLMN,
 /// the names of the codes, and the bits of the first code.
@@ -141,16 +157,18 @@ impl Uli {
 
     /// Whether each location fits its fields.
     fn fits(&self) -> Result<(), Error> {
-        for (at, (location, (name, size, _, second, bits))) in
+        for (at, (location, (name, _, _, second, _))) in
             self.locations.iter().zip(KINDS).enumerate()
         {
             let Some(location) = location else { continue };
-            let spare_bits = match second {
-                // The spare of an RAI is a whole octet, after its RAC of one octet
-                Some(_) if at == RAI => 8,
-                Some(_) => 0,
-                None => 8 * size as u32 - bits,
-            };
+            if location.smenb && at != EXTENDED {
+                return Err(Error::Inconsistent {
+                    ie: "User Location Information (ULI)",
+                    field: "SMeNB",
+                    clause: "8.21.8",
+                });
+            }
+            let (bits, spare_bits) = widths(at, location.smenb);
             let most_second = match second {
                 Some(_) if at == RAI => 0xff,
                 Some(_) => u16::MAX,
@@ -178,7 +196,7 @@ impl<'a> Codec<'a> for Uli {
     ) -> Option<Self> {
         let (&flags, mut rest) = octets.split_first()?;
         let mut value = Self::default();
-        for (at, (_, size, _, second, bits)) in KINDS.iter().enumerate() {
+        for (at, (_, size, _, second, _)) in KINDS.iter().enumerate() {
             if flags >> at & 1 == 0 {
                 continue;
             }
@@ -200,8 +218,10 @@ impl<'a> Codec<'a> for Uli {
             let number = first
                 .iter()
                 .fold(0u32, |n, octet| n << 8 | u32::from(*octet));
+            location.smenb = at == EXTENDED && codes[0] & 0x80 != 0;
+            let (bits, spare_bits) = widths(at, location.smenb);
             location.code = number & ((1u32 << bits) - 1);
-            location.spare = (number >> bits) as u8;
+            location.spare = ((number >> bits) & ((1u32 << spare_bits) - 1)) as u8;
             if at == RAI {
                 location.second = codes[2].into();
                 location.spare = !codes[3];
@@ -220,7 +240,7 @@ impl<'a> Codec<'a> for Uli {
             .enumerate()
             .fold(0u8, |flags, (at, l)| flags | u8::from(l.is_some()) << at);
         out.push(flags);
-        for (at, (location, (_, size, _, second, bits))) in
+        for (at, (location, (_, size, _, second, _))) in
             self.locations.iter().zip(KINDS).enumerate()
         {
             let Some(location) = location else { continue };
@@ -228,7 +248,8 @@ impl<'a> Codec<'a> for Uli {
             // The spare of an RAI is octet c+6, after its RAC
             let spare = if at == RAI { 0 } else { location.spare };
             out.extend_from_slice(&location.plmn.0);
-            let number = u32::from(spare) << bits | location.code;
+            let (bits, _) = widths(at, location.smenb);
+            let number = u32::from(location.smenb) << 23 | u32::from(spare) << bits | location.code;
             out.extend_from_slice(&number.to_be_bytes()[4 - octets..]);
             if at == RAI {
                 out.extend_from_slice(&[location.second as u8, !location.spare]);
@@ -250,18 +271,11 @@ impl<'a> Codec<'a> for Uli {
     }
 
     fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
-        // The spare bits, but SMeNB of an Extended Macro eNodeB ID (bit 8 of its octet) and
-        // octet c+6 of an RAI
-        let spare = |at: usize, location: &Location| match at {
-            RAI => false,
-            7 => location.spare & 0x03 != 0,
-            _ => location.spare != 0,
-        };
         let set = self
             .locations
             .iter()
             .enumerate()
-            .any(|(at, l)| l.as_ref().is_some_and(|l| spare(at, l)));
+            .any(|(at, l)| at != RAI && l.is_some_and(|location| location.spare != 0));
         if set {
             found.push(Deviation::new(path, "8.21", DeviationKind::SpareBits));
         }
@@ -335,7 +349,7 @@ mod tree_form {
                 let Some(location) = location else { continue };
                 let mut e = Members::new();
                 e.put("PLMN", location.plmn.to_tree());
-                if at == 7 && location.spare & 0x04 != 0 {
+                if location.smenb {
                     e.put("SMeNB", Value::Bool(true));
                 }
                 e.put(code, tree::unsigned(location.code.into()));
@@ -345,7 +359,6 @@ mod tree_form {
                 // Octet c+6 of an RAI as written, where it is not all 1's
                 let (set, spare) = match at {
                     RAI => (location.spare != 0, !location.spare),
-                    7 => (location.spare & 0x03 != 0, location.spare & 0x03),
                     _ => (location.spare != 0, location.spare),
                 };
                 if set {
@@ -362,10 +375,14 @@ mod tree_form {
         fn from_tree(value: &Value, reading: &mut Reading) -> Result<Self, Refused> {
             let read = reading.members(value, Self::FIELDS)?;
             let mut uli = Self::default();
-            for (at, (name, _, code, second, bits)) in KINDS.into_iter().enumerate() {
+            for (at, (name, _, code, second, _)) in KINDS.into_iter().enumerate() {
                 uli.locations[at] = reading.optional(&read, name, |v, r| {
                     let e = r.members(v, MEMBERS[at])?;
                     let plmn = r.member(&e, "PLMN", PlmnId::from_tree)?;
+                    let smenb = at == EXTENDED
+                        && r.optional(&e, "SMeNB", |v, r| r.boolean(v))?
+                            .unwrap_or(false);
+                    let (bits, spare_bits) = widths(at, smenb);
                     let code =
                         r.member(&e, code, |v, r| r.unsigned(v, 0, (1u64 << bits) - 1))? as u32;
                     let upper = if at == RAI { 0xff } else { 0xffff };
@@ -374,23 +391,20 @@ mod tree_form {
                         None => 0,
                     };
                     let written = r
-                        .optional(&e, "Spare", |v, r| r.unsigned(v, 0, 0xff))?
+                        .optional(&e, "Spare", |v, r| {
+                            r.unsigned(v, 0, (1u64 << spare_bits) - 1)
+                        })?
                         .map(|spare| spare as u8);
                     // Octet c+6 of an RAI, as written
-                    let mut spare = match at {
+                    let spare = match at {
                         RAI => !written.unwrap_or(0xff),
                         _ => written.unwrap_or(0),
                     };
-                    if at == 7
-                        && r.optional(&e, "SMeNB", |v, r| r.boolean(v))?
-                            .unwrap_or(false)
-                    {
-                        spare |= 0x04;
-                    }
                     Ok(Location {
                         plmn,
                         code,
                         second,
+                        smenb,
                         spare,
                     })
                 })?;

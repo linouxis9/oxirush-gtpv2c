@@ -69,10 +69,9 @@ fn the_encoder_takes_the_codes_and_spare_bits_that_fit() {
 fn smenb_is_no_spare_bit() {
     // SMeNB set, ID 0x12345
     let smenb = uli("8021f354812345");
-    assert_eq!(
-        smenb.get(LocationKind::ExtendedMacroEnodeB).unwrap().spare,
-        0x04
-    );
+    let id = smenb.get(LocationKind::ExtendedMacroEnodeB).unwrap();
+    assert!(id.smenb);
+    assert_eq!(id.spare, 0);
     assert!(smenb.deviations().is_empty());
     // A spare bit set
     let spare = uli("8021f354212345");
@@ -104,4 +103,58 @@ fn the_tree_has_smenb_and_the_spare_bits_apart() {
     assert!(from_value::<Uli>(&largest.parse().unwrap()).is_ok());
     let wider = r#"{"ECGI":{"PLMN":"123-45","ECI":268435456}}"#;
     assert!(from_value::<Uli>(&wider.parse().unwrap()).is_err());
+}
+
+/// Only bits 1 and 2 of octet g+3 belong to a short ID (§8.21.8).
+#[test]
+fn the_short_enodeb_id_ignores_bits_three_to_five() {
+    for spare in [0, 4, 8, 16, 32, 64, 0x7c] {
+        let octets = [0x80, 0x21, 0xf3, 0x54, 0x81 | spare, 0x23, 0x45];
+        let value = Uli::decode(&octets).unwrap();
+        let id = value.get(LocationKind::ExtendedMacroEnodeB).unwrap();
+        assert_eq!(id.code, 0x12345);
+        assert!(id.smenb);
+        assert_eq!(id.spare, spare >> 2);
+        let mut encoded = Vec::new();
+        value.encode(&mut encoded).unwrap();
+        assert_eq!(encoded, octets);
+        let found = value.deviations();
+        if spare == 0 {
+            assert!(found.is_empty());
+        } else {
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].kind, DeviationKind::SpareBits);
+            assert_eq!(found[0].answer(), None);
+        }
+        #[cfg(feature = "tree")]
+        {
+            use oxirush_gtpv2c::tree::{Tree, from_value};
+            let tree = value.to_tree();
+            let name = "Extended Macro eNodeB ID";
+            assert_eq!(tree[name][name].as_u64(), Some(0x12345));
+            assert_eq!(from_value::<Uli>(&tree).unwrap(), value);
+        }
+    }
+
+    let mut short = uli("8021f35483ffff");
+    assert!(encodes(&short));
+    short.locations[7].as_mut().unwrap().code = 1 << 18;
+    assert!(!encodes(&short));
+    #[cfg(feature = "tree")]
+    {
+        use oxirush_gtpv2c::tree::{Tree, from_value};
+        assert!(from_value::<Uli>(&short.to_tree()).is_err());
+    }
+    let tai = Location {
+        smenb: true,
+        ..Default::default()
+    };
+    assert!(!encodes(&Uli::default().with(LocationKind::Tai, tai)));
+    let long = uli("8021f3541fffff");
+    assert_eq!(
+        long.get(LocationKind::ExtendedMacroEnodeB).unwrap().code,
+        0x1fffff
+    );
+    assert!(long.deviations().is_empty());
+    assert!(encodes(&long));
 }

@@ -6,3 +6,5 @@ The first version. It implements TS 29.274 V19.6.0 (2026-03).
 
 - Use `framing::check_piggyback` to check a datagram. `Error::MessageLength`
   now includes the carrier type. A wrong overall length gives Cause 105.
+- Use `Location::smenb` for the short eNodeB ID flag. `code` holds the
+  18-bit or 21-bit ID. `spare` retains ignored bits.
