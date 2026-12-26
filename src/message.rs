@@ -375,7 +375,10 @@ impl<'a> Message<'a> {
         if let Body::UeRegistrationQueryResponse(response) = &self.body
             && rejection.is_some()
             && response.imsi.is_none()
-            && !response.raw.iter().any(|ie| ie.ie_type == 1)
+            && !response
+                .raw
+                .iter()
+                .any(|ie| (ie.ie_type, ie.instance) == (1, 0))
         {
             let missing = DeviationKind::MandatoryMissing { ie: (1, 0) };
             found.push(Deviation::new("/gtpv2c/IMSI", "6.1.1", missing));

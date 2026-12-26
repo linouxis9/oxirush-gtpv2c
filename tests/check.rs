@@ -381,3 +381,15 @@ fn a_message_full_of_wrong_ies_is_checked() {
         }
     }
 }
+
+#[test]
+fn a_rejected_ue_registration_query_needs_imsi_instance_zero() {
+    let missing = DeviationKind::MandatoryMissing { ie: (1, 0) };
+    // Empty IMSI, first in the wrong instance, then in the expected instance.
+    let wrong = kinds(check("489f0012000000010000010002000200600001000001"));
+    assert!(wrong.contains(&missing), "{wrong:?}");
+    assert!(wrong.contains(&DeviationKind::Unexpected { ie: (1, 1) }));
+    let empty = kinds(check("489f0012000000010000010002000200600001000000"));
+    assert!(!empty.contains(&missing), "{empty:?}");
+    assert!(empty.contains(&DeviationKind::NullLength { ie: (1, 0) }));
+}
