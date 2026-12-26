@@ -31,8 +31,7 @@ include = [
 [features]
 # The tree of a message, its paths and its edits, on the engine of oxirush-utils.
 tree = ["oxirush-utils/tree"]
-# The layout of each value as the crate reads it, which the test `spec` compares with the
-# figures of the document: for that test alone.
+# Field layout metadata for specification tests.
 spec = []
 
 [dependencies]

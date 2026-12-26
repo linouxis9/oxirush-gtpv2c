@@ -573,3 +573,58 @@ fn conditions() {
     assert!(checked > 30, "{checked} rows checked");
     report(problems);
 }
+
+/// Check the decoder's minimum for fields with one fixed prefix in Table 8.1-1.
+/// A wrong field width must fail even if the table metadata still has the right number.
+#[cfg(feature = "spec")]
+#[test]
+fn fixed_prefixes() {
+    let lengths: BTreeMap<u16, usize> = records(IE_TYPES_TSV)
+        .into_iter()
+        .filter_map(|row| Some((row[0].parse().ok()?, row[3].parse().ok()?)))
+        .collect();
+    macro_rules! layouts {
+        ($($ty:ident),* $(,)?) => {
+            [$(($ty::IE_TYPE, $ty::TYPE_NAME, $ty::LAYOUT)),*]
+        };
+    }
+    for (number, name, layout) in layouts!(
+        Ambr,
+        Ebi,
+        BearerLevelQualityOfService,
+        FlowQualityOfService,
+        RatType,
+        ServingNetwork,
+        DelayValue,
+        ChargingId,
+        ChargingCharacteristics,
+        BearerFlags,
+        PdnType,
+        ProcedureTransactionId,
+        HopCounter,
+        UeTimeZone,
+        PortNumber,
+        ApnRestriction,
+        SelectionMode,
+        NodeType,
+        RfspIndex,
+        NodeFeatures,
+        Arp,
+        EpcTimer,
+        SignallingPriorityIndication,
+        UliTimestamp,
+        TwanIdentifierTimestamp,
+        Metric,
+        SequenceNumber,
+        TimerInSeconds,
+    ) {
+        let n = lengths[&number];
+        let read = layout.unwrap().read;
+        let wire = vec![0; n];
+        assert!(read(&wire).is_some(), "{name} needs more than {n} octets");
+        assert!(
+            read(&wire[..n - 1]).is_none(),
+            "{name} takes fewer than {n} octets"
+        );
+    }
+}

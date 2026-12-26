@@ -4,7 +4,7 @@
 |---|---|
 | `first.rs` | Messages written octet by octet |
 | `datagram.rs` | Message lengths, piggybacked pairs and their error responses |
-| `spec.rs` | IE types, message tables and selected conditions against TS 29.274 V19.6.0 |
+| `spec.rs` | IE types, selected decoder widths, message tables and conditions against TS 29.274 V19.6.0 |
 | `captures.rs` | Messages of an Open5GS lab: each encodes back to the same octets, directly and through its tree |
 | `vectors.rs` | The same for the test messages of go-gtp v0.8.12 |
 | `context.rs` | MM Context alternatives, invalid values and sender restrictions |
