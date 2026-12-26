@@ -213,3 +213,25 @@ fn the_pgw_control_plane_endpoint_has_one_name_in_both_messages() {
     assert_eq!(response.pgw_control_plane_f_teid().unwrap().teid, 31);
     assert_eq!(request.pgw_control_plane_f_teid().unwrap().teid, 0);
 }
+
+#[test]
+fn arp_priority_starts_at_one_in_both_ie_layouts() {
+    // TS 29.212 §5.3.45 defines 1 to 15. PCI and PVI are independent.
+    for pl in [0, 1, 8, 15] {
+        let wire = [pl << 2 | 0x41];
+        let arp = Arp::decode(&wire).unwrap();
+        let bearer = BearerLevelQualityOfService::new(9, pl);
+        for (found, clause) in [(arp.deviations(), "8.86"), (bearer.deviations(), "8.15")] {
+            if pl == 0 {
+                assert_eq!(found.len(), 1);
+                assert_eq!(found[0].clause, clause);
+                assert!(matches!(found[0].kind, DeviationKind::Rule(_)));
+            } else {
+                assert!(found.is_empty());
+            }
+        }
+        let mut encoded = Vec::new();
+        arp.encode(&mut encoded).unwrap();
+        assert_eq!(encoded, wire);
+    }
+}

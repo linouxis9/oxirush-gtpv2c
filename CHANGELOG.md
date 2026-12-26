@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The ARP and bearer QoS checks report priority level zero.
 - `peer::Peer` tracks Create Session, Modify Bearer and Delete Session
   transactions. The caller supplies messages, sockets and a clock.
 

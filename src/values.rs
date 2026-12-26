@@ -52,6 +52,9 @@ gtpv2c_layout! {
         mbr_downlink "Maximum bit rate for downlink": U40,
         gbr_uplink "Guaranteed bit rate for uplink": U40,
         gbr_downlink "Guaranteed bit rate for downlink": U40,
+    } check(this, path, found) {
+        oxirush_utils::fields::flag_rule(this.pl == 0, path, "8.15",
+            "invalid priority level: expected 1 to 15", found);
     }
     /// Flow Quality of Service (§8.16), with all four rates in kbps.
     pub struct FlowQualityOfService "8.16" {
@@ -431,6 +434,9 @@ crate::macros::gtpv2c_bits! {
         pl "PL": 0 3 4,
         /// Others cannot pre-empt the bearer. `false` means that they can.
         pvi "PVI": 0 1 1,
+    } check(this, path, found) {
+        oxirush_utils::fields::flag_rule(this.pl == 0, path, "8.86",
+            "invalid priority level: expected 1 to 15", found);
     }
 }
 
