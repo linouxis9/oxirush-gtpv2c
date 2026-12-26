@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `peer::Peer` tracks Create Session, Modify Bearer and Delete Session
+  transactions. The caller supplies messages, sockets and a clock.
+
 - Use `pgw_control_plane_f_teid` on both Create Session Request and Create
   Session Response for the PGW control-plane endpoint. The JSON names
   still match Tables 7.2.1-1 and 7.2.2-1.

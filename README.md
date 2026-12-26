@@ -256,6 +256,67 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Track a session transaction
+
+Use one `peer::Peer` for each local address and port. The MME chooses its
+sequence number and the SGW's TEID. The application supplies the IEs, sends
+the returned datagrams and provides a monotonic clock. The peer matches
+responses, remembers replies to duplicate requests and tracks retries (§7.6).
+
+```rust
+use std::net::SocketAddr;
+use std::time::Duration;
+
+use oxirush_gtpv2c::{peer::{Config, Event, Peer, Timeout}, *};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = Config {
+        t3_response: Duration::from_secs(2),
+        n3_requests: 2,
+        remember_for: Duration::from_secs(10),
+        max_outstanding: 16,
+        max_incoming: 16,
+    };
+    let a: SocketAddr = "192.0.2.1:35001".parse()?;
+    let b: SocketAddr = "192.0.2.2:2123".parse()?;
+    let mut mme = Peer::new(a, config)?;
+    let mut sgw = Peer::new(b, config)?;
+
+    // The local TEID is 11, the SGW's is 22 and bearer 5 is the default.
+    let delete = DeleteSessionRequest::default()
+        .with_linked_eps_bearer_id(5)
+        .with_indication_flags(Indication { oi: true, ..Default::default() });
+    let request = Message::tunnel(22, 7, delete);
+    let first = mme.request(Duration::ZERO, b.ip(), 11, &request)?;
+    let sent = first.octets.to_vec();
+
+    // Suppose the first datagram never arrives.
+    let now = mme.next_timeout().unwrap();
+    let Some(Timeout::Retry(tx)) = mme.poll_timeout(now) else { panic!("expected retry") };
+    assert_eq!(tx.octets, sent);
+    let Event::Request { id, message } = sgw.receive(now, tx.source, tx.octets)?
+        else { panic!("expected request") };
+    assert!(message?.check().is_empty());
+
+    // The SGW decides the outcome. Here the tunnel is unknown (§5.5.2).
+    let rejection = DeleteSessionResponse::new(CauseValue::ContextNotFound);
+    let reply = Message::tunnel(0, id.sequence(), rejection);
+    let tx = sgw.reply(now, id, &reply)?;
+    let Event::Reply { message, deviations } = mme.receive(now, tx.source, tx.octets)?
+        else { panic!("expected reply") };
+    assert!(deviations.is_empty());
+    assert_eq!(message.cause(), Some(CauseValue::ContextNotFound));
+    assert_eq!(mme.next_timeout(), None);
+    Ok(())
+}
+```
+
+Check the deviations before acting on a response. A matching reply that
+fails to decode or has the wrong TEID ends the transaction with
+`Event::Failed`. A duplicate request gets `Event::Duplicate` while the
+application prepares the response and `Event::Replay` after it answers.
+Keep the same time origin and poll until `poll_timeout` returns `None`.
+
 ## Receive messages
 
 GTPv2-C uses UDP port 2123. This SGW example handles one Echo Request or
@@ -429,8 +490,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Limits
 
-- This is a codec. It does not send messages again, and has no timers. You
-  choose the sequence numbers and the TEIDs.
+- The transaction table covers single Create Session, Modify Bearer and
+  Delete Session exchanges. You handle sockets, session state, commands,
+  piggybacked messages and path management.
 - The F-Container and other IEs remain opaque octets.
 - An extended IE keeps type 254. Its value starts with the two extension
   octets (§8.2.1A). `RawIe` cannot encode a type above 255 directly.
