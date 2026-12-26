@@ -181,3 +181,20 @@ fn timestamps_and_timers_keep_their_widths_and_extension_octets() {
             .is_err()
     );
 }
+
+#[test]
+fn the_guti_and_plmn_id_place_a_three_digit_mnc_differently() {
+    // MNC digit 3 is in octet 6 of the GUTI (§8.47) and octet 7 of the PLMN ID (§8.50).
+    let guti = [0x13, 0x00, 0x14, 0, 2, 1, 0x12, 0x34, 0x56, 0x78];
+    let plmn_id = [0x13, 0x40, 0x01];
+    let plmn = identity::Plmn::new("310", "410").unwrap();
+    let identity = identity::GutiEps::new(plmn, 2, 1, 0x1234_5678);
+    assert_eq!(Guti::decode(&guti).unwrap().identity(), Some(identity));
+    assert_eq!(PlmnId::decode(&plmn_id).unwrap().plmn(), Some(plmn));
+    let mut encoded = Vec::new();
+    Guti::from(identity).encode(&mut encoded).unwrap();
+    assert_eq!(encoded, guti);
+    encoded.clear();
+    PlmnId::from(plmn).encode(&mut encoded).unwrap();
+    assert_eq!(encoded, plmn_id);
+}
