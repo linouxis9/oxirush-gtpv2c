@@ -586,7 +586,7 @@ fn an_ie_type_extension_stays_with_its_payload() {
         );
     }
     let mut echo = EchoRequest::new(1);
-    echo.raw.push(RawIe::new(258, 3, &[0xab]));
+    echo.raw.push(RawIe::new(258, 3, [0xab]));
     let error = Message::path(1, echo).encode().unwrap_err();
     assert!(matches!(
         error,

@@ -77,7 +77,7 @@ fn a_context_response_requires_the_ie_only_on_acceptance() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].kind, missing);
     let mut response = accepted;
-    response.raw.push(RawIe::new(107, 0, &[0]));
+    response.raw.push(RawIe::new(107, 0, [0]));
     let found = check(Message::tunnel(1, 2, response));
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(
