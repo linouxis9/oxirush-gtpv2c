@@ -32,6 +32,8 @@ fn request() -> tree::Value {
         "ies": {
             "IMSI": "208930000000001",
             "Sender's F-TEID for Control Plane": {"V4": true, "Interface Type": 40, "TEID / GRE Key": 0x1001, "IPv4 address": "10.0.0.1"},
+            "SGW S11/S4 IP Address and TEID for Control Plane": {"V4": true, "Interface Type": 11, "TEID / GRE Key": 0, "IPv4 address": "0.0.0.0"},
+            "S1-AP Cause": "0000",
             "MME/SGSN/AMF UE MM Context (EPS Security Context, Quadruplets and Quintuplets)": {
                 "Security Mode": 4,
                 "KSIASME": 1,

@@ -371,6 +371,9 @@ impl<'a> Message<'a> {
         };
         let mut found = self.header_deviations(context);
         crate::mm_context::check_message(&self.body, context, &mut found);
+        if let Body::ForwardRelocationRequest(request) = &self.body {
+            crate::check::sgw_addresses(request, context, &mut found);
+        }
         // The one rejection that needs another IE than the Cause (§6.1.1)
         if let Body::UeRegistrationQueryResponse(response) = &self.body
             && rejection.is_some()

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Forward Relocation checks use the sender interface to identify missing
+  SGW and S1-AP IEs. An AMF must use zero SGW addresses on N26.
 - PDN Address Allocation checks cover IPv6 prefixes, assigned interface
   identifiers and extra address bytes on Non-IP and Ethernet connections.
 - The ARP and bearer QoS checks report priority level zero.

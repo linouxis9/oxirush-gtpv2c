@@ -466,8 +466,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     };
     let amf = FTeid::ipv4(InterfaceType::N26AmfGtpC, 0x1001, Ipv4Addr::new(10, 0, 0, 1));
-    // Choose the EPS form of the mandatory MM Context.
-    let request = ForwardRelocationRequest::new(amf).with_mme_sgsn_amf_ue_mm_context_eps(context);
+    // The AMF uses a reserved TEID and a zero SGW address (Table 7.3.1-1).
+    let sgw = FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 0, Ipv4Addr::UNSPECIFIED);
+    let request = ForwardRelocationRequest::new(amf)
+        .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
+        .with_s1_ap_cause(FCause::new([0, 0])) // radio network, unspecified
+        .with_mme_sgsn_amf_ue_mm_context_eps(context);
     let octets = Message::tunnel(0, 7, request).encode()?;
 
     // The MME decodes the message and reads the context
