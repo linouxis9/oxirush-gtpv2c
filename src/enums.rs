@@ -22,7 +22,7 @@ oxirush_utils::named_values! {
     ///
     /// A receiver reads 71, 79, 99, 118, and 132 to 239 as 94, "Request rejected (reason not
     /// specified)".
-    pub enum CauseValue "Table 8.4-1" bits 8 reserved [0] read [71 ..= 71 as 94, 79 ..= 79 as 94, 99 ..= 99 as 94, 118 ..= 118 as 94, 132 ..= 239 as 94] {
+    pub enum CauseValue "Table 8.4-1" bits 8 reserved [0, 1] read [71 ..= 71 as 94, 79 ..= 79 as 94, 99 ..= 99 as 94, 118 ..= 118 as 94, 132 ..= 239 as 94] {
         2 LocalDetach "Local Detach",
         3 CompleteDetach "Complete Detach",
         4 RatChangedFrom3gppToNon3gpp "RAT changed from 3GPP to Non-3GPP",

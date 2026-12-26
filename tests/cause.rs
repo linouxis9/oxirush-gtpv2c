@@ -217,3 +217,45 @@ fn an_ie_with_a_wrong_value_is_answered_with_mandatory_ie_incorrect() {
     let name = "/Protocol Configuration Options (PCO)";
     assert_eq!(found(32, "4e000000", name).0, null((78, 0)));
 }
+
+/// The explicit rows for 0 and 1 in Table 8.4-1 say "Reserved", despite Note 2.
+#[test]
+fn a_reserved_detach_cause_is_incorrect() {
+    let check = |value| {
+        let mut octets = hex::decode("4895000e0000000100000100020002000000").unwrap();
+        octets[16] = value;
+        Message::decode(&octets).unwrap().check()
+    };
+    for value in [0, 1] {
+        let found = check(value);
+        let [wrong] = &found[..] else {
+            panic!("{found:?}")
+        };
+        assert_eq!(
+            wrong.kind,
+            DeviationKind::ReservedValue {
+                value: value.into()
+            }
+        );
+        let cause = Cause::new(CauseValue::MandatoryIeIncorrect);
+        assert_eq!(
+            wrong.answer(),
+            Some(cause.with_offending_ie(OffendingIe::new(2, 0)))
+        );
+    }
+    assert!(check(2).is_empty());
+    let spare = check(240);
+    assert_eq!(spare[0].kind, DeviationKind::SpareValue { value: 240 });
+    assert_eq!(spare[0].answer(), None);
+    for value in [71, 79, 99, 118, 132, 239] {
+        let found = check(value);
+        assert_eq!(
+            found[0].kind,
+            DeviationKind::ReadAs {
+                value: value.into(),
+                read: 94
+            }
+        );
+        assert_eq!(found[0].answer(), None);
+    }
+}
