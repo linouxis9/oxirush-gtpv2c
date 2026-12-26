@@ -36,9 +36,9 @@
 
 use core::fmt;
 
-use crate::Error;
 use crate::header::Header;
 use crate::ie::IeFault;
+use crate::{Deviation, DeviationKind, Error};
 
 /// An IE as a slice of the message. `Debug` prints the number of octets, not the octets, of an
 /// IE that can hold a key or a password, and of an unknown IE.
@@ -116,8 +116,48 @@ pub fn message_ies(octets: &[u8]) -> Result<(Header, u8, Ies<'_>), Error> {
             message_type,
             length,
             available: octets.len() - 4,
+            carrier: None,
         }),
     }
+}
+
+/// Checks the P flags and message types of a datagram (§5.5.1).
+///
+/// A Create Session Response can carry one Create Bearer Request.
+/// A Create Bearer Response can carry one Modify Bearer Request.
+/// Use [`Message::decode_datagram`](crate::Message::decode_datagram) for lengths and IE errors.
+pub fn check_piggyback(octets: &[u8]) -> Option<Deviation> {
+    let (header, response, length) = Header::decode(octets)?;
+    if !header.piggybacked {
+        return None;
+    }
+    let report = |rule| {
+        Some(Deviation::new(
+            "/header/P",
+            "5.5.1",
+            DeviationKind::Rule(rule),
+        ))
+    };
+    let Some(expected) = crate::message::request_after(response) else {
+        return report("unexpected P flag: this message cannot carry a request");
+    };
+    let end = 4 + usize::from(length);
+    if end < header.encoded_len() {
+        return None; // The first Message Length is invalid.
+    }
+    let Some((next, request, _)) = octets.get(end..).and_then(Header::decode) else {
+        return report("missing piggybacked request");
+    };
+    if next.piggybacked {
+        return report("unexpected P flag in the second message");
+    }
+    if next.version != 2 || request != expected {
+        return report(match expected {
+            95 => "expected a piggybacked Create Bearer Request",
+            _ => "expected a piggybacked Modify Bearer Request",
+        });
+    }
+    None
 }
 
 /// Takes the first IE off `octets`, which are not empty.

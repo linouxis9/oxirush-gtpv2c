@@ -132,7 +132,7 @@ impl Message<'static> {
     /// # Ok::<(), oxirush_gtpv2c::Error>(())
     /// ```
     pub fn decode_owned(octets: &[u8]) -> Result<Self, Error> {
-        Self::decode_with::<Copying>(octets)
+        Self::decode_with::<Copying>(octets, None)
     }
 }
 
@@ -190,55 +190,51 @@ impl<'a> Message<'a> {
     /// The last two contain the header, and [`Error::answer`] is the Cause, so that you can
     /// answer the message.
     pub fn decode(octets: &'a [u8]) -> Result<Self, Error> {
-        Self::decode_with::<Borrowing>(octets)
+        Self::decode_with::<Borrowing>(octets, None)
     }
 
-    fn decode_with<'i, M: MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Result<Self, Error> {
-        let (message, used) = Self::decode_first::<M>(octets)?;
-        if used != octets.len() {
-            let (header, message_type, length) = Header::decode(octets).ok_or(Error::TooShort {
-                octets: octets.len(),
-            })?;
-            return Err(Error::MessageLength {
-                header,
-                message_type,
-                length,
-                available: octets.len() - 4,
-            });
-        }
-        Ok(message)
-    }
-
-    /// Decodes every message of a datagram.
-    ///
-    /// A message with the P flag is followed by another one (§5.5.1). Each message is decoded
-    /// on its own: if one does not decode, its error is in its place.
-    pub fn decode_datagram(octets: &'a [u8]) -> Vec<Result<Self, Error>> {
-        datagram_parts(octets)
-            .into_iter()
-            .map(Message::decode)
-            .collect()
-    }
-
-    fn decode_first<'i, M: MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Result<(Self, usize), Error> {
+    fn decode_with<'i, M: MakeOctets<'i, 'a>>(
+        octets: &'i [u8],
+        carrier: Option<u8>,
+    ) -> Result<Self, Error> {
         let (header, message_type, length) = Header::decode(octets).ok_or(Error::TooShort {
             octets: octets.len(),
         })?;
-        let end = 4 + usize::from(length);
-        let Some(content) = octets.get(header.encoded_len()..end) else {
+        // Check the whole message before reading any IE (§7.7.1).
+        let available = octets.len() - 4;
+        if usize::from(length) != available {
             return Err(Error::MessageLength {
                 header,
                 message_type,
                 length,
-                available: octets.len() - 4,
+                available,
+                carrier,
             });
-        };
+        }
+        let content = &octets[header.encoded_len()..];
         let body = Body::decode::<M>(message_type, content).map_err(|fault| Error::Ies {
             header,
             message_type,
             fault,
         })?;
-        Ok((Self { header, body }, end))
+        Ok(Self { header, body })
+    }
+
+    /// Decodes the messages of a datagram in wire order.
+    ///
+    /// Process the response first (§7.7.0). Each message has its own result.
+    /// A length mismatch in a piggybacked request gives Cause 105 through
+    /// [`Error::answer`]. Use [`crate::framing::check_piggyback`] to check the pair.
+    pub fn decode_datagram(mut octets: &'a [u8]) -> Vec<Result<Self, Error>> {
+        let mut messages = Vec::with_capacity(1 + usize::from(has_p_flag(octets)));
+        let mut carrier = None;
+        while let Some((first, rest)) = split_message(octets) {
+            messages.push(Self::decode_with::<Borrowing>(first, carrier));
+            carrier = (messages.len() == 1 && first[0] >> 5 == 2).then_some(first[1]);
+            octets = rest;
+        }
+        messages.push(Self::decode_with::<Borrowing>(octets, carrier));
+        messages
     }
 
     /// Encodes the message.
@@ -266,14 +262,15 @@ impl<'a> Message<'a> {
     ///
     /// The same as for [`encode`](Self::encode).
     pub fn encode_into(&self, out: &mut Vec<u8>) -> Result<(), Error> {
-        self.encode_with(false, out)
+        self.encode_with(self.header.piggybacked, out)
     }
 
     /// Appends several messages to `out`, as one datagram.
     ///
-    /// It sets the P flag of each message except the last. The specification allows two
-    /// messages at most, and the first is a Create Session Response or a Create Bearer
-    /// Response (§5.5.1).
+    /// Sets the P flag on all messages except the last and clears it on the last.
+    /// Use [`encode_into`](Self::encode_into) on each message to preserve explicit P flags.
+    ///
+    /// Call [`crate::framing::check_piggyback`] on the result to check the pair (§5.5.1).
     ///
     /// # Errors
     ///
@@ -432,7 +429,7 @@ impl<'a> Message<'a> {
             (path && header.teid.is_some(), "/header/TEID", "5.5.1", Rule("unexpected TEID: an Echo message or a Version Not Supported Indication has none")),
             (tunnel && header.teid.is_none(), "/header/TEID", "5.5.1", Rule("missing TEID")),
             (header.priority.is_some() && header.teid.is_none(), "/header/Message Priority", "5.5.1", Rule("unexpected message priority: a header without a TEID has none")),
-            (known && header.piggybacked && !can_carry(message_type), "/header/P", "5.5.1", Rule("unexpected P flag: only a Create Session Response and a Create Bearer Response can have it")),
+            (known && header.piggybacked && request_after(message_type).is_none(), "/header/P", "5.5.1", Rule("unexpected P flag: only a Create Session Response and a Create Bearer Response can have it")),
         ];
         let broken = rules.into_iter().filter(|(broken, ..)| *broken);
         let mut found: Vec<Deviation> = broken
@@ -461,28 +458,27 @@ pub(crate) fn answered(message_type: u8) -> bool {
     is_initial(message_type) && !WITHOUT_CAUSE.contains(&message_type)
 }
 
-/// Whether another message can follow a message of this type in its datagram (§5.5.1).
-fn can_carry(message_type: u8) -> bool {
-    matches!(message_type, 33 | 96)
+/// The only request that can follow this response (§5.5.1).
+pub(crate) fn request_after(message_type: u8) -> Option<u8> {
+    match message_type {
+        33 => Some(95),
+        96 => Some(34),
+        _ => None,
+    }
 }
 
-/// The octets of each message of a datagram.
-pub(crate) fn datagram_parts(mut octets: &[u8]) -> Vec<&[u8]> {
-    let mut messages = Vec::new();
-    loop {
-        let Some((header, _, length)) = Header::decode(octets) else {
-            messages.push(octets);
-            return messages;
-        };
-        let end = 4 + usize::from(length);
-        let whole = header.piggybacked && end < octets.len() && end >= header.encoded_len();
-        let this = if whole { &octets[..end] } else { octets };
-        messages.push(this);
-        if !whole {
-            return messages;
-        }
-        octets = &octets[end..];
+fn has_p_flag(octets: &[u8]) -> bool {
+    octets.first().is_some_and(|octet| octet & 0x10 != 0)
+}
+
+/// Splits at the first message boundary if the P flag announces another message.
+fn split_message(octets: &[u8]) -> Option<(&[u8], &[u8])> {
+    if !has_p_flag(octets) {
+        return None;
     }
+    let (header, _, length) = Header::decode(octets)?;
+    let end = 4 + usize::from(length);
+    (header.encoded_len() <= end && end < octets.len()).then(|| octets.split_at(end))
 }
 
 #[cfg(feature = "tree")]

@@ -3,6 +3,7 @@
 | Test | Checks |
 |---|---|
 | `first.rs` | Messages written octet by octet |
+| `datagram.rs` | Message lengths, piggybacked pairs and their error responses |
 | `spec.rs` | The tables and fields of the crate against those of TS 29.274 V19.6.0 |
 | `captures.rs` | Messages of an Open5GS lab: each encodes back to the same octets, directly and through its tree |
 | `vectors.rs` | The same for the test messages of go-gtp v0.8.12 |

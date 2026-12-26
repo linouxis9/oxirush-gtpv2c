@@ -125,7 +125,7 @@ impl Header {
             })?,
         };
         let flags = (self.version << 5)
-            | u8::from(piggybacked || self.piggybacked) << 4
+            | u8::from(piggybacked) << 4
             | u8::from(self.teid.is_some()) << 3
             | u8::from(self.priority.is_some()) << 2
             | self.spare;

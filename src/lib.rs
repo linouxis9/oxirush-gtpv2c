@@ -204,6 +204,8 @@ pub enum Error {
         length: u16,
         /// The number of octets after the first four.
         available: usize,
+        /// The preceding response type for a piggybacked request.
+        carrier: Option<u8>,
     },
     /// An IE is longer than the rest of the message.
     Ies {
@@ -274,8 +276,9 @@ pub enum Error {
 impl Error {
     /// Returns the Cause of the answer to a message that does not decode (§7.7.3, §7.7.7).
     ///
-    /// It is "Invalid length", with the IE that is too long. `None` if the receiver discards
-    /// the message, or answers it without a Cause.
+    /// A wrong overall length in a piggybacked pair gives Cause 105.
+    /// A single message or IE length error gives Cause 67.
+    /// Returns `None` if the receiver discards the message or answers without a Cause.
     pub fn answer(&self) -> Option<Cause> {
         match self {
             Self::MessageLength {
@@ -288,6 +291,13 @@ impl Error {
                 message_type,
                 ..
             } if header.version != 2 || !message::answered(*message_type) => None,
+            Self::MessageLength {
+                carrier: Some(response),
+                message_type,
+                ..
+            } if message::request_after(*response) == Some(*message_type) => {
+                Some(Cause::new(CauseValue::InvalidOverallLength))
+            }
             Self::Ies {
                 fault:
                     IeFault::Length {
