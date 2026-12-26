@@ -417,16 +417,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Performance
 
-A Create Session Request of 203 octets, against
-[go-gtp](https://github.com/wmnsk/go-gtp) v0.8.12:
+These historical results describe commit `86d46d2` and
+[go-gtp](https://github.com/wmnsk/go-gtp) v0.8.12 on one 203-octet
+Create Session Request. The Rust decoder reads typed values during decode.
+Go defers many reads until the application requests a field.
 
 | Operation | This crate | go-gtp v0.8.12 |
 |---|---|---|
-| `decode` | 0.77 µs | 4.1× slower |
-| `decode`, then read its values | 0.81 µs | 4.4× slower |
+| `decode` | 0.77 µs | 3.20 µs |
+| `decode`, then read its values | 0.81 µs | 3.58 µs |
 | `decode_owned` | 0.77 µs | |
-| `encode` | 0.56 µs | 8.0× slower |
-| `encode_into`, which reuses a buffer | 0.54 µs | 8.0× slower |
+| `encode` | 0.56 µs | 4.51 µs |
+| `encode_into`, which reuses a buffer | 0.54 µs | 4.35 µs |
 | `check` | 1.4 µs | |
 
 Medians of ten runs on one core of an Intel Xeon E5-2680 v4, in a virtual

@@ -1,16 +1,14 @@
-//! `measure WORKLOAD MESSAGE ROUNDS`: a workload on a message (frame, decode, read, owned,
-//! keep, clone, encode, encode_into, check), ROUNDS times, and the time of a round, which
-//! is a note and no measurement; with the feature `heap`, the allocations of one round, by
-//! dhat.
-//! `captures` as MESSAGE runs the workload on each message of the lab's captures in a
-//! round.
+//! Runs one workload over a fixture or the complete set of captures.
+//!
+//! The `heap` feature counts allocations and bytes in a single warmed round.
+//! See `benches/README.md` for operations, inputs and comparison checks.
 
 use std::hint::black_box;
 #[cfg(not(feature = "heap"))]
 use std::time::Instant;
 
 use oxirush_gtpv2c::Message;
-use oxirush_gtpv2c_benches::{frame, messages, read};
+use oxirush_gtpv2c_benches::{frame, messages, read, read_values};
 
 #[cfg(feature = "heap")]
 #[global_allocator]
@@ -18,13 +16,24 @@ static ALLOC: dhat::Alloc = dhat::Alloc;
 
 /// One round of a workload on the octets of a message, or on the message that they decode
 /// to, with `buffer` for `encode_into`.
-fn run(workload: &str, octets: &[u8], message: &Message, buffer: &mut Vec<u8>) -> u64 {
+fn run(workload: &str, octets: &[u8], message: &Option<Message>, buffer: &mut Vec<u8>) -> u64 {
+    if workload == "datagram_check" {
+        return Message::decode_datagram(black_box(octets))
+            .into_iter()
+            .map(|part| black_box(part.unwrap().check()).len() as u64)
+            .sum();
+    }
+    let message = message.as_ref().unwrap();
     match workload {
         "frame" => frame(black_box(octets)),
         "decode" => {
             let message = Message::decode(black_box(octets)).unwrap();
             black_box(&message);
             0
+        }
+        "decode_check" => {
+            let message = Message::decode(black_box(octets)).unwrap();
+            black_box(message.check()).len() as u64
         }
         "read" => read(&Message::decode(black_box(octets)).unwrap()),
         // A message decoded to keep, which borrows nothing
@@ -48,16 +57,6 @@ fn run(workload: &str, octets: &[u8], message: &Message, buffer: &mut Vec<u8>) -
             black_box(&buffer).len() as u64
         }
         "check" => black_box(black_box(message).check()).len() as u64,
-        // The octets of the message, for go-gtp
-        "hex" => {
-            println!("{}", hex::encode(octets));
-            0
-        }
-        // The sum of what `read` takes, which go-gtp's `read` of the same message gives too
-        "sum" => {
-            println!("{}", read(message));
-            0
-        }
         other => panic!("no workload {other}"),
     }
 }
@@ -68,7 +67,13 @@ fn main() {
     #[cfg(not(feature = "heap"))]
     let rounds = arguments[3].parse::<u64>().unwrap();
     let messages = messages();
-    let chosen: Vec<(Vec<u8>, Message)> = messages
+    if matches!(workload, "hex" | "verify") {
+        assert!(
+            matches!(name, "echo" | "csr" | "csresp" | "mbr" | "go-gtp-csr"),
+            "only comparison fixtures can be exported"
+        );
+    }
+    let chosen: Vec<(&[u8], Option<Message>)> = messages
         .iter()
         .filter(|(known, _)| {
             if name == "captures" {
@@ -78,15 +83,29 @@ fn main() {
             }
         })
         .map(|(_, octets)| {
-            let message = Message::decode(octets).unwrap();
             let message = match workload {
-                "clone" => message.into_owned(),
-                _ => message,
+                "datagram_check" => None,
+                "clone" => Some(Message::decode_owned(octets).unwrap()),
+                _ => Some(Message::decode(octets).unwrap()),
             };
-            (octets.clone(), message)
+            (octets.as_slice(), message)
         })
         .collect();
     assert!(!chosen.is_empty(), "no message {name}");
+    if matches!(workload, "verify" | "hex" | "sum") {
+        for (octets, message) in &chosen {
+            let message = message.as_ref().unwrap();
+            match workload {
+                "hex" => println!("{}", hex::encode(octets)),
+                "sum" => println!("{}", read(message)),
+                _ => {
+                    read_values(message, |name, value| println!("{name} {value}"));
+                    println!("wire {}", hex::encode(message.encode().unwrap()));
+                }
+            }
+        }
+        return;
+    }
     let mut buffer = Vec::new();
     #[cfg(feature = "heap")]
     {

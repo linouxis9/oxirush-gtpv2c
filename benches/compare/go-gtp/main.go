@@ -1,13 +1,9 @@
-// go-gtp WORKLOAD ROUNDS HEX: a workload of go-gtp v0.8.12's gtpv2 on a message, ROUNDS
-// times, and the time of a round, which is a note, with the allocations of one round that
-// the Go runtime counts. `decode` is message.Parse, which frames every IE and grouped IE
-// and keeps each value as its octets; `read` is message.Parse, then the values that the
-// crate's `read` takes, through go-gtp's accessors; `encode` is MarshalTo of the parsed
-// message into a buffer made for it; `encode_into` is MarshalTo into one buffer that each
-// round uses again.
+// Runs one workload over a shared fixture. The verify command reports the
+// values read and encoded bytes before any timing.
 package main
 
 import (
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -26,8 +22,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "go-gtp WORKLOAD ROUNDS HEX")
 		os.Exit(2)
 	}
-	rounds, _ := strconv.Atoi(os.Args[2])
-	octets, _ := hex.DecodeString(os.Args[3])
+	rounds := must(strconv.Atoi(os.Args[2]))
+	octets := must(hex.DecodeString(os.Args[3]))
 	parsed, err := message.Parse(octets)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "go-gtp does not parse the message:", err)
@@ -40,6 +36,13 @@ func main() {
 	}
 	buffer := make([]byte, parsed.MarshalLen())
 	switch os.Args[1] {
+	case "verify":
+		read(parsed, true)
+		if err := parsed.MarshalTo(buffer); err != nil {
+			panic(err)
+		}
+		fmt.Printf("wire %x\n", buffer)
+		return
 	case "decode":
 	case "read":
 		call = func() {
@@ -47,7 +50,7 @@ func main() {
 			if err != nil {
 				panic(err)
 			}
-			sink += read(m)
+			sink += read(m, false)
 		}
 	case "encode":
 		call = func() {
@@ -82,97 +85,97 @@ func main() {
 	fmt.Println(sink)
 }
 
-// The length of a value's octets and its first octet, as the crate's `read` takes them.
-func octets(i *ie.IE) uint64 {
-	if i == nil || len(i.Payload) == 0 {
-		return 0
+// These fixtures use IPv4. Any failed accessor invalidates the comparison.
+func must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
 	}
-	return uint64(len(i.Payload)) + uint64(i.Payload[0])
+	return value
 }
 
-func fteid(i *ie.IE) uint64 {
-	if i == nil {
-		return 0
+// read and verify consume the same fields. Only verify reports individual values.
+func read(m message.Message, verify bool) uint64 {
+	var sum uint64
+	field := func(name string, value uint64) {
+		sum += value
+		if verify {
+			fmt.Printf("%s %d\n", name, value)
+		}
 	}
-	teid, _ := i.TEID()
-	kind, _ := i.InterfaceType()
-	sum := uint64(teid) + uint64(kind)
-	if address, err := i.IPv4(); err == nil {
-		sum += uint64(address[0])<<24 | uint64(address[1])<<16 | uint64(address[2])<<8 | uint64(address[3])
+	octets := func(name string, i *ie.IE) {
+		if i != nil {
+			field(name, uint64(len(i.Payload)))
+			field(name, uint64(i.Payload[0]))
+		}
 	}
-	return sum
-}
-
-func paa(i *ie.IE) uint64 {
-	if i == nil {
-		return 0
+	fteid := func(i *ie.IE) {
+		if i != nil {
+			field("teid", uint64(must(i.TEID())))
+			field("interface", uint64(must(i.InterfaceType())))
+			field("ipv4", uint64(binary.BigEndian.Uint32(must(i.IPv4()))))
+		}
 	}
-	if address, err := i.IPv4(); err == nil {
-		return uint64(address[0])<<24 | uint64(address[1])<<16 | uint64(address[2])<<8 | uint64(address[3])
+	session := func(paa, ambr, pco *ie.IE) {
+		if paa != nil {
+			field("paa", uint64(binary.BigEndian.Uint32(must(paa.IPv4()))))
+		}
+		if ambr != nil {
+			field("ambr-up", uint64(must(ambr.AggregateMaximumBitRateUp())))
+			field("ambr-down", uint64(must(ambr.AggregateMaximumBitRateDown())))
+		}
+		octets("pco", pco)
 	}
-	return 0
-}
-
-func ambr(i *ie.IE) uint64 {
-	if i == nil {
-		return 0
-	}
-	up, _ := i.AggregateMaximumBitRateUp()
-	down, _ := i.AggregateMaximumBitRateDown()
-	return uint64(up) + uint64(down)
-}
-
-func u8(value uint8, _ error) uint64 { return uint64(value) }
-
-func read(m message.Message) uint64 {
-	sum := uint64(m.Sequence())
+	field("sequence", uint64(m.Sequence()))
 	switch request := m.(type) {
 	case *message.CreateSessionRequest:
-		sum += octets(request.IMSI) + octets(request.MSISDN) + octets(request.MEI)
+		octets("imsi", request.IMSI)
+		octets("msisdn", request.MSISDN)
+		octets("mei", request.MEI)
 		if request.RATType != nil {
-			sum += u8(request.RATType.RATType())
+			field("rat", uint64(must(request.RATType.RATType())))
 		}
-		sum += fteid(request.SenderFTEIDC) + fteid(request.PGWS5S8FTEIDC)
-		sum += octets(request.APN)
+		fteid(request.SenderFTEIDC)
+		fteid(request.PGWS5S8FTEIDC)
+		octets("apn", request.APN)
 		if request.SelectionMode != nil {
-			sum += u8(request.SelectionMode.SelectionMode())
+			field("selection", uint64(must(request.SelectionMode.SelectionMode())))
 		}
 		if request.PDNType != nil {
-			sum += u8(request.PDNType.PDNType())
+			field("pdn", uint64(must(request.PDNType.PDNType())))
 		}
-		sum += paa(request.PAA) + ambr(request.AMBR) + octets(request.PCO)
+		session(request.PAA, request.AMBR, request.PCO)
 		for _, bearer := range request.BearerContextsToBeCreated {
 			for _, child := range bearer.ChildIEs {
 				switch {
 				case child.Type == ie.EPSBearerID:
-					sum += u8(child.EPSBearerID())
+					field("ebi", uint64(must(child.EPSBearerID())))
 				case child.Type == ie.BearerQoS:
-					qci, _ := child.QCILabel()
-					pl, _ := child.PriorityLevel()
-					mbr, _ := child.MBRForUplink()
-					sum += uint64(qci) + uint64(pl) + mbr
+					field("qci", uint64(must(child.QCILabel())))
+					field("priority", uint64(must(child.PriorityLevel())))
+					field("mbr-up", must(child.MBRForUplink()))
 				case child.Type == ie.FullyQualifiedTEID && (child.Instance() == 0 || child.Instance() == 2):
-					sum += fteid(child)
+					fteid(child)
 				}
 			}
 		}
 		if request.Recovery != nil {
-			sum += u8(request.Recovery.Recovery())
+			field("recovery", uint64(must(request.Recovery.Recovery())))
 		}
 	case *message.CreateSessionResponse:
 		if request.Cause != nil {
-			sum += u8(request.Cause.Cause())
+			field("cause", uint64(must(request.Cause.Cause())))
 		}
-		sum += fteid(request.SenderFTEIDC) + paa(request.PAA) + ambr(request.AMBR) + octets(request.PCO)
+		fteid(request.SenderFTEIDC)
+		session(request.PAA, request.AMBR, request.PCO)
 		for _, bearer := range request.BearerContextsCreated {
 			for _, child := range bearer.ChildIEs {
 				switch {
 				case child.Type == ie.EPSBearerID:
-					sum += u8(child.EPSBearerID())
+					field("ebi", uint64(must(child.EPSBearerID())))
 				case child.Type == ie.Cause:
-					sum += u8(child.Cause())
+					field("cause", uint64(must(child.Cause())))
 				case child.Type == ie.FullyQualifiedTEID && child.Instance() == 0:
-					sum += fteid(child)
+					fteid(child)
 				}
 			}
 		}
@@ -181,9 +184,9 @@ func read(m message.Message) uint64 {
 			for _, child := range bearer.ChildIEs {
 				switch {
 				case child.Type == ie.EPSBearerID:
-					sum += u8(child.EPSBearerID())
+					field("ebi", uint64(must(child.EPSBearerID())))
 				case child.Type == ie.FullyQualifiedTEID && child.Instance() == 0:
-					sum += fteid(child)
+					fteid(child)
 				}
 			}
 		}

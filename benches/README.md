@@ -3,9 +3,11 @@
 The speed and the allocations of oxirush-gtpv2c, and of
 [go-gtp](https://github.com/wmnsk/go-gtp) v0.8.12 on the same messages.
 
-## Results
+## Historical results
 
-The median time of ten runs, and the number of allocations.
+These are medians of ten runs at `86d46d2` and allocation counts for that
+revision. The comparison below now checks the values read by both programs
+and the bytes they encode. Run that check before collecting new timings.
 
 | Message | | `frame` | `decode` | `read` | `owned` | `keep` | `encode` | `encode_into` | `check` |
 |---|---|---|---|---|---|---|---|---|---|
@@ -47,6 +49,10 @@ of a result differ by at most 15 % for 52 of the 70 results, and by at most
 | `mbr` | A Modify Bearer Request of the lab | 34 |
 | `go-gtp-csr` | The Create Session Request of the tests of go-gtp | 241 |
 | `captures` | All 1,518 messages of the lab, S11 and S5 | |
+| `eps` | Synthetic Forward Relocation Request with a minimal EPS context | 74 |
+| `eps-full` | The request with five vectors, optional fields and an old context on S10 | 419 |
+| `bad-group` | Modify Bearer Request with a truncated IE in a bearer | 20 |
+| `pair` | Create Bearer Response carrying a Modify Bearer Request | 54 |
 
 ## Operations
 
@@ -61,31 +67,44 @@ of a result differ by at most 15 % for 52 of the 70 results, and by at most
 | `encode` | `Message::encode` | `MarshalTo` into a new buffer |
 | `encode_into` | `Message::encode_into`, into the same buffer each time | `MarshalTo` into the same buffer each time |
 | `check` | `Message::check` | |
+| `decode_check` | Decodes and checks one message | |
+| `datagram_check` | Decodes and checks each message of a datagram, including `pair` | |
 
-The two libraries do not do the same work in `decode`. This crate decodes the
-values that it has a type for. go-gtp keeps each value as octets and decodes it
-when you read it, so compare `read` too.
+This crate decodes typed values during `decode`. go-gtp delays many reads
+until the application asks for each value. The `read` workload takes selected
+fields, including the sequence number, tunnel endpoints and bearer data.
+For identities, APN and PCO it reads the length and first octet.
 
 ## Run the benchmarks
 
-Run these commands in `benches/`. The arguments are the operation, the message
-and the number of rounds.
+Run these commands in `benches/`. The comparison checks the five shared
+fixtures before timing. An accessor error, a different field value or
+different encoded bytes fails the check. It compares each field in
+occurrence order.
 
 ```sh
 cargo build --release
-taskset -c 1 target/release/measure decode csr 1000000
+(cd compare/go-gtp && go build -o ../../target/release/go-gtp .)
+python3 compare/verify.py
 ```
 
-To count the allocations of one round:
+The Rust program takes the operation, input name and number of rounds.
+For go-gtp, pass the number of rounds and the input in hexadecimal.
+
+```sh
+target/release/measure read csr 1000000
+target/release/go-gtp read 1000000 "$(target/release/measure hex csr 1)"
+target/release/measure datagram_check pair 1000000
+target/release/measure decode_check bad-group 1000000
+```
+
+The `heap` feature counts allocations and bytes in one round after warming
+the output buffer. The synthetic contexts and malformed groups are Rust-only
+fixtures.
 
 ```sh
 cargo build --release --features heap
-target/release/measure decode csr 1
-```
-
-For go-gtp, give the message in hexadecimal. `measure hex` prints it:
-
-```sh
-(cd compare/go-gtp && go build -o go-gtp .)
-taskset -c 1 compare/go-gtp/go-gtp read 1000000 "$(target/release/measure hex csr 1)"
+target/release/measure check eps 1
+target/release/measure encode eps-full 1
+target/release/measure encode_into eps-full 1
 ```
