@@ -114,9 +114,6 @@ PRESENCE_RANK = {'M': 0, 'C': 1, 'CO': 2, 'O': 3}
 # The tables of clause 7, a row of several lines (the presences of other interfaces) once,
 # of its weakest presence where the lines differ, and mandatory where each line is
 tables = OrderedDict()
-one_of = {}  # the tables that need a row of "MM Context", and the fields of its types
-# A Context Response needs one if its Cause is "Request accepted"
-WITH_ACCEPTED = '7.3.6-1'
 for line in tsv('tables.tsv'):
     if line[0] == 'table':
         _, number, caption, prelude = line[:4]
@@ -134,8 +131,6 @@ for line in tsv('tables.tsv'):
         if instance == 'VS':
             continue
         if ie_type in expanded:
-            if presence == 'M' or current['number'] == WITH_ACCEPTED:
-                one_of.setdefault(current['number'], []).extend(snake(name) + '_' + MM_SUFFIX[t] for t in expanded[ie_type])
             for t in expanded[ie_type]:
                 kind = re.search(r'\(([^)]*)\)', types[t]['name']).group(1)
                 rows.append(dict(name=f'{name} ({kind})', presences=['C'], type=t, instance=instance, several=repeat,
@@ -383,12 +378,6 @@ listed += ["impl Body<'_> {", '    /// Returns the Restart Counter of the messag
            '    pub fn recovery(&self) -> Option<u8> {', '        let recovery = match self {']
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_recovery]
 listed += ['            _ => return None,', '        };', '        recovery.as_ref().map(|recovery| recovery.value)', '    }', '}', '']
-listed += ["impl Body<'_> {", '    /// Whether the message lacks the MM Context that it needs, of any type (§8.38).',
-           '    pub(crate) fn lacks_mm_context(&self) -> bool {', '        match self {']
-for number, fields in one_of.items():
-    accepted = ['crate::registry::accepted(&body.cause)'] if number == WITH_ACCEPTED else []
-    listed.append(f'            Self::{rust_names[number]}(body) => ' + ' && '.join(accepted + [f'body.{f}.is_none()' for f in fields]) + ',')
-listed += ['            _ => false,', '        }', '    }', '}', '']
 codes = {rust_names[n]: message_of(tables[n])[1] for n in order if not tables[n]['prelude'].isdigit() and message_of(tables[n])[1] is not None}
 for ty, field in with_cause:
     # Of a response or another triggered message alone: an initial message is answered

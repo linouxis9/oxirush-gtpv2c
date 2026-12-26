@@ -31,7 +31,7 @@ fn request() -> tree::Value {
         "header": {"TEID": 0, "Sequence Number": 7},
         "ies": {
             "IMSI": "208930000000001",
-            "Sender's F-TEID for Control Plane": {"V4": true, "Interface Type": 12, "TEID / GRE Key": 0x1001, "IPv4 address": "10.0.0.1"},
+            "Sender's F-TEID for Control Plane": {"V4": true, "Interface Type": 40, "TEID / GRE Key": 0x1001, "IPv4 address": "10.0.0.1"},
             "MME/SGSN/AMF UE MM Context (EPS Security Context, Quadruplets and Quintuplets)": {
                 "Security Mode": 4,
                 "KSIASME": 1,

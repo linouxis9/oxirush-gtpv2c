@@ -610,7 +610,12 @@ fn incorrect(kind: &DeviationKind) -> bool {
 
 /// The number of octets that an IE of this type has at least (Table 8.1-1).
 fn fixed_octets(ie_type: u16) -> Option<u16> {
-    ie_type_info(ie_type)?.fixed
+    match ie_type {
+        // Figure 8.38-5 requires octets 5 to 45, three length octets
+        // and the access restrictions, even with no optional fields.
+        107 => Some(45),
+        _ => ie_type_info(ie_type)?.fixed,
+    }
 }
 
 /// The number of octets that this IE has at least. An F-TEID has 9, 21 or 25: its flags say

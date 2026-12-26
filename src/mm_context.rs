@@ -255,7 +255,8 @@ pub struct MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> {
     pub mei: Octets<'a>,
     /// The access restrictions of the subscriber.
     pub access_restriction: AccessRestriction,
-    /// The old EPS security context.
+    /// The old EPS security context, only for a Forward Relocation Request on S10.
+    /// Always omit this on N26. An MME sender F-TEID can identify either interface.
     pub old_security_context: Option<OldSecurityContext>,
     /// The fields that later releases added.
     pub later: MmContextLaterFields<'a>,
@@ -426,6 +427,103 @@ impl MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
 /// A [`MmContextEpsSecurityContextQuadrupletsAndQuintuplets`] that owns its octets, for a struct that keeps it.
 pub type OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets =
     MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'static>;
+
+/// The six type alternatives in the registry share a single MM Context row (§8.38).
+fn context_types<'a, S: oxirush_utils::tables::Scope<'a, P = crate::Gtpv2c>>(scope: &S) -> usize {
+    // A malformed IE is present. Its value has a separate check (§7.7.7–8).
+    (103..=108)
+        .filter(|&kind| {
+            scope.count((kind, 0)) != 0
+                || scope
+                    .raw()
+                    .iter()
+                    .any(|ie| (ie.ie_type, ie.instance) == (kind, 0))
+        })
+        .count()
+}
+
+pub(crate) fn check_message(
+    body: &crate::Body<'_>,
+    context: crate::check::Context,
+    found: &mut Vec<Deviation>,
+) {
+    use crate::{Body, InterfaceType};
+
+    // Name the EPS type when the entire row is missing.
+    let ie = (107, 0);
+    let (types, missing, eps, sender) = match body {
+        Body::ForwardRelocationRequest(request) => (
+            context_types(request.as_ref()),
+            Some(DeviationKind::MandatoryMissing { ie }),
+            request.mme_sgsn_amf_ue_mm_context_eps.as_ref(),
+            request.sender_f_teid_for_control_plane.as_ref(),
+        ),
+        Body::ContextResponse(response) => (
+            context_types(response.as_ref()),
+            crate::registry::accepted(&response.cause)
+                .then_some(DeviationKind::ConditionalMissing { ie }),
+            response.mme_sgsn_amf_ue_mm_context_eps.as_ref(),
+            response.sender_f_teid_for_control_plane.as_ref(),
+        ),
+        Body::IdentificationResponse(response) => (
+            context_types(response.as_ref()),
+            None,
+            response.mme_sgsn_ue_mm_context_eps.as_ref(),
+            None,
+        ),
+        _ => return,
+    };
+    if types == 0 {
+        if let Some(kind) = missing {
+            let mut missing = Deviation::new("/gtpv2c", "7.7.6", kind);
+            missing.cause = context.cause(true);
+            found.push(missing);
+        }
+        return;
+    }
+    let table = body.table().expect("MM Context belongs to a message table");
+    if types > 1 {
+        let rule = DeviationKind::Rule("expected one MM Context type, found several");
+        found.push(Deviation::new("/gtpv2c", table.id, rule));
+    }
+    let Some(eps) = eps else { return };
+    let interface = sender.map(|f| f.interface_type);
+    let amf = interface == Some(InterfaceType::N26AmfGtpC);
+    // Type 12 identifies an MME on S10 or N26. Only the endpoint can distinguish them.
+    let s10_possible = matches!(body, Body::ForwardRelocationRequest(_))
+        && interface.is_none_or(|i| i == InterfaceType::S10N26MmeGtpC);
+    let mut report = |field, rule| {
+        let parent = Path::Row {
+            parent: &Path::Root("/gtpv2c"),
+            row: table.row_of(ie).expect("EPS MM Context row").name,
+            nth: None,
+        };
+        let path = Path::Row {
+            parent: &parent,
+            row: field,
+            nth: None,
+        };
+        let mut wrong = Deviation::new(path, "8.38", DeviationKind::Rule(rule));
+        wrong.cause = context.cause(false);
+        wrong.ie = Some(ie);
+        found.push(wrong);
+    };
+    if !s10_possible && eps.old_security_context.is_some() {
+        report(
+            "Old EPS Security Context",
+            "only a Forward Relocation Request on S10 can contain an old EPS security context",
+        );
+    }
+    if amf && !eps.quadruplets.is_empty() {
+        report(
+            "Authentication Quadruplet",
+            "an AMF must omit authentication quadruplets",
+        );
+    }
+    if amf && eps.used_ue_ambr.is_some() {
+        report("Uplink Used UE AMBR", "an AMF must omit the used UE-AMBR");
+    }
+}
 
 struct Reader<'a>(&'a [u8]);
 

@@ -28,11 +28,9 @@ use crate::values_hand::*;
 
 // The conditions of the IEs that the message itself shows (tests/spec/conditions.tsv).
 
-/// Whether the Cause accepts the request (Table 8.4-1).
+/// These conditions name "Request accepted" (16) specifically.
 pub(crate) fn accepted(cause: &Option<Cause>) -> bool {
-    cause
-        .as_ref()
-        .is_some_and(|cause| (16..=63).contains(&cause.value.value()))
+    cause_is(cause, CauseValue::RequestAccepted)
 }
 
 /// Whether the Cause is `value`.

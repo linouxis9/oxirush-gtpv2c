@@ -95,17 +95,6 @@ impl Body<'_> {
     }
 }
 
-impl Body<'_> {
-    /// Whether the message lacks the MM Context that it needs, of any type (§8.38).
-    pub(crate) fn lacks_mm_context(&self) -> bool {
-        match self {
-            Self::ForwardRelocationRequest(body) => body.mme_sgsn_amf_ue_mm_context_gsm_triplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_gsm_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_eps.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quadruplets_quintuplets.is_none(),
-            Self::ContextResponse(body) => crate::registry::accepted(&body.cause) && body.mme_sgsn_amf_ue_mm_context_gsm_triplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_gsm_cipher_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quintuplets.is_none() && body.mme_sgsn_amf_ue_mm_context_eps.is_none() && body.mme_sgsn_amf_ue_mm_context_umts_quadruplets_quintuplets.is_none(),
-            _ => false,
-        }
-    }
-}
-
 impl crate::registry::CreateSessionResponse<'_> {
     /// Creates a response that rejects the request. It has only the Cause.
     pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
