@@ -561,3 +561,38 @@ fn octets_in_a_tree_have_the_instance_of_their_row() {
     let error = error.to_string();
     assert!(error.contains("expected the key (93, 1)"), "{error}");
 }
+
+/// Type 254 retains the two extension octets in its value (§8.2.1A).
+#[test]
+fn an_ie_type_extension_stays_with_its_payload() {
+    for value in [&[0x01, 0x02, 0xab][..], &[0x01][..], &[]] {
+        let mut echo = EchoRequest::new(1);
+        echo.raw.push(RawIe::new(254, 3, value));
+        let octets = Message::path(1, echo).encode().unwrap();
+        let (_, _, mut ies) = framing::message_ies(&octets).unwrap();
+        let ie = ies.nth(1).unwrap().unwrap();
+        assert_eq!((ie.ie_type, ie.instance, ie.value), (254, 3, value));
+        let decoded = round_trip(&octets);
+        let raw = &decoded.as_echo_request().unwrap().raw[0];
+        assert_eq!(
+            (raw.ie_type, raw.instance, &raw.octets[..]),
+            (254, 3, value)
+        );
+        assert!(
+            decoded
+                .check()
+                .iter()
+                .any(|d| d.kind == DeviationKind::UnknownType { ie: (254, 3) })
+        );
+    }
+    let mut echo = EchoRequest::new(1);
+    echo.raw.push(RawIe::new(258, 3, &[0xab]));
+    let error = Message::path(1, echo).encode().unwrap_err();
+    assert!(matches!(
+        error,
+        Error::HeaderField {
+            field: "IE Type",
+            value: 258
+        }
+    ));
+}

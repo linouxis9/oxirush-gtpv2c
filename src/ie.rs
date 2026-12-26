@@ -41,7 +41,11 @@ pub type IeFault = oxirush_utils::tables::IeFault<(u16, u8)>;
 /// password, and of an unknown IE.
 #[derive(Clone, PartialEq, Eq)]
 pub struct RawIe<'a> {
-    /// The IE type.
+    /// The one-octet IE type.
+    ///
+    /// For an extended type, set this to 254. Put the two big-endian
+    /// extension octets at the start of [`octets`](Self::octets) (§8.2.1A).
+    /// Encoding a number above 255 here returns [`Error::HeaderField`].
     pub ie_type: u16,
     /// The instance.
     pub instance: u8,

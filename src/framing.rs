@@ -44,7 +44,7 @@ use crate::{Deviation, DeviationKind, Error};
 /// IE that can hold a key or a password, and of an unknown IE.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct IeSlice<'a> {
-    /// The IE type.
+    /// The type from the first octet. For type 254, [`value`](Self::value) includes the extension (§8.2.1A).
     pub ie_type: u16,
     /// The Length of the IE.
     pub length: u16,
