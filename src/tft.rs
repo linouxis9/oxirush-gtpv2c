@@ -174,6 +174,11 @@ macro_rules! template {
 
             fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
                 refused(path, $clause, self.fits(), found);
+                // TS 24.008 §10.5.6.12 counts the IEI and length in its 257-octet limit.
+                if self.encoded_len() > 255 {
+                    let rule = DeviationKind::Rule("invalid length: expected at most 255 octets");
+                    found.push(Deviation::new(path, $clause, rule));
+                }
                 check(self.operation, &self.filters, $clause, path, found);
             }
         }

@@ -393,3 +393,28 @@ fn a_rejected_ue_registration_query_needs_imsi_instance_zero() {
     assert!(!empty.contains(&missing), "{empty:?}");
     assert!(empty.contains(&DeviationKind::NullLength { ie: (1, 0) }));
 }
+
+/// TS 24.008 §10.5.6.12 allows 257 octets including the IEI and length.
+#[test]
+fn a_tft_or_tad_has_at_most_255_value_octets() {
+    fn check_template<'a>(value: impl Codec<'a, P = Gtpv2c>, octets: &[u8], clause: &str) {
+        let mut encoded = Vec::new();
+        value.encode(&mut encoded).unwrap();
+        assert_eq!(encoded, octets);
+        let found = value.deviations();
+        if octets.len() == 255 {
+            assert!(found.is_empty(), "{found:?}");
+        } else {
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].clause, clause);
+        }
+    }
+    for length in [252, 253] {
+        // No TFT operation, one parameter with an eight-bit length.
+        let mut octets = vec![0xd0, 1, length];
+        octets.resize(3 + usize::from(length), 0);
+        let tft = EpsBearerLevelTrafficFlowTemplate::decode(&octets).unwrap();
+        check_template(tft, &octets, "8.19");
+        check_template(Tad::decode(&octets).unwrap(), &octets, "8.20");
+    }
+}
