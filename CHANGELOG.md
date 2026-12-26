@@ -10,3 +10,5 @@ The first version. It implements TS 29.274 V19.6.0 (2026-03).
   18-bit or 21-bit ID. `spare` retains ignored bits.
 - `check()` distinguishes malformed MM Contexts from absent ones and checks
   the restrictions on old EPS contexts and AMF senders.
+- The `inspect` example reads a whole datagram and hides secret fields.
+  Use `Message::to_tree()` only when you need the full JSON values.

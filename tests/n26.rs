@@ -97,9 +97,6 @@ fn an_eps_mm_context_is_byte_exact_through_its_tree() {
         .find(|ie| ie.ie_type == 107)
         .unwrap();
     assert_eq!(context.value[..3], [0x91, 0x00, 0xa0]);
-    if std::env::var_os("GTPV2C_PRINT").is_some() {
-        println!("{}", hex::encode(&octets));
-    }
 }
 
 #[test]

@@ -349,10 +349,12 @@ run the benchmarks.
 
 ```sh
 cargo test --all-features
-cargo run --features tree --example inspect -- 40010009000001000300010005
+cargo run --example inspect -- 40010009000001000300010005
 ```
 
-The second command prints a message as JSON, and what is wrong with it.
+The second command prints the decoded messages and the deviations in a
+datagram. It hides keys and passwords. Use only synthetic inputs on the
+command line, where other processes may see the arguments.
 [`tests/README.md`](tests/README.md) describes the tests.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute. To report a
 vulnerability, see [SECURITY.md](SECURITY.md).

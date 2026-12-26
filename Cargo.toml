@@ -50,10 +50,6 @@ serde_json = "1.0.154"
 # have.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)', 'cfg(feature, values("endpoint"))'] }
 
-[[example]]
-name = "inspect"
-required-features = ["tree"]
-
 [[test]]
 name = "n26"
 required-features = ["tree"]
