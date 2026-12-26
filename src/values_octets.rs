@@ -5,8 +5,6 @@ crate::macros::gtpv2c_octets! {
     SrvccCause "SRVCC Cause" "TS 29.280";
     /// Protocol Configuration Options (PCO) (§8.13), as octets.
     Pco "Protocol Configuration Options (PCO)" "8.13", secret;
-    /// Flow Quality of Service (Flow QoS) (§8.16), as octets.
-    FlowQualityOfService "Flow Quality of Service (Flow QoS)" "8.16";
     /// TMSI (§8.23), as octets.
     Tmsi "TMSI" "8.23";
     /// Global CN-Id (§8.24), as octets.
@@ -15,8 +13,6 @@ crate::macros::gtpv2c_octets! {
     S103pdf "S103 PDN Data Forwarding Info (S103PDF)" "8.25";
     /// S1-U Data Forwarding Info (S1UDF) (§8.26), as octets.
     S1udf "S1-U Data Forwarding Info (S1UDF)" "8.26";
-    /// Procedure Transaction ID (§8.35), as octets.
-    ProcedureTransactionId "Procedure Transaction ID" "8.35";
     /// MM Context (GSM Key and Triplets) (§8.38), as octets.
     MmContextGsmKeyAndTriplets "MM Context (GSM Key and Triplets)" "8.38", secret;
     /// MM Context (UMTS Key, Used Cipher and Quintuplets) (§8.38), as octets.
@@ -33,14 +29,10 @@ crate::macros::gtpv2c_octets! {
     PTmsi "P-TMSI" "8.41";
     /// P-TMSI Signature (§8.42), as octets.
     PTmsiSignature "P-TMSI Signature" "8.42";
-    /// Hop Counter (§8.43), as octets.
-    HopCounter "Hop Counter" "8.43";
     /// Trace Reference (§8.45), as octets.
     TraceReference "Trace Reference" "8.45";
     /// Complete Request Message (§8.46), as octets.
     CompleteRequestMessage "Complete Request Message" "8.46", secret;
-    /// GUTI (§8.47), as octets.
-    Guti "GUTI" "8.47";
     /// F-Container (§8.48), as octets.
     FContainer "F-Container" "8.48", secret;
     /// F-Cause (§8.49), as octets.
@@ -75,8 +67,6 @@ crate::macros::gtpv2c_octets! {
     MbmsIpMulticastDistribution "MBMS IP Multicast Distribution" "8.73";
     /// MBMS Distribution Acknowledge (§8.74), as octets.
     MbmsDistributionAcknowledge "MBMS Distribution Acknowledge" "8.74";
-    /// RFSP Index (§8.77), as octets.
-    RfspIndex "RFSP Index" "8.77";
     /// User CSG Information (UCI) (§8.75), as octets.
     Uci "User CSG Information (UCI)" "8.75";
     /// CSG Information Reporting Action (§8.76), as octets.
@@ -117,8 +107,6 @@ crate::macros::gtpv2c_octets! {
     ActionIndication "Action Indication" "8.99";
     /// TWAN Identifier (§8.100), as octets.
     TwanIdentifier "TWAN Identifier" "8.100";
-    /// ULI Timestamp (§8.101), as octets.
-    UliTimestamp "ULI Timestamp" "8.101";
     /// MBMS Flags (§8.102), as octets.
     MbmsFlags "MBMS Flags" "8.102";
     /// RAN/NAS Cause (§8.103), as octets.
@@ -135,12 +123,6 @@ crate::macros::gtpv2c_octets! {
     PresenceReportingAreaAction "Presence Reporting Area Action" "8.108";
     /// Presence Reporting Area Information (§8.109), as octets.
     PresenceReportingAreaInformation "Presence Reporting Area Information" "8.109";
-    /// TWAN Identifier Timestamp (§8.110), as octets.
-    TwanIdentifierTimestamp "TWAN Identifier Timestamp" "8.110";
-    /// Metric (§8.113), as octets.
-    Metric "Metric" "8.113";
-    /// Sequence Number (§8.114), as octets.
-    SequenceNumber "Sequence Number" "8.114";
     /// APN and Relative Capacity (§8.115), as octets.
     ApnAndRelativeCapacity "APN and Relative Capacity" "8.115";
     /// WLAN Offloadability Indication (§8.116), as octets.
@@ -203,8 +185,6 @@ crate::macros::gtpv2c_octets! {
     AlternativeImsi "Alternative IMSI" "8.150";
     /// NF Instance ID (§8.151), as octets.
     NfInstanceId "NF Instance ID" "8.151";
-    /// Timer in Seconds (§8.152), as octets.
-    TimerInSeconds "Timer in Seconds" "8.152";
     /// MDT Configuration NR (§8.153), as octets.
     MdtConfigurationNr "MDT Configuration NR" "8.153";
     /// URI (§8.154), as octets.

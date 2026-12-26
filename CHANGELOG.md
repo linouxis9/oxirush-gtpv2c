@@ -12,3 +12,8 @@ The first version. It implements TS 29.274 V19.6.0 (2026-03).
   the restrictions on old EPS contexts and AMF senders.
 - The `inspect` example reads a whole datagram and hides secret fields.
   Use `Message::to_tree()` only when you need the full JSON values.
+- The GUTI and Flow QoS IEs have named fields. Use `identity::GutiEps` for
+  the complete identity and `with_bitrates` for the four flow rates.
+- PTI, Hop Counter, RFSP Index, ULI and TWAN timestamps, Metric, Sequence
+  Number and Timer in Seconds now take typed values. The checks report PTI
+  255, RFSP indexes outside 1 to 256 and metrics above 100.

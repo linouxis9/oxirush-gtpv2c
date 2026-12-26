@@ -355,6 +355,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Read an EPS identity
+
+The GUTI identifies a UE by its PLMN, MME group, MME code and M-TMSI.
+Use one `identity::GutiEps` across messages. The GTPv2-C IE starts with the PLMN.
+Its NAS encoding has an extra octet before the PLMN.
+
+```rust
+use oxirush_gtpv2c::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let plmn = identity::Plmn::new("208", "93")?;
+    let identity = identity::GutiEps::new(plmn, 2, 1, 0x1234_5678);
+    let request = ContextRequest::default().with_guti(identity);
+    let guti = request.guti()?;
+    assert_eq!(guti.identity(), Some(identity));
+    let mut wire = Vec::new();
+    guti.encode(&mut wire)?;
+    assert_eq!(wire, identity.to_nas_octets()[1..]);
+    Ok(())
+}
+```
+
 ## Send a security context on N26
 
 During this 5G-to-4G handover, the AMF sends the UE’s security context to the
@@ -409,7 +431,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - This is a codec. It does not send messages again, and has no timers. You
   choose the sequence numbers and the TEIDs.
-- Many IEs, including the GUTI and F-Container, remain opaque octets.
+- The F-Container and other IEs remain opaque octets.
 - An extended IE keeps type 254. Its value starts with the two extension
   octets (§8.2.1A). `RawIe` cannot encode a type above 255 directly.
 - The crate was tested with messages of one core, Open5GS v2.8.0, and with the

@@ -67,7 +67,7 @@ gtpv2c_table! {
         origination_time_stamp: "Origination Time Stamp" CO MillisecondTimeStamp<'a> 0 [],
         maximum_wait_time: "Maximum Wait Time" CO IntegerNumber 0 [],
         wlan_location_information: "WLAN Location Information" O TwanIdentifier<'a> 1 [],
-        wlan_location_timestamp: "WLAN Location Timestamp" O TwanIdentifierTimestamp<'a> 0 [],
+        wlan_location_timestamp: "WLAN Location Timestamp" O TwanIdentifierTimestamp 0 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         remote_ue_context_connected: "Remote UE Context Connected" CO* RemoteUeContextConnected<'a> 0 [],
         n3gpp_aaa_server_identifier: "3GPP AAA Server Identifier" O NodeIdentifier<'a> 0 [],
@@ -117,8 +117,8 @@ gtpv2c_table! {
     /// Tables 7.2.4-3, 7.2.5-2, 7.2.7-4, 7.2.9.1-2, 7.2.10.2-3, 7.2.11.1-3, 7.2.14-3, 7.2.16-3,
     /// 7.2.17.1-3, 7.2.22-3, 7.2.25-5 have the same rows.
     group OverloadControlInformation = 180, "Overload Control Information", "Table 7.2.1-4" {
-        overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
-        overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
+        overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber 0 [],
+        overload_reduction_metric: "Overload Reduction Metric" M Metric 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
     }
 }
@@ -209,8 +209,8 @@ gtpv2c_table! {
     ///
     /// Tables 7.2.3-3, 7.2.8-4, 7.2.9.2-3, 7.2.10.1-2, 7.2.15-3 have the same rows.
     group ApnLoadControlInformation = 181, "Load Control Information", "Table 7.2.2-4" {
-        load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
-        load_metric: "Load Metric" M Metric<'a> 0 [],
+        load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber 0 [],
+        load_metric: "Load Metric" M Metric 0 [],
         list_of_apn_and_relative_capacity: "List of APN and Relative Capacity" CO*10 ApnAndRelativeCapacity<'a> 0 [],
     }
 }
@@ -221,8 +221,8 @@ gtpv2c_table! {
     /// Tables 7.2.3-4, 7.2.6-2, 7.2.8-5, 7.2.9.2-4, 7.2.10.1-3, 7.2.14-2, 7.2.15-4, 7.2.17-3
     /// have the same rows.
     group ApnOverloadControlInformation = 180, "Overload Control Information", "Table 7.2.2-5" {
-        overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber<'a> 0 [],
-        overload_reduction_metric: "Overload Reduction Metric" M Metric<'a> 0 [],
+        overload_control_sequence_number: "Overload Control Sequence Number" M SequenceNumber 0 [],
+        overload_reduction_metric: "Overload Reduction Metric" M Metric 0 [],
         period_of_validity: "Period of Validity" M EpcTimer 0 [],
         list_of_access_point_name: "List of Access Point Name (APN)" CO*10 Apn<'a> 0 [],
     }
@@ -243,7 +243,7 @@ gtpv2c_table! {
 gtpv2c_table! {
     /// Create Bearer Request (TS 29.274, Table 7.2.3-1).
     message CreateBearerRequest = 95, "Create Bearer Request", "Table 7.2.3-1" {
-        procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId<'a> 0 [],
+        procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" M Ebi 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" O Pco<'a> 0 [],
         bearer_contexts: "Bearer Contexts" M* BearerContextInCreateBearerRequest<'a> 0 [],
@@ -322,7 +322,7 @@ gtpv2c_table! {
         ip_address: "IP Address" CO*2 IpAddress 0 [] roles ["MME/S4-SGSN Identifier" CO [], "UE Local IP Address" CO []],
         twan_epdg_overload_control_information: "TWAN/ePDG's Overload Control Information" O OverloadControlInformation<'a> 2 [],
         wlan_location_information: "WLAN Location Information" CO TwanIdentifier<'a> 1 [],
-        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp<'a> 1 [],
+        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp 1 [],
         ue_udp_port: "UE UDP Port" CO PortNumber 0 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         ue_tcp_port: "UE TCP Port" CO PortNumber 1 [],
@@ -357,8 +357,8 @@ gtpv2c_table! {
     /// Bearer Resource Command (TS 29.274, Table 7.2.5-1).
     message BearerResourceCommand = 68, "Bearer Resource Command", "Table 7.2.5-1" {
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" M Ebi 0 [],
-        procedure_transaction_id: "Procedure Transaction Id (PTI)" M ProcedureTransactionId<'a> 0 [],
-        flow_quality_of_service: "Flow Quality of Service (Flow QoS)" C FlowQualityOfService<'a> 0 [],
+        procedure_transaction_id: "Procedure Transaction Id (PTI)" M ProcedureTransactionId 0 [],
+        flow_quality_of_service: "Flow Quality of Service (Flow QoS)" C FlowQualityOfService 0 [],
         traffic_aggregate_description: "Traffic Aggregate Description (TAD)" C Tad<'a> 0 [],
         rat_type: "RAT Type" C RatType 0 [],
         serving_network: "Serving Network" O ServingNetwork 0 [],
@@ -383,7 +383,7 @@ gtpv2c_table! {
     message BearerResourceFailureIndication = 69, "Bearer Resource Failure Indication", "Table 7.2.6-1" {
         cause: "Cause" M Cause 0 [],
         linked_eps_bearer_id: "Linked EPS Bearer ID" M Ebi 0 [],
-        procedure_transaction_id: "Procedure Transaction ID (PTI)" M ProcedureTransactionId<'a> 0 [],
+        procedure_transaction_id: "Procedure Transaction ID (PTI)" M ProcedureTransactionId 0 [],
         indication_flags: "Indication Flags" CO Indication 0 [] absent(|s| s.indication_flags.as_ref().is_some_and(|flags| flags.none_set())),
         pgw_overload_control_information: "PGW's Overload Control Information" O*11 ApnOverloadControlInformation<'a> 0 [],
         sgw_overload_control_information: "SGW's Overload Control Information" O ApnOverloadControlInformation<'a> 1 [],
@@ -427,7 +427,7 @@ gtpv2c_table! {
         imsi: "IMSI" O Imsi<'a> 0 [],
         user_location_information_for_sgw: "User Location Information for SGW" CO Uli 1 [],
         wlan_location_information: "WLAN Location Information" CO TwanIdentifier<'a> 0 [],
-        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp<'a> 0 [],
+        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp 0 [],
         secondary_rat_usage_data_report: "Secondary RAT Usage Data Report" CO* SecondaryRatUsageDataReport<'a> 0 [],
         pscell_id: "PSCell ID" CO PscellId<'a> 0 [],
     }
@@ -517,15 +517,15 @@ gtpv2c_table! {
         originating_node: "Originating Node" C NodeType 0 [],
         sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" O FTeid 0 [],
         ue_time_zone: "UE Time Zone" CO UeTimeZone 0 [],
-        uli_timestamp: "ULI Timestamp" CO UliTimestamp<'a> 0 [],
+        uli_timestamp: "ULI Timestamp" CO UliTimestamp 0 [],
         ran_nas_release_cause: "RAN/NAS Release Cause" CO RanNasCause<'a> 0 [],
         twan_identifier: "TWAN Identifier" CO TwanIdentifier<'a> 0 [],
-        twan_identifier_timestamp: "TWAN Identifier Timestamp" CO TwanIdentifierTimestamp<'a> 0 [],
+        twan_identifier_timestamp: "TWAN Identifier Timestamp" CO TwanIdentifierTimestamp 0 [],
         mme_s4_sgsn_overload_control_information: "MME/S4-SGSN's Overload Control Information" O OverloadControlInformation<'a> 0 [],
         sgw_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformation<'a> 1 [],
         twan_epdg_overload_control_information: "TWAN/ePDG's Overload Control Information" O OverloadControlInformation<'a> 2 [],
         wlan_location_information: "WLAN Location Information" CO TwanIdentifier<'a> 1 [],
-        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp<'a> 1 [],
+        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp 1 [],
         ue_local_ip_address: "UE Local IP Address" CO IpAddress 0 [],
         ue_udp_port: "UE UDP Port" CO PortNumber 0 [],
         extended_protocol_configuration_options: "Extended Protocol Configuration Options (ePCO)" CO ExtendedProtocolConfigurationOptions<'a> 0 [],
@@ -541,7 +541,7 @@ gtpv2c_table! {
         linked_eps_bearer_id: "Linked EPS Bearer ID (LBI)" CO* Ebi 0 [],
         eps_bearer_ids: "EPS Bearer IDs" C* Ebi 1 [],
         failed_bearer_contexts: "Failed Bearer Contexts" O* BearerContextInDeleteBearerRequest<'a> 0 [],
-        procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId<'a> 0 [],
+        procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
         pgw_fq_csid: "PGW-FQ-CSID" C FqCsid 0 [],
         sgw_fq_csid: "SGW-FQ-CSID" C FqCsid 1 [],
@@ -599,15 +599,15 @@ gtpv2c_table! {
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
         ue_time_zone: "UE Time Zone" CO UeTimeZone 0 [],
         user_location_information: "User Location Information (ULI)" CO Uli 0 [],
-        uli_timestamp: "ULI Timestamp" CO UliTimestamp<'a> 0 [],
+        uli_timestamp: "ULI Timestamp" CO UliTimestamp 0 [],
         twan_identifier: "TWAN Identifier" CO TwanIdentifier<'a> 0 [],
-        twan_identifier_timestamp: "TWAN Identifier Timestamp" CO TwanIdentifierTimestamp<'a> 0 [],
+        twan_identifier_timestamp: "TWAN Identifier Timestamp" CO TwanIdentifierTimestamp 0 [],
         mme_s4_sgsn_overload_control_information: "MME/S4-SGSN's Overload Control Information" O OverloadControlInformation<'a> 0 [],
         sgw_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformation<'a> 1 [],
         ip_address: "IP Address" CO*2 IpAddress 0 [] roles ["MME/S4-SGSN Identifier" CO [], "UE Local IP Address" CO []],
         twan_epdg_overload_control_information: "TWAN/ePDG's Overload Control Information" O OverloadControlInformation<'a> 2 [],
         wlan_location_information: "WLAN Location Information" CO TwanIdentifier<'a> 1 [],
-        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp<'a> 1 [],
+        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp 1 [],
         ue_udp_port: "UE UDP Port" CO PortNumber 0 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         ue_tcp_port: "UE TCP Port" CO PortNumber 1 [],
@@ -648,8 +648,8 @@ gtpv2c_table! {
     ///
     /// Tables 7.2.22-2, 7.2.25-4 have the same rows.
     group LoadControlInformation = 181, "Load Control Information", "Table 7.2.11.1-2" {
-        load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber<'a> 0 [],
-        load_metric: "Load Metric" M Metric<'a> 0 [],
+        load_control_sequence_number: "Load Control Sequence Number" M SequenceNumber 0 [],
+        load_metric: "Load Metric" M Metric 0 [],
     }
 }
 
@@ -724,7 +724,7 @@ gtpv2c_table! {
     /// Update Bearer Request (TS 29.274, Table 7.2.15-1).
     message UpdateBearerRequest = 97, "Update Bearer Request", "Table 7.2.15-1" {
         bearer_contexts: "Bearer Contexts" M* BearerContextInUpdateBearerRequest<'a> 0 [],
-        procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId<'a> 0 [],
+        procedure_transaction_id: "Procedure Transaction Id (PTI)" C ProcedureTransactionId 0 [],
         protocol_configuration_options: "Protocol Configuration Options (PCO)" CO Pco<'a> 0 [],
         aggregate_maximum_bit_rate: "Aggregate Maximum Bit Rate (APN-AMBR)" M Ambr 0 [],
         change_reporting_action: "Change Reporting Action" C ChangeReportingAction<'a> 0 [],
@@ -780,7 +780,7 @@ gtpv2c_table! {
         ip_address: "IP Address" CO*2 IpAddress 0 [] roles ["MME/S4-SGSN Identifier" CO [], "UE Local IP Address" CO []],
         twan_epdg_overload_control_information: "TWAN/ePDG's Overload Control Information" O OverloadControlInformation<'a> 2 [],
         wlan_location_information: "WLAN Location Information" CO TwanIdentifier<'a> 1 [],
-        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp<'a> 1 [],
+        wlan_location_timestamp: "WLAN Location Timestamp" CO TwanIdentifierTimestamp 1 [],
         ue_udp_port: "UE UDP Port" CO PortNumber 0 [],
         nbifom_container: "NBIFOM Container" CO FContainer<'a> 0 [],
         ue_tcp_port: "UE TCP Port" CO PortNumber 1 [],
@@ -806,7 +806,7 @@ gtpv2c_table! {
     message DeleteBearerCommand = 66, "Delete Bearer Command", "Table 7.2.17.1-1" {
         bearer_contexts: "Bearer Contexts" M* BearerContextInDeleteBearerCommand<'a> 0 [],
         user_location_information: "User Location Information (ULI)" CO Uli 0 [],
-        uli_timestamp: "ULI Timestamp" CO UliTimestamp<'a> 0 [],
+        uli_timestamp: "ULI Timestamp" CO UliTimestamp 0 [],
         ue_time_zone: "UE Time Zone" CO UeTimeZone 0 [],
         mme_s4_sgsn_overload_control_information: "MME/S4-SGSN's Overload Control Information" O OverloadControlInformation<'a> 0 [],
         sgw_overload_control_information: "SGW's Overload Control Information" O OverloadControlInformation<'a> 1 [],
@@ -1036,9 +1036,9 @@ gtpv2c_table! {
         selected_plmn_id: "Selected PLMN ID" C PlmnId 0 [],
         recovery: "Recovery" C Recovery 0 [],
         trace_information: "Trace Information" C TraceInformation<'a> 0 [],
-        subscribed_rfsp_index: "Subscribed RFSP Index" CO RfspIndex<'a> 0 [],
-        rfsp_index_in_use: "RFSP Index in Use" CO RfspIndex<'a> 1 [],
-        rfsp_index_in_use_validity_time: "RFSP Index in Use Validity Time" O TimerInSeconds<'a> 0 [],
+        subscribed_rfsp_index: "Subscribed RFSP Index" CO RfspIndex 0 [],
+        rfsp_index_in_use: "RFSP Index in Use" CO RfspIndex 1 [],
+        rfsp_index_in_use_validity_time: "RFSP Index in Use Validity Time" O TimerInSeconds 0 [],
         csg_id: "CSG ID" CO CsgId<'a> 0 [],
         csg_membership_indication: "CSG Membership Indication" CO Cmi<'a> 0 [],
         ue_time_zone: "UE Time Zone" CO UeTimeZone 0 [],
@@ -1227,7 +1227,7 @@ gtpv2c_table! {
     /// Context Request (TS 29.274, Table 7.3.5-1).
     message ContextRequest = 130, "Context Request", "Table 7.3.5-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
-        guti: "GUTI" CO Guti<'a> 0 [],
+        guti: "GUTI" CO Guti 0 [],
         routeing_area_identity: "Routeing Area Identity(RAI)" CO Uli 0 [],
         packet_tmsi: "Packet TMSI(P-TMSI)" CO PTmsi<'a> 0 [],
         p_tmsi_signature: "P-TMSI Signature" CO PTmsiSignature<'a> 0 [],
@@ -1236,7 +1236,7 @@ gtpv2c_table! {
         udp_source_port_number: "UDP Source Port Number" C PortNumber 0 [],
         rat_type: "RAT Type" C RatType 0 [],
         indication: "Indication" CO Indication 0 [],
-        hop_counter: "Hop Counter" O HopCounter<'a> 0 [],
+        hop_counter: "Hop Counter" O HopCounter 0 [],
         target_plmn_id: "Target PLMN ID" CO ServingNetwork 0 [],
         mme_s4_sgsn_ldn: "MME/S4-SGSN LDN" O Ldn<'a> 0 [],
         sgsn_node_name: "SGSN node name" CO Fqdn<'a> 0 [],
@@ -1267,9 +1267,9 @@ gtpv2c_table! {
         trace_information: "Trace Information" C TraceInformation<'a> 0 [],
         hrpd_access_node_s101_ip_address: "HRPD access node S101 IP address" C IpAddress 0 [],
         n1xiws_s102_ip_address: "1xIWS S102 IP address" C IpAddress 1 [],
-        subscribed_rfsp_index: "Subscribed RFSP Index" CO RfspIndex<'a> 0 [],
-        rfsp_index_in_use: "RFSP Index in Use" CO RfspIndex<'a> 1 [],
-        rfsp_index_in_use_validity_time: "RFSP Index in Use Validity Time" O TimerInSeconds<'a> 0 [],
+        subscribed_rfsp_index: "Subscribed RFSP Index" CO RfspIndex 0 [],
+        rfsp_index_in_use: "RFSP Index in Use" CO RfspIndex 1 [],
+        rfsp_index_in_use_validity_time: "RFSP Index in Use Validity Time" O TimerInSeconds 0 [],
         ue_time_zone: "UE Time Zone" CO UeTimeZone 0 [],
         mme_s4_sgsn_ldn: "MME/S4-SGSN LDN" O Ldn<'a> 0 [],
         mdt_configuration: "MDT Configuration" CO MdtConfiguration<'a> 0 [],
@@ -1368,14 +1368,14 @@ gtpv2c_table! {
 gtpv2c_table! {
     /// Identification Request (TS 29.274, Table 7.3.8-1).
     message IdentificationRequest = 128, "Identification Request", "Table 7.3.8-1" {
-        guti: "GUTI" C Guti<'a> 0 [],
+        guti: "GUTI" C Guti 0 [],
         routeing_area_identity: "Routeing Area Identity(RAI)" C Uli 0 [],
         packet_tmsi: "Packet TMSI(P-TMSI)" C PTmsi<'a> 0 [],
         p_tmsi_signature: "P-TMSI Signature" C PTmsiSignature<'a> 0 [],
         complete_attach_request_message: "Complete Attach Request Message" C CompleteRequestMessage<'a> 0 [],
         address_for_control_plane: "Address for Control Plane" O IpAddress 0 [],
         udp_source_port_number: "UDP Source Port Number" C PortNumber 0 [],
-        hop_counter: "Hop Counter" O HopCounter<'a> 0 [],
+        hop_counter: "Hop Counter" O HopCounter 0 [],
         target_plmn_id: "Target PLMN ID" CO ServingNetwork 0 [],
     }
 }
@@ -1531,7 +1531,7 @@ gtpv2c_table! {
         originating_node: "Originating Node" CO NodeType 0 [],
         address_for_control_plane: "Address for Control Plane" CO IpAddress 0 [],
         udp_source_port_number: "UDP Source Port Number" CO PortNumber 0 [],
-        hop_counter: "Hop Counter" O HopCounter<'a> 0 [],
+        hop_counter: "Hop Counter" O HopCounter 0 [],
         sender_f_teid_for_control_plane: "Sender F-TEID for Control Plane" CO FTeid 0 [],
     }
 }

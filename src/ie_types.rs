@@ -14,7 +14,7 @@ gtpv2c_ies! {
     78 "Protocol Configuration Options (PCO)" variable "8.13" => Pco<'a>;
     79 "PDN Address Allocation (PAA)" variable "8.14" => Paa;
     80 "Bearer Level Quality of Service (Bearer QoS)" extendable(22) "8.15" => BearerLevelQualityOfService;
-    81 "Flow Quality of Service (Flow QoS)" extendable(21) "8.16" => FlowQualityOfService<'a>;
+    81 "Flow Quality of Service (Flow QoS)" extendable(21) "8.16" => FlowQualityOfService;
     82 "RAT Type" extendable(1) "8.17" => RatType;
     83 "Serving Network" extendable(3) "8.18" => ServingNetwork;
     84 "EPS Bearer Level Traffic Flow Template (Bearer TFT)" variable "8.19" => EpsBearerLevelTrafficFlowTemplate<'a>;
@@ -32,7 +32,7 @@ gtpv2c_ies! {
     96 "Trace Information" variable "8.31" => TraceInformation<'a>;
     97 "Bearer Flags" extendable(1) "8.32" => BearerFlags;
     99 "PDN Type" extendable(1) "8.34" => PdnType;
-    100 "Procedure Transaction ID" extendable(1) "8.35" => ProcedureTransactionId<'a>;
+    100 "Procedure Transaction ID" extendable(1) "8.35" => ProcedureTransactionId;
     103 "MM Context (GSM Key and Triplets)" extendable "8.38" => MmContextGsmKeyAndTriplets<'a>;
     104 "MM Context (UMTS Key, Used Cipher and Quintuplets)" extendable "8.38" => MmContextUmtsKeyUsedCipherAndQuintuplets<'a>;
     105 "MM Context (GSM Key, Used Cipher and Quintuplets)" extendable "8.38" => MmContextGsmKeyUsedCipherAndQuintuplets<'a>;
@@ -43,11 +43,11 @@ gtpv2c_ies! {
     110 "PDU Numbers" extendable(9) "8.40" => PduNumbers<'a>;
     111 "P-TMSI" variable "8.41" => PTmsi<'a>;
     112 "P-TMSI Signature" variable "8.42" => PTmsiSignature<'a>;
-    113 "Hop Counter" extendable(1) "8.43" => HopCounter<'a>;
+    113 "Hop Counter" extendable(1) "8.43" => HopCounter;
     114 "UE Time Zone" extendable(2) "8.44" => UeTimeZone;
     115 "Trace Reference" fixed(6) "8.45" => TraceReference<'a>;
     116 "Complete Request Message" variable "8.46" => CompleteRequestMessage<'a>;
-    117 "GUTI" variable "8.47" => Guti<'a>;
+    117 "GUTI" variable "8.47" => Guti;
     118 "F-Container" variable "8.48" => FContainer<'a>;
     119 "F-Cause" variable "8.49" => FCause<'a>;
     120 "PLMN ID" variable "8.50" => PlmnId;
@@ -72,7 +72,7 @@ gtpv2c_ies! {
     141 "MBMS Flow Identifier" extendable(2) "8.72" => MbmsFlowIdentifier<'a>;
     142 "MBMS IP Multicast Distribution" extendable "8.73" => MbmsIpMulticastDistribution<'a>;
     143 "MBMS Distribution Acknowledge" extendable(1) "8.74" => MbmsDistributionAcknowledge<'a>;
-    144 "RFSP Index" fixed(2) "8.77" => RfspIndex<'a>;
+    144 "RFSP Index" fixed(2) "8.77" => RfspIndex;
     145 "User CSG Information (UCI)" extendable(8) "8.75" => Uci<'a>;
     146 "CSG Information Reporting Action" extendable(1) "8.76" => CsgInformationReportingAction<'a>;
     147 "CSG ID" extendable(4) "8.78" => CsgId<'a>;
@@ -97,7 +97,7 @@ gtpv2c_ies! {
     167 "Change to Report Flags" extendable(1) "8.98" => ChangeToReportFlags<'a>;
     168 "Action Indication" extendable(1) "8.99" => ActionIndication<'a>;
     169 "TWAN Identifier" extendable "8.100" => TwanIdentifier<'a>;
-    170 "ULI Timestamp" extendable(4) "8.101" => UliTimestamp<'a>;
+    170 "ULI Timestamp" extendable(4) "8.101" => UliTimestamp;
     171 "MBMS Flags" extendable(1) "8.102" => MbmsFlags<'a>;
     172 "RAN/NAS Cause" extendable "8.103" => RanNasCause<'a>;
     173 "CN Operator Selection Entity" extendable(1) "8.104" => CnOperatorSelectionEntity<'a>;
@@ -106,11 +106,11 @@ gtpv2c_ies! {
     176 "Node Identifier" extendable "8.107" => NodeIdentifier<'a>;
     177 "Presence Reporting Area Action" extendable "8.108" => PresenceReportingAreaAction<'a>;
     178 "Presence Reporting Area Information" extendable(4) "8.109" => PresenceReportingAreaInformation<'a>;
-    179 "TWAN Identifier Timestamp" extendable(4) "8.110" => TwanIdentifierTimestamp<'a>;
+    179 "TWAN Identifier Timestamp" extendable(4) "8.110" => TwanIdentifierTimestamp;
     180 "Overload Control Information" grouped "8.111" => OverloadControlInformation<'a>, ApnOverloadControlInformation<'a>;
     181 "Load Control Information" grouped "8.112" => ApnLoadControlInformation<'a>, LoadControlInformation<'a>;
-    182 "Metric" fixed(1) "8.113" => Metric<'a>;
-    183 "Sequence Number" fixed(4) "8.114" => SequenceNumber<'a>;
+    182 "Metric" fixed(1) "8.113" => Metric;
+    183 "Sequence Number" fixed(4) "8.114" => SequenceNumber;
     184 "APN and Relative Capacity" extendable "8.115" => ApnAndRelativeCapacity<'a>;
     185 "WLAN Offloadability Indication" extendable(1) "8.116" => WlanOffloadabilityIndication<'a>;
     186 "Paging and Service Information" extendable "8.117" => PagingAndServiceInformation<'a>;
@@ -148,7 +148,7 @@ gtpv2c_ies! {
     218 "UP Security Policy" extendable(1) "8.149" => UpSecurityPolicy<'a>;
     219 "Alternative IMSI" variable "8.150" => AlternativeImsi<'a>;
     220 "NF Instance ID" fixed(36) "8.151" => NfInstanceId<'a>;
-    221 "Timer in Seconds" extendable(3) "8.152" => TimerInSeconds<'a>;
+    221 "Timer in Seconds" extendable(3) "8.152" => TimerInSeconds;
     222 "MDT Configuration NR" extendable "8.153" => MdtConfigurationNr<'a>;
     223 "URI" variable "8.154" => Uri<'a>;
     255 "Private Extension" variable "8.67" => PrivateExtension<'a>;

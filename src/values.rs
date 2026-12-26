@@ -22,7 +22,7 @@ use core::net::{Ipv4Addr, Ipv6Addr};
 use crate::Octets;
 use crate::check::{Deviation, DeviationKind};
 use crate::enums::{InterfaceType, PdnTypeValue, RatTypeValue, SelectionModeValue};
-use crate::fields::{Rest, U24, U40};
+use crate::fields::{Percent, Rest, U24, U40};
 
 /// Nine octets of a field.
 type Octets9 = [u8; 9];
@@ -52,6 +52,34 @@ gtpv2c_layout! {
         mbr_downlink "Maximum bit rate for downlink": U40,
         gbr_uplink "Guaranteed bit rate for uplink": U40,
         gbr_downlink "Guaranteed bit rate for downlink": U40,
+    }
+    /// Flow Quality of Service (§8.16), with all four rates in kbps.
+    pub struct FlowQualityOfService "8.16" {
+        fields {
+            qci "Label (QCI)": u8,
+            mbr_uplink "Maximum bit rate for uplink": U40,
+            mbr_downlink "Maximum bit rate for downlink": U40,
+            gbr_uplink "Guaranteed bit rate for uplink": U40,
+            gbr_downlink "Guaranteed bit rate for downlink": U40,
+        }
+    }
+    /// The EPS GUTI in a Context Request or Identification Request (§8.47).
+    ///
+    /// Pass an [`identity::GutiEps`](crate::identity::GutiEps) to the message's `with_guti` method.
+    pub struct Guti "8.47" {
+        fields {
+            plmn "PLMN": Plmn,
+            mme_group_id "MME Group ID": u16,
+            mme_code "MME Code": u8,
+            m_tmsi "M-TMSI": u32,
+        }
+    } check(this, path, found) {
+        if this.plmn.plmn().is_none() {
+            found.push(Deviation::new(path, "8.47", DeviationKind::Rule("invalid PLMN in GUTI")));
+        }
+        if !this.extra.is_empty() {
+            found.push(Deviation::new(path, "8.47", DeviationKind::Rule("invalid GUTI length: expected 10 octets")));
+        }
     }
     /// Serving Network (§8.18): the PLMN that serves the UE.
     pub struct ServingNetwork "8.18" { fields { value "PLMN": Plmn } }
@@ -114,10 +142,12 @@ crate::macros::gtpv2c_bits! {
 
 /// A value of one field. Its tree is the field alone.
 macro_rules! gtpv2c_field {
-    ($( $(#[$meta:meta])* $ty:ident($t:ty) $field:literal $clause:literal; )*) => {$(
+    ($( $(#[$meta:meta])* $ty:ident($t:ty) $field:literal $clause:literal
+        $(check($this:ident, $path:ident, $found:ident) $rules:block)?; )*) => {$(
         gtpv2c_layout! {
             $(#[$meta])*
             pub struct $ty $clause read value: $t { fields { value $field: $t } }
+            $(check($this, $path, $found) $rules)?
         }
 
         impl $ty {
@@ -146,12 +176,39 @@ gtpv2c_field! {
     ChargingId(u32) "Charging ID value" "8.29";
     /// Charging Characteristics (§8.30), defined in TS 32.251.
     ChargingCharacteristics(u16) "Charging Characteristics value" "8.30";
+    /// Procedure Transaction ID (§8.35). Zero means unassigned and 255 is reserved.
+    ProcedureTransactionId(u8) "Procedure Transaction ID" "8.35" check(this, path, found) {
+        if this.value == 255 {
+            let kind = DeviationKind::ReservedValue { value: 255 };
+            found.push(Deviation::new(path, "8.35", kind));
+        }
+    };
+    /// Hop Counter for relayed identification and context requests (§8.43).
+    HopCounter(u8) "Hop Counter" "8.43";
     /// Port Number (§8.56).
     PortNumber(u16) "Port Number" "8.56";
     /// APN Restriction (§8.57): a type of Table 8.57-1.
     ApnRestriction(u8) "Restriction Type value" "8.57";
     /// Node Type (§8.65): 0 for an MME, 1 for an SGSN.
     NodeType(u8) "Node Type" "8.65";
+    /// Index to RAT/Frequency Selection Priority (§8.77), from 1 to 256.
+    RfspIndex(u16) "RFSP Index" "8.77" check(this, path, found) {
+        if !(1..=256).contains(&this.value) {
+            let rule = DeviationKind::Rule("invalid RFSP Index: expected 1 to 256");
+            found.push(Deviation::new(path, "8.77", rule));
+        }
+    };
+    /// Time of the user location measurement in NTP seconds (§8.101).
+    UliTimestamp(u32) "ULI Timestamp value" "8.101";
+    /// Time of the trusted WLAN identification in NTP seconds (§8.110).
+    TwanIdentifierTimestamp(u32) "TWAN Identifier Timestamp value" "8.110";
+    /// Load or overload percentage (§8.113). Use [`Percent::effective`] for the receiver's value.
+    Metric(Percent) "Metric" "8.113";
+    /// The 32-bit sequence number of load or overload control information (§8.114).
+    SequenceNumber(u32) "Sequence Number" "8.114";
+    /// Timer value in seconds (§8.152), up to 16,777,215.
+    TimerInSeconds(U24) "Timer Value" "8.152";
+
 }
 
 crate::macros::gtpv2c_bits! {
@@ -629,6 +686,33 @@ impl FTeid {
     }
 }
 
+impl From<crate::identity::GutiEps> for Guti {
+    fn from(identity: crate::identity::GutiEps) -> Self {
+        Self {
+            plmn: identity.plmn().into(),
+            mme_group_id: identity.mme_group_id(),
+            mme_code: identity.mme_code(),
+            m_tmsi: identity.m_tmsi(),
+            ..Self::default()
+        }
+    }
+}
+
+impl Guti {
+    /// Returns the complete EPS identity or `None` if its PLMN or length is invalid.
+    pub fn identity(&self) -> Option<crate::identity::GutiEps> {
+        if !self.extra.is_empty() {
+            return None;
+        }
+        Some(crate::identity::GutiEps::new(
+            self.plmn.plmn()?,
+            self.mme_group_id,
+            self.mme_code,
+            self.m_tmsi,
+        ))
+    }
+}
+
 impl ServingNetwork {
     /// Creates the IE from its PLMN.
     ///
@@ -667,16 +751,35 @@ impl BearerLevelQualityOfService {
             ..Self::default()
         }
     }
+}
 
-    /// Sets the maximum and the guaranteed bit rates, each as uplink and downlink in kbps.
-    ///
-    /// To set one of them, write `qos.gbr_uplink = 128.into()`.
-    pub fn with_bitrates(mut self, mbr: (u64, u64), gbr: (u64, u64)) -> Self {
-        (self.mbr_uplink, self.mbr_downlink) = (U40(mbr.0), U40(mbr.1));
-        (self.gbr_uplink, self.gbr_downlink) = (U40(gbr.0), U40(gbr.1));
-        self
+impl FlowQualityOfService {
+    /// Creates a flow with this QCI and zero rates.
+    pub fn new(qci: u8) -> Self {
+        Self {
+            qci,
+            ..Self::default()
+        }
     }
 }
+
+macro_rules! bitrates {
+    ($($quality:ident),+) => {$(
+        impl $quality {
+            /// Sets maximum and guaranteed rates in kbps, each as uplink and downlink.
+            ///
+            /// To set a single rate, write `qos.gbr_uplink = 128.into()`.
+            #[must_use]
+            pub fn with_bitrates(mut self, mbr: (u64, u64), gbr: (u64, u64)) -> Self {
+                (self.mbr_uplink, self.mbr_downlink) = (U40(mbr.0), U40(mbr.1));
+                (self.gbr_uplink, self.gbr_downlink) = (U40(gbr.0), U40(gbr.1));
+                self
+            }
+        }
+    )+};
+}
+
+bitrates!(BearerLevelQualityOfService, FlowQualityOfService);
 
 impl Ambr {
     /// Creates the AMBR of an APN, in kbps.
