@@ -428,10 +428,8 @@ impl<'a> Message<'a> {
             .map(|(_, path, clause, kind)| Deviation::new(path, clause, kind))
             .collect();
         // The Message Length counts the octets after the first four (§7.7.3).
-        let after = header.encoded_len() - 4 + self.body.encoded_len();
-        if header
-            .length
-            .is_some_and(|length| usize::from(length) != after)
+        if let Some(length) = header.length
+            && usize::from(length) != header.encoded_len() - 4 + self.body.encoded_len()
         {
             let rule = Rule("wrong Message Length");
             let mut deviation = Deviation::new("/header/Message Length", "7.7.3", rule);

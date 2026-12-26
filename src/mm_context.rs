@@ -571,16 +571,16 @@ fn too_long(field: &'static str) -> Error {
     Error::FieldLength { ie: IE, field }
 }
 
-fn lv8(field: &'static str, octets: &Octets, out: &mut Vec<u8>) -> Result<(), Error> {
-    out.push(u8::try_from(octets.len()).map_err(|_| too_long(field))?);
-    out.extend_from_slice(octets);
+fn lv8(field: &'static str, octets: &Octets, write: &mut impl FnMut(&[u8])) -> Result<(), Error> {
+    write(&[u8::try_from(octets.len()).map_err(|_| too_long(field))?]);
+    write(octets);
     Ok(())
 }
 
-fn lv16(field: &'static str, octets: &Octets, out: &mut Vec<u8>) -> Result<(), Error> {
+fn lv16(field: &'static str, octets: &Octets, write: &mut impl FnMut(&[u8])) -> Result<(), Error> {
     let length = u16::try_from(octets.len()).map_err(|_| too_long(field))?;
-    out.extend_from_slice(&length.to_be_bytes());
-    out.extend_from_slice(octets);
+    write(&length.to_be_bytes());
+    write(octets);
     Ok(())
 }
 
@@ -671,6 +671,39 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
     }
 
     fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+        self.write(&mut |octets| out.extend_from_slice(octets))
+    }
+
+    fn encoded_len(&self) -> usize {
+        let mut length = 0;
+        let _ = self.write(&mut |octets| length += octets.len());
+        length
+    }
+
+    fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
+        refused(path, "8.38", self.write(&mut |_| {}), found);
+        let rule = |what| Deviation::new(path, "8.38", DeviationKind::Rule(what));
+        if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
+            found.push(rule("invalid Security Mode: expected 4 (Table 8.38-1)"));
+        }
+        if self.quadruplets.len() > 5 {
+            found.push(rule("too many Quadruplets: expected at most 5"));
+        }
+        if !self.quintuplets.is_empty() {
+            found.push(rule("unexpected Quintuplets: a sender must leave them out"));
+        }
+        let spare_nh = self.nh.is_some_and(|next| next.spare != 0);
+        let spare_a = self.later.octet_a.is_some_and(|octet| octet > 0x07);
+        if spare_nh || spare_a {
+            found.push(Deviation::new(path, "8.38", DeviationKind::SpareBits));
+        }
+    }
+}
+
+impl MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
+    // Share the field order and width checks with sizing and validation.
+    // Only the encoder copies the contents of the fields.
+    fn write(&self, write: &mut impl FnMut(&[u8])) -> Result<(), Error> {
         let fits = |value: u32, bits: u32, field: &'static str| match value >> bits {
             0 => Ok(()),
             _ => Err(too_long(field)),
@@ -691,72 +724,64 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
         };
         let quadruplets = count(self.quadruplets.len(), "Authentication Quadruplet")?;
         let quintuplets = count(self.quintuplets.len(), "Authentication Quintuplet")?;
-        out.push(
-            self.security_mode.value() << 5
-                | u8::from(self.nh.is_some()) << 4
-                | u8::from(self.drx_parameter.is_some()) << 3
-                | self.ksi_asme,
-        );
-        out.push(
-            quintuplets << 5
-                | quadruplets << 2
-                | u8::from(self.used_ue_ambr.is_some()) << 1
-                | u8::from(self.old_security_context.is_some()),
-        );
-        out.push(
-            u8::from(self.subscribed_ue_ambr.is_some()) << 7
-                | self.used_nas_integrity.value() << 4
-                | self.used_nas_cipher.value(),
-        );
-        out.extend_from_slice(&self.nas_downlink_count.to_be_bytes()[1..]);
-        out.extend_from_slice(&self.nas_uplink_count.to_be_bytes()[1..]);
-        out.extend_from_slice(&self.kasme.0);
+        write(&[self.security_mode.value() << 5
+            | u8::from(self.nh.is_some()) << 4
+            | u8::from(self.drx_parameter.is_some()) << 3
+            | self.ksi_asme]);
+        write(&[quintuplets << 5
+            | quadruplets << 2
+            | u8::from(self.used_ue_ambr.is_some()) << 1
+            | u8::from(self.old_security_context.is_some())]);
+        write(&[u8::from(self.subscribed_ue_ambr.is_some()) << 7
+            | self.used_nas_integrity.value() << 4
+            | self.used_nas_cipher.value()]);
+        write(&self.nas_downlink_count.to_be_bytes()[1..]);
+        write(&self.nas_uplink_count.to_be_bytes()[1..]);
+        write(&self.kasme.0);
         for q in &self.quadruplets {
-            out.extend_from_slice(&q.rand);
-            lv8("XRES", &q.xres, out)?;
-            lv8("AUTN", &q.autn, out)?;
-            out.extend_from_slice(&q.kasme.0);
+            write(&q.rand);
+            lv8("XRES", &q.xres, write)?;
+            lv8("AUTN", &q.autn, write)?;
+            write(&q.kasme.0);
         }
         for q in &self.quintuplets {
-            out.extend_from_slice(&q.rand);
-            lv8("XRES", &q.xres, out)?;
-            out.extend_from_slice(&q.ck.0);
-            out.extend_from_slice(&q.ik.0);
-            lv8("AUTN", &q.autn, out)?;
+            write(&q.rand);
+            lv8("XRES", &q.xres, write)?;
+            write(&q.ck.0);
+            write(&q.ik.0);
+            lv8("AUTN", &q.autn, write)?;
         }
         if let Some(drx) = &self.drx_parameter {
-            out.extend_from_slice(drx);
+            write(drx);
         }
         if let Some(next) = &self.nh {
             fits(next.ncc.into(), 3, "NCC")?;
             fits(next.spare.into(), 5, "the spare bits of NCC")?;
-            out.extend_from_slice(&next.nh.0);
-            out.push(next.spare << 3 | next.ncc);
+            write(&next.nh.0);
+            write(&[next.spare << 3 | next.ncc]);
         }
         let ambrs = [self.subscribed_ue_ambr, self.used_ue_ambr];
         for ambr in ambrs.into_iter().flatten() {
-            out.extend_from_slice(&ambr.uplink.to_be_bytes());
-            out.extend_from_slice(&ambr.downlink.to_be_bytes());
+            write(&ambr.uplink.to_be_bytes());
+            write(&ambr.downlink.to_be_bytes());
         }
-        lv8("UE Network Capability", &self.ue_network_capability, out)?;
-        lv8("MS Network Capability", &self.ms_network_capability, out)?;
-        lv8("Mobile Equipment Identity (MEI)", &self.mei, out)?;
-        out.push(self.access_restriction.octet());
+        lv8("UE Network Capability", &self.ue_network_capability, write)?;
+        lv8("MS Network Capability", &self.ms_network_capability, write)?;
+        lv8("Mobile Equipment Identity (MEI)", &self.mei, write)?;
+        write(&[self.access_restriction.octet()]);
         if let Some(old) = &self.old_security_context {
             fits(old.ksi_asme.into(), 3, "old KSIASME")?;
             fits(old.ncc.into(), 3, "old NCC")?;
-            out.push(
-                u8::from(old.nh.is_some()) << 7
-                    | u8::from(old.rlos) << 6
-                    | old.ksi_asme << 3
-                    | old.ncc,
-            );
-            out.extend_from_slice(&old.kasme.0);
+            write(&[u8::from(old.nh.is_some()) << 7
+                | u8::from(old.rlos) << 6
+                | old.ksi_asme << 3
+                | old.ncc]);
+            write(&old.kasme.0);
             if let Some(nh) = &old.nh {
-                out.extend_from_slice(&nh.0);
+                write(&nh.0);
             }
         }
-        self.later.encode(out)?;
+        self.later.write(write)?;
         if !self.extra.is_empty() && self.later.octet_a.is_none() {
             return Err(Error::Inconsistent {
                 ie: IE,
@@ -764,40 +789,15 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
                 clause: "8.38",
             });
         }
-        out.extend_from_slice(&self.extra);
+        write(&self.extra);
         Ok(())
-    }
-
-    fn encoded_len(&self) -> usize {
-        let mut out = Vec::new();
-        let _ = self.encode(&mut out);
-        out.len()
-    }
-
-    fn check(&self, path: &Path<'_>, found: &mut Vec<Deviation>) {
-        refused(path, "8.38", self.encode(&mut Vec::new()), found);
-        let rule = |what| Deviation::new(path, "8.38", DeviationKind::Rule(what));
-        if self.security_mode != SecurityMode::EpsSecurityContextAndQuadruplets {
-            found.push(rule("invalid Security Mode: expected 4 (Table 8.38-1)"));
-        }
-        if self.quadruplets.len() > 5 {
-            found.push(rule("too many Quadruplets: expected at most 5"));
-        }
-        if !self.quintuplets.is_empty() {
-            found.push(rule("unexpected Quintuplets: a sender must leave them out"));
-        }
-        let spare_nh = self.nh.is_some_and(|next| next.spare != 0);
-        let spare_a = self.later.octet_a.is_some_and(|octet| octet > 0x07);
-        if spare_nh || spare_a {
-            found.push(Deviation::new(path, "8.38", DeviationKind::SpareBits));
-        }
     }
 }
 
 impl<'a> MmContextLaterFields<'a> {
     /// Writes the fields in order. A missing field before the last one is written with a
     /// length of 0 (§8.38).
-    fn encode(&self, out: &mut Vec<u8>) -> Result<(), Error> {
+    fn write(&self, write: &mut impl FnMut(&[u8])) -> Result<(), Error> {
         const NARROW: bool = false;
         const WIDE: bool = true;
         let fields = [
@@ -853,12 +853,12 @@ impl<'a> MmContextLaterFields<'a> {
         for (octets, wide, name) in &fields[..written] {
             let octets = octets.as_ref().unwrap_or(&empty);
             match *wide {
-                WIDE => lv16(name, octets, out)?,
-                NARROW => lv8(name, octets, out)?,
+                WIDE => lv16(name, octets, write)?,
+                NARROW => lv8(name, octets, write)?,
             }
         }
         if let Some(octet) = self.octet_a {
-            out.push(octet);
+            write(&[octet]);
         }
         Ok(())
     }

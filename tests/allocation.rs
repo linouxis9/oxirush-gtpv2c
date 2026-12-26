@@ -27,13 +27,20 @@ use oxirush_gtpv2c::*;
 struct Counting;
 
 thread_local! {
-    static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
+    static ALLOCATIONS: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+}
+
+fn count(size: usize) {
+    ALLOCATIONS.with(|allocations| {
+        let (calls, bytes) = allocations.get();
+        allocations.set((calls + 1, bytes + size));
+    });
 }
 
 // SAFETY: the allocations are the system's; the count is of this thread alone.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        ALLOCATIONS.with(|allocations| allocations.set(allocations.get() + 1));
+        count(layout.size());
         // SAFETY: as the caller of alloc has it.
         unsafe { System.alloc(layout) }
     }
@@ -44,7 +51,7 @@ unsafe impl GlobalAlloc for Counting {
     }
 
     unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        ALLOCATIONS.with(|allocations| allocations.set(allocations.get() + 1));
+        count(size);
         // SAFETY: as the caller of realloc has it.
         unsafe { System.realloc(pointer, layout, size) }
     }
@@ -53,11 +60,12 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static COUNTING: Counting = Counting;
 
-/// How many allocations `f` makes on this thread.
-fn allocations(f: impl FnOnce()) -> usize {
+/// Allocation count and bytes requested on this thread.
+fn allocations(f: impl FnOnce()) -> (usize, usize) {
     let before = ALLOCATIONS.with(Cell::get);
     f();
-    ALLOCATIONS.with(Cell::get) - before
+    let after = ALLOCATIONS.with(Cell::get);
+    (after.0 - before.0, after.1 - before.1)
 }
 
 #[test]
@@ -71,15 +79,47 @@ fn encoding_and_checking_allocate_nothing() {
         let message = Message::decode(&octets).unwrap();
         buffer.clear();
         let encoding = allocations(|| message.encode_into(&mut buffer).unwrap());
-        assert_eq!(encoding, 0, "encode_into of {message}");
+        assert_eq!(encoding, (0, 0), "encode_into of {message}");
         if message.check().is_empty() {
             assert_eq!(
                 allocations(|| drop(message.check())),
-                0,
+                (0, 0),
                 "check of {message}"
             );
             checked += 1;
         }
     }
     assert!(checked > 0);
+}
+
+#[test]
+fn checking_and_writing_an_eps_context_use_no_temporary_buffer() {
+    type Eps = OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets;
+    let full = Eps {
+        quadruplets: vec![Quadruplet::default(); 5],
+        drx_parameter: Some([0; 2]),
+        nh: Some(NextHop::default()),
+        subscribed_ue_ambr: Some(UeAmbr::default()),
+        used_ue_ambr: Some(UeAmbr::default()),
+        old_security_context: Some(OldSecurityContext::default()),
+        later: MmContextLaterFields {
+            octet_a: Some(0),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    for context in [Eps::default(), full] {
+        let sender = FTeid::ipv4(InterfaceType::S10N26MmeGtpC, 1, [10, 0, 0, 1].into());
+        let request =
+            ForwardRelocationRequest::new(sender).with_mme_sgsn_amf_ue_mm_context_eps(context);
+        let wire = Message::tunnel(0, 1, request).encode().unwrap();
+        let message = Message::decode(&wire).unwrap();
+        assert!(message.check().is_empty());
+        let mut buffer = Vec::with_capacity(wire.len());
+        let check = allocations(|| drop(message.check()));
+        let fresh = allocations(|| drop(message.encode().unwrap()));
+        let reused = allocations(|| message.encode_into(&mut buffer).unwrap());
+        assert!(buffer == wire);
+        assert_eq!((check, fresh, reused), ((0, 0), (1, wire.len()), (0, 0)));
+    }
 }
