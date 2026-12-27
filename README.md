@@ -281,24 +281,21 @@ fn answer(datagram: &[u8]) -> Option<OwnedMessage> {
         2 => {}
         _ => return Some(Message::path(0, VersionNotSupportedIndication::default())),
     }
+    let (header, kind, _) = Header::decode(datagram)?;
+    let sequence = header.sequence;
+    match kind {
+        // An Echo Response is due even if an IE is malformed (§7.1.2).
+        1 => return Some(Message::path(sequence, EchoResponse::new(9))),
+        32 => {} // Create Session Request
+        _ => return None,
+    }
     let message = match Message::decode(datagram) {
         Ok(message) => message,
         Err(error) => {
-            // A Create Session Request (type 32) that does not decode gets a Cause too
-            let cause = error.answer()?;
-            let (Error::Ies { header, message_type: 32, .. }
-            | Error::MessageLength { header, message_type: 32, .. }) = error
-            else {
-                return None;
-            };
-            let rejection = CreateSessionResponse::rejected(cause);
-            return Some(Message::tunnel(0, header.sequence, rejection));
+            let rejection = CreateSessionResponse::rejected(error.answer()?);
+            return Some(Message::tunnel(0, sequence, rejection));
         }
     };
-    let sequence = message.header.sequence;
-    if message.as_echo_request().is_ok() {
-        return Some(Message::path(sequence, EchoResponse::new(9)));
-    }
     let request = message.as_create_session_request().ok()?;
     let mme = request.sender_f_teid_for_control_plane().map_or(0, |mme| mme.teid);
     // Reject a wrong request with its Cause, and any other because this SGW has no resources
@@ -312,6 +309,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(answer(&[0x22, 1, 0, 4, 0, 0, 0, 0]).is_none());
     let higher = answer(&[0x60, 1, 0, 4, 0, 0, 0, 0]).unwrap();
     assert!(matches!(higher.body, Body::VersionNotSupportedIndication(_)));
+
+    // The Recovery IE declares a missing octet. The Echo header is complete.
+    let short = [0x40, 1, 0, 8, 0, 0, 7, 0, 3, 0, 1, 0];
+    assert!(answer(&short[..7]).is_none());
+    assert_eq!(answer(&short), Some(Message::path(7, EchoResponse::new(9))));
 
     // An MME sends an Echo Request, a datagram that is no message, and a request without IEs
     let sgw = UdpSocket::bind("127.0.0.1:0")?;
