@@ -639,3 +639,48 @@ fn an_ie_type_extension_stays_with_its_payload() {
         }
     ));
 }
+
+fn check_appended_bearer(recovery: &[u8]) {
+    // The last received Bearer Context has no value and remains a raw IE.
+    let packet = |added: &[u8]| {
+        let mut wire = hex::decode(concat!(
+            "482200000000000100000200",
+            "5d0005004900010005",
+            "f9000100a5",
+        ))
+        .unwrap();
+        wire.extend_from_slice(recovery);
+        wire.extend_from_slice(&hex::decode("5d00050049000100065d000000").unwrap());
+        wire.extend_from_slice(added);
+        wire.extend_from_slice(&[0xf8, 0, 1, 0, 0xb6]);
+        let length = u16::try_from(wire.len() - 4).unwrap();
+        wire[2..4].copy_from_slice(&length.to_be_bytes());
+        wire
+    };
+    let wire = packet(&[]);
+    let mut message = Message::decode(&wire).unwrap();
+    assert_eq!(message.encode().unwrap(), wire);
+    let request = message.as_modify_bearer_request_mut().unwrap();
+    let added = BearerContextToBeModifiedInModifyBearerRequest::new(7);
+    request.push_bearer_contexts_to_be_modified(added);
+    let edited = message.encode().unwrap();
+    let decoded = Message::decode(&edited).unwrap();
+    let bearers = &decoded
+        .as_modify_bearer_request()
+        .unwrap()
+        .bearer_contexts_to_be_modified;
+    let ids: Vec<_> = bearers.iter().map(|b| b.eps_bearer_id().unwrap()).collect();
+    assert_eq!(ids, [5, 6, 7]);
+    assert_eq!(edited, packet(&hex::decode("5d0005004900010007").unwrap()));
+}
+
+#[test]
+fn an_appended_bearer_follows_the_last_received_occurrence() {
+    check_appended_bearer(&[]);
+}
+
+#[test]
+fn an_appended_bearer_stays_after_bearers_on_either_side_of_recovery() {
+    // Recovery follows Bearer Contexts in Table 7.2.7-1, but can divide them on the wire.
+    check_appended_bearer(&[3, 0, 1, 0, 7]);
+}

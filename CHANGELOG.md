@@ -21,3 +21,5 @@ The first version. It implements TS 29.274 V19.6.0 (2026-03).
   255, RFSP indexes outside 1 to 256 and metrics above 100.
 - `Apn::new` requires a network and operator identifier. The decoder
   preserves an incomplete APN for inspection and `check()` reports it.
+- Adding a bearer keeps all previous occurrences in order, including empty
+  or otherwise malformed Bearer Context IEs.
