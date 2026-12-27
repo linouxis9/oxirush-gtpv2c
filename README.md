@@ -256,7 +256,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Track a session transaction
+## Track a session transaction and check the path
 
 Use one `peer::Peer` for each local address and port. The MME chooses its
 sequence number and the SGW's TEID. The application supplies the IEs, sends
@@ -267,7 +267,7 @@ responses, remembers replies to duplicate requests and tracks retries (§7.6).
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use oxirush_gtpv2c::{peer::{Config, Event, Peer, Timeout}, *};
+use oxirush_gtpv2c::{peer::{Config, Event, Peer, RecoveryStatus, Timeout}, *};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config {
@@ -307,6 +307,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(deviations.is_empty());
     assert_eq!(message.cause(), Some(CauseValue::ContextNotFound));
     assert_eq!(mme.next_timeout(), None);
+
+    // Probe the SGW later. Each side supplies its own restart counter.
+    let now = now + Duration::from_secs(60);
+    let mut path = mme.echo_path(b.ip())?;
+    let request = Message::path(8, EchoRequest::new(4));
+    let tx = mme.echo(now, &mut path, &request)?;
+    let Event::Request { id, message } = sgw.receive(now, tx.source, tx.octets)?
+        else { panic!("expected Echo Request") };
+    assert_eq!(message?.recovery(), Some(4));
+
+    let response = Message::path(id.sequence(), EchoResponse::new(9));
+    let tx = sgw.reply(now, id, &response)?;
+    let Event::Reply { message, deviations } = mme.receive(now, tx.source, tx.octets)?
+        else { panic!("expected Echo Response") };
+    assert!(deviations.is_empty());
+    assert_eq!(path.observe(tx.source.ip(), &message), Some(RecoveryStatus::First));
+    assert_eq!(path.recovery(), Some(9));
     Ok(())
 }
 ```
@@ -316,6 +333,17 @@ fails to decode or has the wrong TEID ends the transaction with
 `Event::Failed`. A duplicate request gets `Event::Duplicate` while the
 application prepares the response and `Event::Replay` after it answers.
 Keep the same time origin and poll until `poll_timeout` returns `None`.
+
+Keep one `EchoPath` per peer IP. Space new Echo Requests at least 60 seconds
+apart on each path. Pass each T3 expiry to `path.observe_timeout` once,
+including retries. A retry sends the same bytes and can occur sooner.
+Check `path.is_down()` after each expiry (TS 23.007 §20).
+
+Answer an Echo Request even if it lacks Recovery (§7.1.2). When a matched
+Echo Response lacks Recovery, `deviations` reports the missing IE.
+`path.observe` still resets the failure count and leaves the stored counter
+alone. The application stores its own restart counter across restarts and
+decides how to handle changes to the peer's counter (TS 23.007 §18).
 
 ## Receive messages
 
@@ -494,9 +522,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Limits
 
-- The transaction table covers single Create Session, Modify Bearer and
-  Delete Session exchanges. You handle sockets, session state, commands,
-  piggybacked messages and path management.
+- The transaction table covers single Echo, Create Session, Modify Bearer
+  and Delete Session exchanges. You handle sockets, session state, commands,
+  piggybacked messages and version negotiation.
 - The F-Container and other IEs remain opaque octets.
 - An extended IE keeps type 254. Its value starts with the two extension
   octets (§8.2.1A). `RawIe` cannot encode a type above 255 directly.

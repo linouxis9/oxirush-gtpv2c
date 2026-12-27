@@ -20,7 +20,9 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
-use oxirush_gtpv2c::peer::{Config, Datagram, Error as PeerError, Event, Peer, RequestId, Timeout};
+use oxirush_gtpv2c::peer::{
+    Config, Datagram, Error as PeerError, Event, Peer, RecoveryStatus, RequestId, Timeout,
+};
 use oxirush_gtpv2c::*;
 
 const MME: Ipv4Addr = Ipv4Addr::new(192, 0, 2, 1);
@@ -269,6 +271,7 @@ fn t3_repeats_the_entire_datagram_then_reports_the_expired_request() {
         assert!(mme.poll_timeout(T3 * retry).is_none());
     }
     let Timeout::Expired {
+        request_type: 36,
         sequence,
         destination,
     } = mme.poll_timeout(T3 * 3).unwrap()
@@ -606,4 +609,330 @@ fn simultaneous_timers_are_independent_without_retries() {
         Some(Timeout::Expired { sequence: 5, .. })
     ));
     assert_eq!(mme.next_timeout(), None);
+}
+
+// Path management (§7.1) uses the same transaction table as session requests.
+// New probes are spaced per path. T3 still resends the original octets.
+const MINUTE: Duration = Duration::from_secs(60);
+
+fn echo(sequence: u32) -> OwnedMessage {
+    Message::path(sequence, EchoRequest::new(4))
+}
+
+#[test]
+fn echo_uses_the_request_port_and_replays_the_same_answer() {
+    let (mut mme, mut sgw) = (peer(MME), peer(SGW));
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    let tx = mme.echo(NOW, &mut path, &echo(7)).unwrap();
+    assert_eq!((tx.source, tx.destination), (address(MME), address(SGW)));
+    assert_eq!(
+        tx.octets,
+        hex::decode("40010009000007000300010004").unwrap()
+    );
+    let (id, received) = incoming(&mut sgw, NOW, tx);
+    assert_eq!(received.recovery(), Some(4));
+    assert_eq!(received.header.teid, None);
+    assert!(matches!(
+        sgw.receive(NOW, tx.source, tx.octets),
+        Ok(Event::Duplicate)
+    ));
+    let wrong = Message::tunnel(1, id.sequence(), EchoResponse::new(9));
+    assert_eq!(
+        sgw.reply(NOW, id, &wrong).unwrap_err(),
+        PeerError::WrongTeid
+    );
+    let response = Message::path(id.sequence(), EchoResponse::new(9));
+    let reply = sgw.reply(NOW, id, &response).unwrap();
+    assert_eq!(
+        (reply.source, reply.destination),
+        (address(SGW), address(MME))
+    );
+    let wire = reply.octets.to_vec();
+    let Event::Replay(replay) = sgw.receive(NOW, tx.source, tx.octets).unwrap() else {
+        panic!("missing cached echo reply")
+    };
+    assert_eq!(replay.octets, wire);
+    assert_eq!(replay.destination, address(MME));
+    let response = replied(&mut mme, NOW, replay);
+    assert_eq!(response.header.teid, None);
+    assert_eq!(response.recovery(), Some(9));
+    assert_eq!(mme.next_timeout(), None);
+    assert!(matches!(
+        mme.receive(NOW, address(SGW), &wire),
+        Ok(Event::Ignored)
+    ));
+}
+
+#[test]
+fn an_echo_request_without_recovery_gets_a_normal_echo_response() {
+    let mut sgw = peer(SGW);
+    let mut path = sgw.echo_path(MME.into()).unwrap();
+    let wire = Message::path(5, EchoRequest::default()).encode().unwrap();
+    let Event::Request { id, message } = sgw.receive(NOW, address(MME), &wire).unwrap() else {
+        panic!("an Echo Request still needs a reply")
+    };
+    let request = message.unwrap();
+    let missing = request.check();
+    assert!(matches!(
+        &missing[..],
+        [Deviation {
+            kind: DeviationKind::MandatoryMissing { ie: (3, 0) },
+            cause: None,
+            ..
+        }]
+    ));
+    assert_eq!(path.observe(MME.into(), &request), None);
+    assert_eq!(path.recovery(), None);
+    let response = Message::path(id.sequence(), EchoResponse::new(8));
+    let reply = sgw.reply(NOW, id, &response).unwrap();
+    let decoded = Message::decode(reply.octets).unwrap();
+    assert_eq!(decoded.recovery(), Some(8));
+    assert_eq!(decoded.cause(), None);
+}
+
+#[test]
+fn repeated_recovery_uses_the_first_occurrence() {
+    let mut mme = peer(MME);
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    mme.echo(NOW, &mut path, &echo(9)).unwrap();
+    let mut response = EchoResponse::new(5);
+    response.raw.push(RawIe::new(3, 0, [8]));
+    let wire = Message::path(9, response).encode().unwrap();
+    let Event::Reply {
+        message,
+        deviations,
+    } = mme.receive(NOW, address(SGW), &wire).unwrap()
+    else {
+        panic!("expected Echo Response")
+    };
+    assert!(matches!(
+        &deviations[..],
+        [Deviation {
+            kind: DeviationKind::Repeated { ie: (3, 0) },
+            ..
+        }]
+    ));
+    assert_eq!(message.recovery(), Some(5));
+    assert_eq!(path.recovery(), None);
+    assert_eq!(
+        path.observe(SGW.into(), &message),
+        Some(RecoveryStatus::First)
+    );
+    assert_eq!(path.recovery(), Some(5));
+}
+
+#[test]
+fn a_new_echo_waits_a_minute_but_a_retry_does_not() {
+    let mut mme = peer(MME);
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    let mut other = mme.echo_path(PGW.into()).unwrap();
+    let incomplete = Message::path(7, EchoRequest::default());
+    assert!(matches!(
+        mme.echo(NOW, &mut path, &incomplete),
+        Err(PeerError::Invalid(_))
+    ));
+    assert!(matches!(
+        mme.echo(NOW, &mut path, &release(22, 7)),
+        Err(PeerError::Unsupported)
+    ));
+    assert!(matches!(
+        mme.echo(NOW, &mut path, &echo(1 << 23)),
+        Err(PeerError::Unsupported)
+    ));
+    let original = mme.echo(NOW, &mut path, &echo(7)).unwrap().octets.to_vec();
+    assert!(matches!(
+        mme.request(NOW, SGW.into(), 11, &release(22, 7)),
+        Err(PeerError::SequenceInUse)
+    ));
+    let Some(Timeout::Retry(tx)) = mme.poll_timeout(T3) else {
+        panic!("expected retry")
+    };
+    assert_eq!(tx.octets, original);
+    assert_eq!((tx.source, tx.destination), (address(MME), address(SGW)));
+    let reply = Message::path(7, EchoResponse::new(9)).encode().unwrap();
+    assert!(matches!(
+        mme.receive(T3, address(PGW), &reply),
+        Ok(Event::Ignored)
+    ));
+    assert!(matches!(
+        mme.receive(T3, address(SGW), &reply),
+        Ok(Event::Reply { .. })
+    ));
+    mme.echo(T3, &mut other, &echo(8)).unwrap();
+    assert_eq!(
+        mme.echo(MINUTE - Duration::from_secs(1), &mut path, &echo(9))
+            .unwrap_err(),
+        PeerError::EchoTooSoon(Duration::from_secs(1))
+    );
+    mme.echo(MINUTE, &mut path, &echo(9)).unwrap();
+}
+
+#[test]
+fn recovery_observation_reports_rollover_and_ignores_older_values() {
+    let mme = peer(MME);
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    use RecoveryStatus::*;
+    for (received, status, kept) in [
+        (255, First, 255),
+        (255, Unchanged, 255),
+        (0, Restarted, 0),
+        (255, Older, 0),
+        (128, Ambiguous, 0),
+        (2, Restarted, 2),
+    ] {
+        let response = Message::path(1, EchoResponse::new(received));
+        assert_eq!(path.observe(SGW.into(), &response), Some(status));
+        assert_eq!(path.recovery(), Some(kept));
+    }
+}
+
+#[test]
+fn sessions_and_other_peers_cannot_mark_an_echo_path_down() {
+    let mut mme = peer(MME);
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    let mut other = mme.echo_path(PGW.into()).unwrap();
+    let initial = Message::path(9, EchoResponse::new(30));
+    assert_eq!(
+        path.observe(SGW.into(), &initial),
+        Some(RecoveryStatus::First)
+    );
+    assert_eq!(other.observe(SGW.into(), &initial), None);
+    assert_eq!(other.recovery(), None);
+    mme.request(NOW, SGW.into(), 11, &release(22, 9)).unwrap();
+    for n in 1..=3 {
+        path.observe_timeout(&mme.poll_timeout(T3 * n).unwrap());
+    }
+    assert!(!path.is_down());
+    mme.echo(MINUTE, &mut other, &echo(10)).unwrap();
+    for n in 1..=3 {
+        let timeout = mme.poll_timeout(MINUTE + T3 * n).unwrap();
+        other.observe_timeout(&timeout);
+        path.observe_timeout(&timeout);
+        assert_eq!(other.is_down(), n == 3);
+        assert!(!path.is_down());
+    }
+    assert_eq!(other.observe(SGW.into(), &initial), None);
+    assert!(other.is_down());
+    assert_eq!(other.recovery(), None);
+    assert_eq!(path.recovery(), Some(30));
+}
+
+#[test]
+fn an_echo_response_without_recovery_resets_failures_and_reports_the_error() {
+    let mut mme = peer(MME);
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    let old = Message::path(1, EchoResponse::new(3));
+    path.observe(SGW.into(), &old);
+    mme.echo(NOW, &mut path, &echo(2)).unwrap();
+    for n in 1..=3 {
+        let timeout = mme.poll_timeout(T3 * n).unwrap();
+        path.observe_timeout(&timeout);
+        assert_eq!(path.is_down(), n > u32::from(CONFIG.n3_requests));
+    }
+    mme.echo(MINUTE, &mut path, &echo(3)).unwrap();
+    let wire = Message::path(3, EchoResponse::default()).encode().unwrap();
+    let Event::Reply {
+        message,
+        deviations,
+    } = mme.receive(MINUTE, address(SGW), &wire).unwrap()
+    else {
+        panic!("expected Echo Response")
+    };
+    assert!(matches!(
+        &deviations[..],
+        [Deviation {
+            kind: DeviationKind::MandatoryMissing { ie: (3, 0) },
+            ..
+        }]
+    ));
+    assert_eq!(mme.next_timeout(), None);
+    assert!(path.is_down());
+    assert_eq!(path.observe(SGW.into(), &message), None);
+    assert!(!path.is_down());
+    assert_eq!(path.recovery(), Some(3));
+}
+
+#[test]
+fn an_echo_path_belongs_to_one_local_endpoint() {
+    let mme = peer(MME);
+    assert_eq!(
+        mme.echo_path(Ipv4Addr::UNSPECIFIED.into()).unwrap_err(),
+        PeerError::Configuration
+    );
+    assert_eq!(
+        mme.echo_path(Ipv6Addr::LOCALHOST.into()).unwrap_err(),
+        PeerError::AddressFamily
+    );
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    let mut pgw = peer(PGW);
+    assert_eq!(
+        pgw.echo(NOW, &mut path, &echo(1)).unwrap_err(),
+        PeerError::WrongPath
+    );
+    assert_eq!(pgw.next_timeout(), None);
+}
+
+#[test]
+fn the_first_malformed_recovery_cannot_be_replaced_by_a_second_one() {
+    let mut mme = peer(MME);
+    let mut path = mme.echo_path(SGW.into()).unwrap();
+    mme.echo(NOW, &mut path, &echo(4)).unwrap();
+    // An empty Recovery followed by a well-formed one (§7.7.10).
+    let wire = hex::decode("4002000d00000400030000000300010009").unwrap();
+    let Event::Reply {
+        message,
+        deviations,
+    } = mme.receive(NOW, address(SGW), &wire).unwrap()
+    else {
+        panic!("expected Echo Response")
+    };
+    // Table 8.1-1 lists Recovery as variable length, so empty content
+    // is a value error even though §8.5 specifies one counter octet.
+    assert!(
+        matches!(
+            &deviations[..],
+            [
+                Deviation {
+                    clause: "7.7.8",
+                    kind: DeviationKind::NullLength { ie: (3, 0) },
+                    ..
+                },
+                Deviation {
+                    clause: "7.7.10",
+                    kind: DeviationKind::Repeated { ie: (3, 0) },
+                    ..
+                },
+            ]
+        ),
+        "{deviations:?}"
+    );
+    assert_eq!(message.recovery(), None);
+    assert_eq!(message.encode().unwrap(), wire);
+    assert_eq!(path.observe(SGW.into(), &message), None);
+    assert_eq!(path.recovery(), None);
+}
+
+#[test]
+fn a_session_request_can_report_a_restart_but_does_not_reset_echo_failures() {
+    let (mut mme, mut sgw) = (peer(MME), peer(SGW));
+    let mut path = sgw.echo_path(MME.into()).unwrap();
+    let previous = Message::path(4, EchoResponse::new(0));
+    assert_eq!(
+        path.observe(MME.into(), &previous),
+        Some(RecoveryStatus::First)
+    );
+    sgw.echo(NOW, &mut path, &echo(5)).unwrap();
+    for n in 1..=3 {
+        path.observe_timeout(&sgw.poll_timeout(T3 * n).unwrap());
+    }
+    assert!(path.is_down());
+    let tx = mme.request(MINUTE, SGW.into(), 11, &create()).unwrap();
+    let (_, request) = incoming(&mut sgw, MINUTE, tx);
+    assert_eq!(path.recovery(), Some(0));
+    assert_eq!(
+        path.observe(MME.into(), &request),
+        Some(RecoveryStatus::Restarted)
+    );
+    assert_eq!(path.recovery(), Some(1));
+    assert!(path.is_down());
 }

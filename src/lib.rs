@@ -48,7 +48,8 @@
 //! | Decode a message | [`Message::decode`], or [`Message::decode_owned`] to keep it |
 //! | Read its IEs | `message.as_create_session_request()?.imsi()?`, and the same for every message and IE |
 //! | Build a message | [`CreateSessionRequest::new`] and `with_` methods, then [`Message::tunnel`] or [`Message::path`] |
-//! | Track a session request, its reply and its retries | [`peer::Peer`] |
+//! | Track a request, its reply and its retries | [`peer::Peer`] |
+//! | Probe a path and compare restart counters | [`peer::EchoPath`] |
 //! | Find what is wrong with a message | [`Message::check`] |
 //! | Edit a message as JSON | [`Message::to_tree`], [`paths::set`], [`Message::from_tree`] |
 //! | Read the IEs without decoding | [`framing`] |

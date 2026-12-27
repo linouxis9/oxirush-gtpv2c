@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Peer::echo` and `Peer::reply` exchange Echo messages. `EchoPath` tracks
+  probe spacing, failure counts and changes to a peer's restart counter.
+  `Timeout::Expired` now includes the request's message type.
+
 - Forward Relocation checks use the sender interface to identify missing
   SGW and S1-AP IEs. An AMF must use zero SGW addresses on N26.
 - PDN Address Allocation checks cover IPv6 prefixes, assigned interface

@@ -15,7 +15,7 @@
    limitations under the License.
 */
 
-//! Transactions for Create Session, Modify Bearer and Delete Session (§§4.2, 5.5 and 7.6).
+//! Transactions for Echo, Create Session, Modify Bearer and Delete Session (§§4.2, 5.5, 7.1 and 7.6).
 //!
 //! Use one [`Peer`] for each local IP address and UDP port. The caller owns the socket,
 //! chooses sequence numbers, checks procedure conditions and assigns TEIDs. Pass monotonic
@@ -23,7 +23,13 @@
 //! its destination. Copy its octets if a queue must keep them.
 //!
 //! The module handles one ordinary request or response per datagram. Handle commands,
-//! piggybacked messages and path management separately. See [`Message::decode_datagram`].
+//! piggybacked messages and version negotiation separately. See [`Message::decode_datagram`].
+//!
+//! The application initiates each [`Peer::echo`] and supplies the Echo Response to
+//! [`Peer::reply`]. An Echo Request with an erroneous or missing IE still needs an
+//! Echo Response without a Cause (§7.1.2). Use [`EchoPath`] to track the remote
+//! counter and path failures. A response with a missing Recovery reports the
+//! error in [`Event::Reply`].
 
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque, btree_map::Entry};
 use alloc::vec::Vec;
@@ -128,6 +134,8 @@ pub enum Timeout<'a> {
     Retry(Datagram<'a>),
     /// All attempts failed. Report the failure to the application.
     Expired {
+        /// The original request's message type (Table 6.1-1).
+        request_type: u8,
         /// The original request's sequence number.
         sequence: u32,
         /// The original request's destination.
@@ -147,6 +155,10 @@ pub enum Error {
     Version(u8),
     /// A message outside this module's scope.
     Unsupported,
+    /// The path belongs to another local endpoint.
+    WrongPath,
+    /// Wait this long before starting another Echo Request on the path.
+    EchoTooSoon(Duration),
     /// The request table has reached its configured limit.
     Full,
     /// A different request already uses this sequence number.
@@ -169,9 +181,14 @@ impl fmt::Display for Error {
             Self::Configuration => f.write_str("expected a concrete endpoint and nonzero timers"),
             Self::AddressFamily => f.write_str("IP address families do not match"),
             Self::Version(v) => write!(f, "unsupported GTP version {v}"),
-            Self::Unsupported => {
-                f.write_str("expected one Create Session, Modify Bearer or Delete Session message")
-            }
+            Self::Unsupported => f.write_str(
+                "expected one Echo, Create Session, Modify Bearer or Delete Session message",
+            ),
+            Self::WrongPath => f.write_str("the Echo path belongs to another endpoint"),
+            Self::EchoTooSoon(wait) => write!(
+                f,
+                "wait {wait:?} before starting a new Echo Request on this path"
+            ),
             Self::Full => f.write_str("transaction table is full"),
             Self::SequenceInUse => f.write_str("sequence number is in use"),
             Self::WrongTeid => f.write_str("TEID does not match the transaction"),
@@ -185,10 +202,100 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
+/// How a received Recovery IE compares with the last one from this peer
+/// (TS 23.007 §18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryStatus {
+    /// This is the first counter for the peer.
+    First,
+    /// The peer reported the same counter again.
+    Unchanged,
+    /// The counter advanced, including a wrap from 255 to 0.
+    Restarted,
+    /// The message arrived late. The stored counter remains in force.
+    Older,
+    /// The counters differ by half their range. Keep the previous value.
+    Ambiguous,
+}
+
+/// Caller-owned state for one control-plane path. Keep it across probes
+/// and share it with the code that handles responses and timer expiries.
+/// A change of counter never opens or deletes a session.
+#[derive(Debug)]
+pub struct EchoPath {
+    local: SocketAddr,
+    remote: IpAddr,
+    last_echo: Option<Duration>,
+    recovery: Option<u8>,
+    missed: u16,
+    n3_requests: u8,
+}
+
+impl EchoPath {
+    /// The last accepted restart counter, if the peer has reported one.
+    pub fn recovery(&self) -> Option<u8> {
+        self.recovery
+    }
+
+    /// Record a received message after checking its origin and transaction.
+    /// For an Echo, `peer` is the source IP. For other GTP-C messages use
+    /// the sender's control-plane address if indicated (TS 23.007 §18).
+    ///
+    /// An Echo Response resets the failure count even if it lacks Recovery.
+    /// A message without Recovery or from another peer returns `None`.
+    /// If policy requires confirmation of a restart suggested by a request,
+    /// wait for that confirmation before recording its counter.
+    ///
+    /// This implementation treats an advance of 1 to 127 as newer and
+    /// reports a difference of 128 as ambiguous.
+    pub fn observe(&mut self, peer: IpAddr, message: &Message<'_>) -> Option<RecoveryStatus> {
+        use RecoveryStatus::*;
+        if peer != self.remote {
+            return None;
+        }
+        if matches!(message.body, Body::EchoResponse(_)) {
+            self.missed = 0;
+        }
+        let current = message.recovery()?;
+        let status = match self.recovery.map(|old| current.wrapping_sub(old)) {
+            None => First,
+            Some(0) => Unchanged,
+            Some(1..=127) => Restarted,
+            Some(128) => return Some(Ambiguous),
+            Some(_) => return Some(Older),
+        };
+        self.recovery = Some(current);
+        Some(status)
+    }
+
+    /// Record each [`Peer::poll_timeout`] result from this node once.
+    /// Only an Echo timeout for this peer IP counts, including a retry.
+    pub fn observe_timeout(&mut self, timeout: &Timeout<'_>) {
+        let destination = match timeout {
+            Timeout::Retry(tx) if tx.octets.get(1) == Some(&1) => tx.destination,
+            Timeout::Expired {
+                request_type: 1,
+                destination,
+                ..
+            } => *destination,
+            _ => return,
+        };
+        if destination.ip() == self.remote {
+            self.missed = self.missed.saturating_add(1);
+        }
+    }
+
+    /// More than N3-REQUESTS Echo timers have expired since the last
+    /// Echo Response (TS 23.007 §20.2.1).
+    pub fn is_down(&self) -> bool {
+        self.missed > u16::from(self.n3_requests)
+    }
+}
+
 struct Sent {
     destination: SocketAddr,
-    response: u8,
-    local_teid: u32,
+    request_type: u8,
+    local_teid: Option<u32>,
     octets: Vec<u8>,
     deadline: Duration,
     retries: u8,
@@ -240,7 +347,68 @@ impl Peer {
         })
     }
 
-    /// Starts a transaction to UDP port 2123. `local_teid` is the TEID expected in the reply.
+    fn check_remote(&self, remote: IpAddr) -> Result<(), Error> {
+        if remote.is_unspecified() {
+            return Err(Error::Configuration);
+        }
+        if remote.is_ipv4() != self.local.is_ipv4() {
+            return Err(Error::AddressFamily);
+        }
+        Ok(())
+    }
+
+    /// Create a path to `remote`. Keep one per peer IP to preserve the
+    /// probe interval, failure count and remote restart counter.
+    ///
+    /// # Errors
+    ///
+    /// The address is unspecified or uses a different address family.
+    pub fn echo_path(&self, remote: IpAddr) -> Result<EchoPath, Error> {
+        self.check_remote(remote)?;
+        Ok(EchoPath {
+            local: self.local,
+            remote,
+            last_echo: None,
+            recovery: None,
+            missed: 0,
+            n3_requests: self.config.n3_requests,
+        })
+    }
+
+    /// Send a new Echo Request on `path`. Use [`Message::path`] with the
+    /// sequence number, Recovery and any required Sending Node Features.
+    /// T3 retries keep the original sequence and do not start a new probe.
+    ///
+    /// # Errors
+    ///
+    /// Rejects requests less than 60 seconds apart (TS 23.007 §20.1),
+    /// another endpoint's path, invalid messages and unavailable transactions.
+    pub fn echo(
+        &mut self,
+        now: Duration,
+        path: &mut EchoPath,
+        message: &Message<'_>,
+    ) -> Result<Datagram<'_>, Error> {
+        if path.local != self.local {
+            return Err(Error::WrongPath);
+        }
+        if !matches!(message.body, Body::EchoRequest(_)) {
+            return Err(Error::Unsupported);
+        }
+        if let Some(last) = path.last_echo {
+            let elapsed = now.saturating_sub(last);
+            let minimum = Duration::from_secs(60);
+            if elapsed < minimum {
+                return Err(Error::EchoTooSoon(minimum - elapsed));
+            }
+        }
+        let tx = self.start(now, path.remote, None, message)?;
+        path.last_echo = Some(now);
+        Ok(tx)
+    }
+
+    /// Starts a session transaction to UDP port 2123. `local_teid` is the TEID
+    /// expected in the reply. Use [`Peer::echo`] for an Echo Request.
     /// The message header carries the peer's TEID and your chosen sequence number.
     ///
     /// # Errors
@@ -255,16 +423,10 @@ impl Peer {
         message: &Message<'_>,
     ) -> Result<Datagram<'_>, Error> {
         let kind = message.body.message_type();
-        let sequence = message.header.sequence;
-        if !matches!(kind, 32 | 34 | 36) || sequence >= COMMAND || message.header.piggybacked {
+        if !matches!(kind, 32 | 34 | 36) {
             return Err(Error::Unsupported);
         }
-        if remote.is_unspecified() {
-            return Err(Error::Configuration);
-        }
-        if remote.is_ipv4() != self.local.is_ipv4() {
-            return Err(Error::AddressFamily);
-        }
+        self.check_remote(remote)?;
         if local_teid == 0 || (kind != 32 && message.header.teid == Some(0)) {
             return Err(Error::WrongTeid);
         }
@@ -276,6 +438,20 @@ impl Peer {
                 return Err(Error::AddressFamily);
             }
         }
+        self.start(now, remote, Some(local_teid), message)
+    }
+
+    fn start(
+        &mut self,
+        now: Duration,
+        remote: IpAddr,
+        local_teid: Option<u32>,
+        message: &Message<'_>,
+    ) -> Result<Datagram<'_>, Error> {
+        let sequence = message.header.sequence;
+        if sequence >= COMMAND || message.header.piggybacked {
+            return Err(Error::Unsupported);
+        }
         let full = self.sent.len() == self.config.max_outstanding;
         let Entry::Vacant(slot) = self.sent.entry(sequence) else {
             return Err(Error::SequenceInUse);
@@ -286,7 +462,7 @@ impl Peer {
         let destination = SocketAddr::new(remote, PORT);
         let sent = slot.insert(Sent {
             destination,
-            response: kind + 1,
+            request_type: message.body.message_type(),
             local_teid,
             octets: encode(message)?,
             deadline: now.saturating_add(self.config.t3_response),
@@ -330,10 +506,10 @@ impl Peer {
         {
             return Ok(Event::Ignored);
         }
-        if matches!(kind, 33 | 35 | 37) {
+        if matches!(kind, 2 | 33 | 35 | 37) {
             return Ok(self.response(source, header, kind, octets));
         }
-        if !matches!(kind, 32 | 34 | 36) || self.local.port() != PORT {
+        if !matches!(kind, 1 | 32 | 34 | 36) || self.local.port() != PORT {
             return Ok(Event::Ignored);
         }
         if header.piggybacked || octets.len() > usize::from(u16::MAX) + 4 {
@@ -395,7 +571,7 @@ impl Peer {
             return Event::Ignored;
         };
         let sent = slot.get();
-        if sent.destination != source || sent.response != kind {
+        if sent.destination != source || sent.request_type + 1 != kind {
             return Event::Ignored;
         }
         let teid = sent.local_teid;
@@ -407,7 +583,7 @@ impl Peer {
             Message::decode(octets)
                 .map_err(Error::Codec)
                 .and_then(|message| {
-                    check_reply_teid(&message, Some(teid))?;
+                    check_reply_teid(&message, teid)?;
                     Ok(message)
                 })
         };
@@ -421,7 +597,7 @@ impl Peer {
     }
 
     /// Answers a received request once. The caller supplies the complete response,
-    /// including the TEID and the request's sequence number.
+    /// using the request's sequence number. Session responses also need a TEID.
     ///
     /// # Errors
     ///
@@ -480,8 +656,9 @@ impl Peer {
         };
         let destination = slot.get().destination;
         if slot.get().retries == 0 {
-            slot.remove();
+            let request_type = slot.remove().request_type;
             return Some(Timeout::Expired {
+                request_type,
                 sequence,
                 destination,
             });
@@ -519,6 +696,12 @@ fn encode(message: &Message<'_>) -> Result<Vec<u8>, Error> {
 
 fn check_reply_teid(message: &Message<'_>, expected: Option<u32>) -> Result<(), Error> {
     use CauseValue::*;
+    if matches!(message.body, Body::EchoResponse(_)) {
+        return match message.header.teid {
+            None => Ok(()),
+            Some(_) => Err(Error::WrongTeid),
+        };
+    }
     // With no matching context, or for protocol errors without a TEID lookup (§5.5.2).
     match message.header.teid {
         Some(0)
