@@ -3,6 +3,7 @@
 | Test | Checks |
 |---|---|
 | `first.rs` | Messages written octet by octet and tree edits by text or parsed path |
+| `transactions.rs` | Synthetic S11 and S5 transactions, matching, retransmission, expiry, duplicate replies, Echo and restart counters |
 | `datagram.rs` | Message lengths, piggybacked pairs and their error responses |
 | `spec.rs` | IE types, selected decoder widths, message tables and conditions against TS 29.274 V19.6.0 |
 | `captures.rs` | Messages of an Open5GS lab: each encodes back to the same octets, directly and through its tree |

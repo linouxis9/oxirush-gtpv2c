@@ -582,6 +582,77 @@ fn too_short_ies<'a, S: Scope<'a, P = crate::Gtpv2c>>(
     }
 }
 
+/// The source AMF supplies a zero address for the SGW on N26.
+/// The endpoint chooses a reserved TEID (Tables 7.3.1-1 and 7.3.1-3).
+pub(crate) fn sgw_addresses(
+    request: &crate::ForwardRelocationRequest<'_>,
+    context: Context,
+    found: &mut Vec<Deviation>,
+) {
+    if request
+        .sender_f_teid_for_control_plane
+        .as_ref()
+        .is_none_or(|sender| sender.interface_type != crate::InterfaceType::N26AmfGtpC)
+    {
+        return;
+    }
+    let mut address =
+        |endpoint: &Option<crate::FTeid>, instance, parent: &Path<'_>, table: &'static Table| {
+            let Some(endpoint) = endpoint else { return };
+            if endpoint.ipv4.is_none_or(|ip| ip.is_unspecified())
+                && endpoint.ipv6.is_none_or(|ip| ip.is_unspecified())
+            {
+                return;
+            }
+            let key = (87, instance);
+            let row = table.row_of(key).expect("SGW F-TEID").name;
+            let path = Path::Row {
+                parent,
+                row,
+                nth: None,
+            };
+            let rule = DeviationKind::Rule("expected a zero SGW address from an AMF on N26");
+            let mut wrong = Deviation::new(path, table.id, rule);
+            wrong.cause = context.cause(false);
+            wrong.ie = Some(key);
+            found.push(wrong);
+        };
+    let root = Path::Root("/gtpv2c");
+    let table = crate::ForwardRelocationRequest::TABLE;
+    address(
+        &request.sgw_s11_s4_ip_address_and_teid_for_control_plane,
+        1,
+        &root,
+        table,
+    );
+    for (index, pdn) in request
+        .mme_sgsn_amf_ue_eps_pdn_connections
+        .iter()
+        .enumerate()
+    {
+        let pdn_path = Path::Row {
+            parent: &root,
+            row: table.row_of((109, 0)).expect("PDN Connection").name,
+            nth: Some(index),
+        };
+        let pdn_table = <crate::PdnConnectionInForwardRelocationRequest as Scope>::TABLE;
+        for (index, bearer) in pdn.bearer_contexts.iter().enumerate() {
+            let bearer_path = Path::Row {
+                parent: &pdn_path,
+                row: pdn_table.row_of((93, 0)).expect("Bearer Context").name,
+                nth: Some(index),
+            };
+            let bearer_table = <crate::BearerContextInForwardRelocationRequest as Scope>::TABLE;
+            address(
+                &bearer.sgw_s1_s4_s12_ip_address_and_teid_for_user_plane,
+                0,
+                &bearer_path,
+                bearer_table,
+            );
+        }
+    }
+}
+
 /// The deviation of a value that does not encode, if there is one.
 pub(crate) fn refused(
     path: &Path<'_>,

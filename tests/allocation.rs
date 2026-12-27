@@ -110,8 +110,15 @@ fn checking_and_writing_an_eps_context_use_no_temporary_buffer() {
     };
     for context in [Eps::default(), full] {
         let sender = FTeid::ipv4(InterfaceType::S10N26MmeGtpC, 1, [10, 0, 0, 1].into());
-        let request =
-            ForwardRelocationRequest::new(sender).with_mme_sgsn_amf_ue_mm_context_eps(context);
+        let request = ForwardRelocationRequest::new(sender)
+            .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(FTeid::ipv4(
+                InterfaceType::S11S4SgwGtpC,
+                2,
+                [10, 0, 0, 2].into(),
+            ))
+            .with_sgw_node_name(Fqdn::new("sgw.example").unwrap())
+            .with_s1_ap_cause(FCause::new([0, 0]))
+            .with_mme_sgsn_amf_ue_mm_context_eps(context);
         let wire = Message::tunnel(0, 1, request).encode().unwrap();
         let message = Message::decode(&wire).unwrap();
         assert!(message.check().is_empty());

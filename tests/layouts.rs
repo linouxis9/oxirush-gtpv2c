@@ -198,3 +198,40 @@ fn the_guti_and_plmn_id_place_a_three_digit_mnc_differently() {
     PlmnId::from(plmn).encode(&mut encoded).unwrap();
     assert_eq!(encoded, plmn_id);
 }
+
+#[test]
+fn the_pgw_control_plane_endpoint_has_one_name_in_both_messages() {
+    let pgw = FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 0, [192, 0, 2, 3].into());
+    let request = CreateSessionRequest::default().with_pgw_control_plane_f_teid(pgw.clone());
+    assert_eq!(request.pgw_control_plane_f_teid().unwrap(), &pgw);
+    let mut response = CreateSessionResponse::default().with_pgw_control_plane_f_teid(pgw);
+    response.pgw_control_plane_f_teid.as_mut().unwrap().teid = 31;
+    let message = Message::tunnel(11, 1, response);
+    let wire = message.encode().unwrap();
+    let message = Message::decode(&wire).unwrap();
+    let response = message.as_create_session_response().unwrap();
+    assert_eq!(response.pgw_control_plane_f_teid().unwrap().teid, 31);
+    assert_eq!(request.pgw_control_plane_f_teid().unwrap().teid, 0);
+}
+
+#[test]
+fn arp_priority_starts_at_one_in_both_ie_layouts() {
+    // TS 29.212 §5.3.45 defines 1 to 15. PCI and PVI are independent.
+    for pl in [0, 1, 8, 15] {
+        let wire = [pl << 2 | 0x41];
+        let arp = Arp::decode(&wire).unwrap();
+        let bearer = BearerLevelQualityOfService::new(9, pl);
+        for (found, clause) in [(arp.deviations(), "8.86"), (bearer.deviations(), "8.15")] {
+            if pl == 0 {
+                assert_eq!(found.len(), 1);
+                assert_eq!(found[0].clause, clause);
+                assert!(matches!(found[0].kind, DeviationKind::Rule(_)));
+            } else {
+                assert!(found.is_empty());
+            }
+        }
+        let mut encoded = Vec::new();
+        arp.encode(&mut encoded).unwrap();
+        assert_eq!(encoded, wire);
+    }
+}

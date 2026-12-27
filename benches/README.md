@@ -49,8 +49,8 @@ of a result differ by at most 15 % for 52 of the 70 results, and by at most
 | `mbr` | A Modify Bearer Request of the lab | 34 |
 | `go-gtp-csr` | The Create Session Request of the tests of go-gtp | 241 |
 | `captures` | All 1,518 messages of the lab, S11 and S5 | |
-| `eps` | Synthetic Forward Relocation Request with a minimal EPS context | 74 |
-| `eps-full` | The request with five vectors, optional fields and an old context on S10 | 419 |
+| `eps` | Synthetic Forward Relocation Request with a minimal EPS context | 109 |
+| `eps-full` | The request with five vectors, optional fields and an old context on S10 | 454 |
 | `bad-group` | Modify Bearer Request with a truncated IE in a bearer | 20 |
 | `pair` | Create Bearer Response carrying a Modify Bearer Request | 54 |
 

@@ -23,6 +23,14 @@ fn sender() -> FTeid {
     FTeid::ipv4(InterfaceType::S10N26MmeGtpC, 1, [10, 0, 0, 1].into())
 }
 
+fn relocation<'a>() -> ForwardRelocationRequest<'a> {
+    let sgw = FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 2, [10, 0, 0, 2].into());
+    ForwardRelocationRequest::new(sender())
+        .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
+        .with_sgw_node_name(Fqdn::new("sgw.example").unwrap())
+        .with_s1_ap_cause(FCause::new([0, 0]))
+}
+
 fn check(message: Message<'_>) -> Vec<Deviation> {
     let octets = message.encode().unwrap();
     let decoded = Message::decode(&octets).unwrap();
@@ -35,7 +43,7 @@ fn check(message: Message<'_>) -> Vec<Deviation> {
 #[test]
 fn an_undecodable_mm_context_is_present() {
     let request = |instance, value: &[u8]| {
-        let mut request = ForwardRelocationRequest::new(sender());
+        let mut request = relocation();
         request.raw.push(RawIe::new(107, instance, value));
         check(Message::tunnel(0, 1, request))
     };
@@ -100,8 +108,7 @@ fn a_context_response_requires_the_ie_only_on_acceptance() {
 
 #[test]
 fn two_different_mm_context_types_cannot_share_the_same_row() {
-    let request = ForwardRelocationRequest::new(sender())
-        .with_mme_sgsn_amf_ue_mm_context_gsm_triplets(vec![0; 15]);
+    let request = relocation().with_mme_sgsn_amf_ue_mm_context_gsm_triplets(vec![0; 15]);
     assert!(check(Message::tunnel(0, 1, request.clone())).is_empty());
     let eps = MmContextEpsSecurityContextQuadrupletsAndQuintuplets::default();
     let request = request.with_mme_sgsn_amf_ue_mm_context_eps(eps);
@@ -121,8 +128,7 @@ fn only_a_forward_relocation_request_on_s10_can_include_an_old_eps_context() {
         old_security_context: Some(OldSecurityContext::default()),
         ..Default::default()
     };
-    let request =
-        ForwardRelocationRequest::new(sender()).with_mme_sgsn_amf_ue_mm_context_eps(eps.clone());
+    let request = relocation().with_mme_sgsn_amf_ue_mm_context_eps(eps.clone());
     assert!(check(Message::tunnel(0, 1, request)).is_empty());
     let response = ContextResponse::new(CauseValue::RequestAccepted)
         .with_sender_f_teid_for_control_plane(sender())
@@ -146,7 +152,14 @@ fn only_a_forward_relocation_request_on_s10_can_include_an_old_eps_context() {
 #[test]
 fn the_sender_f_teid_identifies_an_amf_on_n26() {
     let source = FTeid::ipv4(InterfaceType::N26AmfGtpC, 1, [10, 0, 0, 1].into());
-    let request = ForwardRelocationRequest::new(source);
+    let sgw = FTeid::ipv4(
+        InterfaceType::S11S4SgwGtpC,
+        0,
+        std::net::Ipv4Addr::UNSPECIFIED,
+    );
+    let request = ForwardRelocationRequest::new(source)
+        .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
+        .with_s1_ap_cause(FCause::new([0, 0]));
     let send = |context: OwnedMmContextEpsSecurityContextQuadrupletsAndQuintuplets| {
         let request = request.clone().with_mme_sgsn_amf_ue_mm_context_eps(context);
         check(Message::tunnel(0, 3, request))
@@ -168,4 +181,92 @@ fn the_sender_f_teid_identifies_an_amf_on_n26() {
         assert_eq!(wrong.cause, Some(CauseValue::MandatoryIeIncorrect));
         assert_eq!(wrong.offending_ie(), Some((107, 0)));
     }
+}
+
+#[test]
+fn an_amf_supplies_the_sgw_placeholder_and_the_s1_ap_cause() {
+    let source = FTeid::ipv4(InterfaceType::N26AmfGtpC, 1, [10, 0, 0, 1].into());
+    let request = ForwardRelocationRequest::new(source).with_mme_sgsn_amf_ue_mm_context_eps(
+        MmContextEpsSecurityContextQuadrupletsAndQuintuplets::default(),
+    );
+    let found = check(Message::tunnel(0, 1, request.clone()));
+    assert_eq!(found.len(), 2);
+    for (problem, key) in found.iter().zip([(87, 1), (119, 0)]) {
+        assert_eq!(problem.kind, DeviationKind::ConditionalMissing { ie: key });
+        assert_eq!(problem.cause, Some(CauseValue::ConditionalIeMissing));
+    }
+    let request = request.with_s1_ap_cause(FCause::new([0, 0]));
+    let kind = InterfaceType::S11S4SgwGtpC;
+    for sgw in [
+        FTeid::ipv4(kind, 0, std::net::Ipv4Addr::UNSPECIFIED),
+        FTeid::ipv6(kind, u32::MAX, std::net::Ipv6Addr::UNSPECIFIED),
+    ] {
+        let request = request
+            .clone()
+            .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw);
+        assert!(check(Message::tunnel(0, 1, request)).is_empty());
+    }
+    let sgw = FTeid::ipv4(kind, 0, [10, 0, 0, 2].into());
+    let request = request.with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw);
+    let found = check(Message::tunnel(0, 1, request));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].clause, "Table 7.3.1-1");
+    assert_eq!(found[0].offending_ie(), Some((87, 1)));
+    assert_eq!(found[0].cause, Some(CauseValue::MandatoryIeIncorrect));
+}
+
+#[test]
+fn an_amf_also_uses_a_zero_sgw_address_inside_each_bearer() {
+    let source = FTeid::ipv4(InterfaceType::N26AmfGtpC, 1, [10, 0, 0, 1].into());
+    let sgw = FTeid::ipv4(
+        InterfaceType::S11S4SgwGtpC,
+        0,
+        std::net::Ipv4Addr::UNSPECIFIED,
+    );
+    let pgw = FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 31, [10, 0, 0, 3].into());
+    let bearer = |id, ip| {
+        BearerContextInForwardRelocationRequest::new(
+            id,
+            FTeid::ipv4(InterfaceType::S1uSgwGtpU, 0, ip),
+            BearerLevelQualityOfService::new(9, 8),
+        )
+    };
+    let pdn = PdnConnectionInForwardRelocationRequest::new(
+        Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
+        5,
+        pgw,
+        Ambr::new(1000, 2000),
+    )
+    .with_bearer_contexts(bearer(5, std::net::Ipv4Addr::UNSPECIFIED))
+    .with_bearer_contexts(bearer(6, [10, 0, 0, 2].into()));
+    let request = ForwardRelocationRequest::new(source)
+        .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
+        .with_s1_ap_cause(FCause::new([0, 0]))
+        .with_mme_sgsn_amf_ue_eps_pdn_connections(pdn)
+        .with_mme_sgsn_amf_ue_mm_context_eps(
+            MmContextEpsSecurityContextQuadrupletsAndQuintuplets::default(),
+        );
+    let found = check(Message::tunnel(0, 1, request));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].clause, "Table 7.3.1-3");
+    assert_eq!(found[0].offending_ie(), Some((87, 0)));
+    assert_eq!(found[0].cause, Some(CauseValue::MandatoryIeIncorrect));
+    assert!(found[0].path.contains("/Bearer Contexts/1/"));
+}
+
+#[test]
+fn the_s16_exception_does_not_apply_to_an_mme() {
+    let missing = |source| {
+        let request = ForwardRelocationRequest::new(source);
+        check(Message::tunnel(0, 1, request))
+            .into_iter()
+            .filter_map(|d| match d.kind {
+                DeviationKind::ConditionalMissing { ie } => Some(ie),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(missing(sender()), [(87, 1), (136, 0), (119, 0)]);
+    let source = FTeid::ipv4(InterfaceType::S16SgsnGtpC, 1, [10, 0, 0, 2].into());
+    assert!(missing(source).is_empty());
 }

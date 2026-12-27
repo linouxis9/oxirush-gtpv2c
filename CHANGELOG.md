@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- `Peer::echo` and `Peer::reply` exchange Echo messages. `EchoPath` tracks
+  probe spacing, failure counts and changes to a peer's restart counter.
+  `Timeout::Expired` now includes the request's message type.
+
+- Forward Relocation checks use the sender interface to identify missing
+  SGW and S1-AP IEs. An AMF must use zero SGW addresses on N26.
+- PDN Address Allocation checks cover IPv6 prefixes, assigned interface
+  identifiers and extra address bytes on Non-IP and Ethernet connections.
+- The ARP and bearer QoS checks report priority level zero.
+- `peer::Peer` tracks Create Session, Modify Bearer and Delete Session
+  transactions. The caller supplies messages, sockets and a clock.
+
+- Use `pgw_control_plane_f_teid` on both Create Session Request and Create
+  Session Response for the PGW control-plane endpoint. The JSON names
+  still match Tables 7.2.1-1 and 7.2.2-1.
+
 ## 0.1.0 - unreleased
 
 The first version. It implements TS 29.274 V19.6.0 (2026-03).

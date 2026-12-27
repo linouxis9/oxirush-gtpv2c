@@ -17,7 +17,7 @@
 
 //! The messages and the grouped IEs, which a macro makes from the tables of clause 7.
 
-use crate::enums::CauseValue;
+use crate::enums::{CauseValue, InterfaceType};
 use crate::ie::RawIe;
 use crate::macros::gtpv2c_table;
 use crate::mm_context::*;
@@ -36,6 +36,34 @@ pub(crate) fn accepted(cause: &Option<Cause>) -> bool {
 /// Whether the Cause is `value`.
 fn cause_is(cause: &Option<Cause>, value: CauseValue) -> bool {
     cause.as_ref().is_some_and(|cause| cause.value == value)
+}
+
+fn mme_sender(request: &ForwardRelocationRequest<'_>) -> bool {
+    request
+        .sender_f_teid_for_control_plane
+        .as_ref()
+        .is_some_and(|sender| {
+            matches!(
+                sender.interface_type,
+                InterfaceType::S10N26MmeGtpC | InterfaceType::S3MmeGtpC
+            )
+        })
+}
+
+fn mme_or_amf_sender(request: &ForwardRelocationRequest<'_>) -> bool {
+    mme_sender(request)
+        || request
+            .sender_f_teid_for_control_plane
+            .as_ref()
+            .is_some_and(|sender| sender.interface_type == InterfaceType::N26AmfGtpC)
+}
+
+fn sgw_control_required(request: &ForwardRelocationRequest<'_>) -> bool {
+    mme_or_amf_sender(request)
+        || request
+            .sender_f_teid_for_control_plane
+            .as_ref()
+            .is_some_and(|sender| sender.interface_type == InterfaceType::S3SgsnGtpC)
 }
 
 include!("registry_tables.rs");

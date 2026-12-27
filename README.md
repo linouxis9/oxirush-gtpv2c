@@ -262,6 +262,95 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Track a session transaction and check the path
+
+Use one `peer::Peer` for each local address and port. The MME chooses its
+sequence number and the SGW's TEID. The application supplies the IEs, sends
+the returned datagrams and provides a monotonic clock. The peer matches
+responses, remembers replies to duplicate requests and tracks retries (§7.6).
+
+```rust
+use std::net::SocketAddr;
+use std::time::Duration;
+
+use oxirush_gtpv2c::{peer::{Config, Event, Peer, RecoveryStatus, Timeout}, *};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = Config {
+        t3_response: Duration::from_secs(2),
+        n3_requests: 2,
+        remember_for: Duration::from_secs(10),
+        max_outstanding: 16,
+        max_incoming: 16,
+    };
+    let a: SocketAddr = "192.0.2.1:35001".parse()?;
+    let b: SocketAddr = "192.0.2.2:2123".parse()?;
+    let mut mme = Peer::new(a, config)?;
+    let mut sgw = Peer::new(b, config)?;
+
+    // The local TEID is 11, the SGW's is 22 and bearer 5 is the default.
+    let delete = DeleteSessionRequest::default()
+        .with_linked_eps_bearer_id(5)
+        .with_indication_flags(Indication { oi: true, ..Default::default() });
+    let request = Message::tunnel(22, 7, delete);
+    let first = mme.request(Duration::ZERO, b.ip(), 11, &request)?;
+    let sent = first.octets.to_vec();
+
+    // Suppose the first datagram never arrives.
+    let now = mme.next_timeout().unwrap();
+    let Some(Timeout::Retry(tx)) = mme.poll_timeout(now) else { panic!("expected retry") };
+    assert_eq!(tx.octets, sent);
+    let Event::Request { id, message } = sgw.receive(now, tx.source, tx.octets)?
+        else { panic!("expected request") };
+    assert!(message?.check().is_empty());
+
+    // The SGW decides the outcome. Here the tunnel is unknown (§5.5.2).
+    let rejection = DeleteSessionResponse::new(CauseValue::ContextNotFound);
+    let reply = Message::tunnel(0, id.sequence(), rejection);
+    let tx = sgw.reply(now, id, &reply)?;
+    let Event::Reply { message, deviations } = mme.receive(now, tx.source, tx.octets)?
+        else { panic!("expected reply") };
+    assert!(deviations.is_empty());
+    assert_eq!(message.cause(), Some(CauseValue::ContextNotFound));
+    assert_eq!(mme.next_timeout(), None);
+
+    // Probe the SGW later. Each side supplies its own restart counter.
+    let now = now + Duration::from_secs(60);
+    let mut path = mme.echo_path(b.ip())?;
+    let request = Message::path(8, EchoRequest::new(4));
+    let tx = mme.echo(now, &mut path, &request)?;
+    let Event::Request { id, message } = sgw.receive(now, tx.source, tx.octets)?
+        else { panic!("expected Echo Request") };
+    assert_eq!(message?.recovery(), Some(4));
+
+    let response = Message::path(id.sequence(), EchoResponse::new(9));
+    let tx = sgw.reply(now, id, &response)?;
+    let Event::Reply { message, deviations } = mme.receive(now, tx.source, tx.octets)?
+        else { panic!("expected Echo Response") };
+    assert!(deviations.is_empty());
+    assert_eq!(path.observe(tx.source.ip(), &message), Some(RecoveryStatus::First));
+    assert_eq!(path.recovery(), Some(9));
+    Ok(())
+}
+```
+
+Check the deviations before acting on a response. A matching reply that
+fails to decode or has the wrong TEID ends the transaction with
+`Event::Failed`. A duplicate request gets `Event::Duplicate` while the
+application prepares the response and `Event::Replay` after it answers.
+Keep the same time origin and poll until `poll_timeout` returns `None`.
+
+Keep one `EchoPath` per peer IP. Space new Echo Requests at least 60 seconds
+apart on each path. Pass each T3 expiry to `path.observe_timeout` once,
+including retries. A retry sends the same bytes and can occur sooner.
+Check `path.is_down()` after each expiry (TS 23.007 §20).
+
+Answer an Echo Request even if it lacks Recovery (§7.1.2). When a matched
+Echo Response lacks Recovery, `deviations` reports the missing IE.
+`path.observe` still resets the failure count and leaves the stored counter
+alone. The application stores its own restart counter across restarts and
+decides how to handle changes to the peer's counter (TS 23.007 §18).
+
 ## Receive messages
 
 GTPv2-C uses UDP port 2123. This SGW example handles one Echo Request or
@@ -393,8 +482,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     };
     let amf = FTeid::ipv4(InterfaceType::N26AmfGtpC, 0x1001, Ipv4Addr::new(10, 0, 0, 1));
-    // Choose the EPS form of the mandatory MM Context.
-    let request = ForwardRelocationRequest::new(amf).with_mme_sgsn_amf_ue_mm_context_eps(context);
+    // The AMF uses a reserved TEID and a zero SGW address (Table 7.3.1-1).
+    let sgw = FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 0, Ipv4Addr::UNSPECIFIED);
+    let request = ForwardRelocationRequest::new(amf)
+        .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
+        .with_s1_ap_cause(FCause::new([0, 0])) // radio network, unspecified
+        .with_mme_sgsn_amf_ue_mm_context_eps(context);
     let octets = Message::tunnel(0, 7, request).encode()?;
 
     // The MME decodes the message and reads the context
@@ -417,8 +510,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Limits
 
-- This is a codec. It does not send messages again, and has no timers. You
-  choose the sequence numbers and the TEIDs.
+- The transaction table covers single Echo, Create Session, Modify Bearer
+  and Delete Session exchanges. You handle sockets, session state, commands,
+  piggybacked messages and version negotiation.
 - The F-Container and other IEs remain opaque octets.
 - An extended IE keeps type 254. Its value starts with the two extension
   octets (§8.2.1A). `RawIe` cannot encode a type above 255 directly.
