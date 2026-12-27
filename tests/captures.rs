@@ -63,6 +63,11 @@ fn each_message_is_byte_exact() {
 /// What the check finds in the captures, each a finding of the peer that sent it, by the
 /// message type and the deviation as it prints, with how many times.
 const EXPECTED: &[(usize, &str)] = &[
+    // The APN is the single label "internet" in 131 S11 and 131 S5 requests.
+    (
+        262,
+        "Create Session Request: no Operator Identifier in the APN/DNN, such as mnc001.mcc001.gprs (TS 29.274 8.6, answered with \"Mandatory IE incorrect\") at /gtpv2c/Access Point Name (APN)",
+    ),
     // Open5GS's MME answers a Downlink Data Notification that it rejects ("UE already
     // re-attached", "Unable to page UE") with a Data Notification Delay, which only an
     // acceptance may have (§6.1.1): Open5GS v2.8.0, src/mme/mme-s11-build.c, which sets

@@ -295,9 +295,10 @@ fn a_name_and_digits_print_as_text() {
     let imsi = Imsi::new("208930000000001").unwrap();
     assert_eq!(imsi.to_string(), "208930000000001");
     assert_eq!(format!("{imsi:?}"), "Imsi(\"208930000000001\")");
-    let apn = Apn::new("internet").unwrap();
-    assert_eq!(apn.to_string(), "internet");
-    assert_eq!(format!("{apn:?}"), "Apn(\"internet\")");
+    let name = "internet.mnc093.mcc208.gprs";
+    let apn = Apn::new(name).unwrap();
+    assert_eq!(apn.to_string(), name);
+    assert_eq!(format!("{apn:?}"), format!("Apn({name:?})"));
 
     let wrong = Apn(Octets::from(&[9, 0x61][..]));
     assert_eq!((wrong.text(), wrong.to_string()), (None, "0961".into()));
@@ -364,4 +365,28 @@ fn the_debug_of_an_ie_hides_a_password_and_a_key() {
         let kept = format!("{:?}", RawIe::new(ie_type, 0, &pap[..]));
         assert!(!shows(&kept), "IE type {ie_type}: {kept}");
     }
+}
+
+/// The GTPv2-C APN contains both identifiers (§8.6), even when the network name is valid.
+#[test]
+fn an_apn_requires_an_operator_identifier() {
+    assert!(Apn::new("internet").is_err());
+    assert!(Apn::new("internet.mnc093.mcc208.gprs").is_ok());
+    assert!(Apn::new("internet.operator.example.gprs").is_ok());
+    assert!(Apn::new("internet.-bad.example.gprs").is_err());
+    assert!(Fqdn::new("internet").is_ok());
+
+    // Retain a label-only APN on input so the caller can inspect or edit it.
+    let mut request = CreateSessionRequest::default();
+    request.set_access_point_name(Apn::decode(b"\x08internet").unwrap());
+    let wire = Message::tunnel(0, 1, request).encode().unwrap();
+    let message = Message::decode(&wire).unwrap();
+    assert_eq!(message.encode().unwrap(), wire);
+    let error = message
+        .check()
+        .into_iter()
+        .find(|deviation| deviation.clause == "8.6")
+        .unwrap();
+    assert_eq!(error.offending_ie(), Some((71, 0)));
+    assert_eq!(error.cause, Some(CauseValue::MandatoryIeIncorrect));
 }

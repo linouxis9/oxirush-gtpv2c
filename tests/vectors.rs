@@ -102,6 +102,11 @@ const EXPECTED: &[(&str, &str, &str)] = &[
         "unexpected Bearer Level Quality of Service (Bearer QoS) (TS 29.274 7.7.9) at /gtpv2c/Bearer Contexts/1/Bearer Level Quality of Service (Bearer QoS)",
     ),
     (
+        "create-session-req_test.go",
+        "Normal/FromMMEtoSGW",
+        "no Operator Identifier in the APN/DNN, such as mnc001.mcc001.gprs (TS 29.274 8.6, answered with \"Mandatory IE incorrect\") at /gtpv2c/Access Point Name (APN)",
+    ),
+    (
         "delete-bearer-command_test.go",
         "Normal",
         "unexpected Delay Value (TS 29.274 7.7.9) at /gtpv2c/Bearer Contexts/0/Delay Value/0",

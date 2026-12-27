@@ -170,7 +170,7 @@ fn a_create_session_request() {
         0,
         &[0x8a, 0x00, 0x00, 0x00, 0x01, 127, 0, 0, 1],
     );
-    ie(&mut ies, 71, 0, b"\x08internet");
+    ie(&mut ies, 71, 0, b"\x08internet\x06mnc093\x06mcc208\x04gprs");
     let mut bearer = Vec::new();
     ie(&mut bearer, 73, 0, &[5]);
     ie(
@@ -435,7 +435,7 @@ fn new_takes_a_mandatory_list_as_its_values() {
     let request = CreateSessionRequest::new(
         RatType::new(RatTypeValue::Eutran),
         FTeid::ipv4(InterfaceType::S11MmeGtpC, 0, [10, 0, 0, 1].into()),
-        Apn::new("internet").unwrap(),
+        Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
         [bearer(5), bearer(6)],
     );
     assert_eq!(request.bearer_contexts_to_be_created.len(), 2);
@@ -454,7 +454,7 @@ fn a_mandatory_ie_of_a_received_message_is_required_by_name() {
     let mut request = CreateSessionRequest::new(
         RatType::new(RatTypeValue::Eutran),
         mme,
-        Apn::new("internet").unwrap(),
+        Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
         [bearer],
     );
     assert_eq!(request.rat_type(), Ok(RatTypeValue::Eutran));
@@ -500,7 +500,7 @@ fn the_ies_of_a_received_message_are_read_by_their_rows() -> Result<(), Error> {
     let request = CreateSessionRequest::new(
         RatType::new(RatTypeValue::Eutran),
         mme,
-        Apn::new("internet")?,
+        Apn::new("internet.mnc093.mcc208.gprs")?,
         [bearer],
     );
     let message = Message::tunnel(0, 2, request);

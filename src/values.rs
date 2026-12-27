@@ -479,7 +479,7 @@ fn is_tbcd_number(octets: &[u8], least: usize, most: Option<usize>) -> bool {
 /// A value that is a name or digits. Its tree is the text, or `{"FQDN": "00"}` for octets
 /// that are not valid. `{"octets": ...}` is something else: an IE that is kept as octets.
 macro_rules! named_octets {
-    ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident $(($least:literal, $most:expr))? expects $expected:literal new $new:literal;)*) => {$(
+    ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident $(($least:literal, $most:expr))? $(check $validate:ident)? expects $expected:literal new $new:literal;)*) => {$(
         $(#[$meta])*
         ///
         /// `{}` and `{:?}` print the text, or the octets in hexadecimal if they are not a valid one.
@@ -539,7 +539,7 @@ macro_rules! named_octets {
             }
 
             fn check(&self, path: &crate::check::Path<'_>, found: &mut alloc::vec::Vec<crate::check::Deviation>) {
-                named_octets!(@check $kind $(($least, $most))? $expected self path found $clause);
+                named_octets!(@check $kind $(($least, $most))? $($validate)? $expected self path found $clause);
             }
         }
 
@@ -551,6 +551,7 @@ macro_rules! named_octets {
             #[doc = concat!("[`Error::FieldValue`](crate::Error::FieldValue): the text is not ", $expected, ".")]
             pub fn new(text: &str) -> Result<Self, crate::Error> {
                 named_octets!(@new $kind $(($least, $most))? text)
+                    $(.filter(|labels| oxirush_utils::fields::$validate(labels).is_ok()))?
                     .map(|octets| Self(octets.into()))
                     .ok_or_else(|| crate::Error::FieldValue { ie: $field, expected: $expected, found: text.into() })
             }
@@ -590,6 +591,11 @@ macro_rules! named_octets {
             }
         }
     )*};
+    (@check name $validate:ident $expected:literal $self:ident $path:ident $found:ident $clause:literal) => {
+        if let Err(rule) = oxirush_utils::fields::$validate(&$self.0) {
+            $found.push(Deviation::new($path, $clause, DeviationKind::Rule(rule)));
+        }
+    };
     (@check name $expected:literal $self:ident $path:ident $found:ident $clause:literal) => {
         oxirush_utils::fields::Field::check(&oxirush_utils::fields::Fqdn(Octets::borrowed(&$self.0)), $path, $clause, $found)
     };
@@ -599,7 +605,7 @@ macro_rules! named_octets {
             $found.push(Deviation::new($path, $clause, DeviationKind::Rule(rule)));
         }
     };
-    (@new name $text:ident) => { oxirush_utils::fields::Fqdn::new($text).ok().map(|labels| labels.0.to_vec()) };
+    (@new name $text:ident) => { oxirush_utils::fields::fqdn_of($text) };
     (@new digits($least:literal, $most:expr) $text:ident) => {
         is_number($text, $least, $most).then(|| oxirush_utils::identity::tbcd::encode($text).ok()).flatten()
     };
@@ -634,7 +640,8 @@ named_octets! {
     Imsi "IMSI" "8.3" digits(1, Some(15)) expects "1 to 15 digits" new "Creates an IMSI from its digits.";
     /// Access Point Name (APN) (§8.6): the name of a network and its operator, such as
     /// `internet.mnc093.mcc208.gprs`.
-    Apn "Access Point Name (APN)" "8.6" name expects "a name of at most 253 octets, in labels of 1 to 63"
+    Apn "Access Point Name (APN)" "8.6" name check check_full_apn
+        expects "a full APN with network and operator identifiers"
         new "Creates an APN from its name, such as `internet.mnc093.mcc208.gprs`.";
     /// Mobile Equipment Identity (MEI) (§8.10): an IMEI or an IMEISV.
     Mei "MEI" "8.10" digits(15, Some(16)) expects "15 or 16 digits"

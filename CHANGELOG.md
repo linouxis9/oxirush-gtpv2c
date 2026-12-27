@@ -19,3 +19,5 @@ The first version. It implements TS 29.274 V19.6.0 (2026-03).
 - PTI, Hop Counter, RFSP Index, ULI and TWAN timestamps, Metric, Sequence
   Number and Timer in Seconds now take typed values. The checks report PTI
   255, RFSP indexes outside 1 to 256 and metrics above 100.
+- `Apn::new` requires a network and operator identifier. The decoder
+  preserves an incomplete APN for inspection and `check()` reports it.

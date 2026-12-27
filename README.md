@@ -103,8 +103,9 @@ Call `check()` before `encode()` to find errors. The encoder also writes
 malformed messages for tests.
 
 This example builds the mandatory part of a Create Session Request on S11.
-Your application selects the APN and supplies the conditional IEs for the
-procedure and interface (Table 7.2.1-1).
+The APN includes the network and operator identifiers (§8.6). Your application
+selects it and supplies the conditional IEs for the procedure and interface
+(Table 7.2.1-1).
 
 ```rust
 use std::net::Ipv4Addr;
