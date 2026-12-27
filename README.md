@@ -33,7 +33,7 @@ No feature is enabled by default. The minimum supported Rust version is 1.88.
 `cargo doc --open -p oxirush-gtpv2c` shows the API.
 
 Use `oxirush_gtpv2c::identity::Plmn` for a PLMN and
-`oxirush_gtpv2c::tree::Path` for a parsed path. These re-exports give you
+`oxirush_gtpv2c::tree` for the JSON tree types. These re-exports give you
 the types the codec uses. If you also depend directly on `oxirush-utils`,
 copy its exact `git` URL and `rev` from this crate's `Cargo.toml`. A branch
 and a pinned revision can give Cargo two copies of the types, even at the
@@ -247,7 +247,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pair = [Message::tunnel(1, 21, response), Message::tunnel(1, 32, request)];
     let mut wire = Vec::new();
     Message::encode_datagram(&pair, &mut wire)?;
-    assert_eq!(framing::check_piggyback(&wire), None);
 
     let parts = Message::decode_datagram(&wire);
     let [Ok(response), Ok(request)] = &parts[..] else { panic!("expected both messages") };
@@ -258,8 +257,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     wire.pop();
     let parts = Message::decode_datagram(&wire);
     assert!(parts[0].is_ok());
-    let error = parts[1].as_ref().unwrap_err();
-    assert_eq!(error.answer(), Some(Cause::new(CauseValue::InvalidOverallLength)));
+    assert!(parts[1].is_err());
     Ok(())
 }
 ```
@@ -355,34 +353,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let json = r#"{"message":"Echo Request","header":{"Sequence Number":1},"ies":{"Recovery":5}}"#;
     assert_eq!(tree.to_string(), json);
 
-    // Reuse a parsed path to read and change the restart counter.
-    let recovery = tree::Path::new("/gtpv2c/Recovery")?;
-    assert_eq!(paths::select(&tree, &recovery)?, [&tree!(5)]);
-    paths::set(&mut tree, &recovery, 6)?;
+    // Read and change the restart counter.
+    let recovery = "/gtpv2c/Recovery";
+    assert_eq!(paths::select(&tree, recovery)?, [&tree!(5)]);
+    paths::set(&mut tree, recovery, 6)?;
     let edited = Message::from_tree(&tree)?;
     assert_eq!(hex::encode(edited.encode()?), "40010009000001000300010006");
-    Ok(())
-}
-```
-
-## Read an EPS identity
-
-The GUTI identifies a UE by its PLMN, MME group, MME code and M-TMSI.
-Use one `identity::GutiEps` across messages. The GTPv2-C IE starts with the PLMN.
-Its NAS encoding has an extra octet before the PLMN.
-
-```rust
-use oxirush_gtpv2c::*;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let plmn = identity::Plmn::new("208", "93")?;
-    let identity = identity::GutiEps::new(plmn, 2, 1, 0x1234_5678);
-    let request = ContextRequest::default().with_guti(identity);
-    let guti = request.guti()?;
-    assert_eq!(guti.identity(), Some(identity));
-    let mut wire = Vec::new();
-    guti.encode(&mut wire)?;
-    assert_eq!(wire, identity.to_nas_octets()[1..]);
     Ok(())
 }
 ```

@@ -139,6 +139,21 @@ pub(crate) fn located(tree: &Value, error: tree::Error) -> tree::Error {
 /// - `NoSuchMember`: the path has a name that this part of the message cannot have. A wrong
 ///   name below an IE that is missing is not an error.
 /// - `Path`: the path does not start with `/gtpv2c` or `/header`.
+///
+/// # Examples
+///
+/// Parse a path once and use it to read and edit the same IE.
+///
+/// ```
+/// use oxirush_gtpv2c::{EchoRequest, Message, paths, tree};
+///
+/// let mut message = Message::path(1, EchoRequest::new(5)).to_tree();
+/// let recovery = tree::Path::new("/gtpv2c/Recovery")?;
+/// assert_eq!(paths::select(&message, &recovery)?, [&tree!(5)]);
+/// paths::set(&mut message, &recovery, 6)?;
+/// assert_eq!(paths::select(&message, &recovery)?, [&tree!(6)]);
+/// # Ok::<(), tree::Error>(())
+/// ```
 pub fn select<'v>(
     tree: &'v Value,
     path: &(impl tree::AsPath + ?Sized),

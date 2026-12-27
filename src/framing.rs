@@ -126,6 +126,25 @@ pub fn message_ies(octets: &[u8]) -> Result<(Header, u8, Ies<'_>), Error> {
 /// A Create Session Response can carry one Create Bearer Request.
 /// A Create Bearer Response can carry one Modify Bearer Request.
 /// Use [`Message::decode_datagram`](crate::Message::decode_datagram) for lengths and IE errors.
+///
+/// # Examples
+///
+/// The two headers name a valid pair, but the Create Bearer Request claims one
+/// more octet than the datagram contains (§7.7.3).
+///
+/// ```
+/// use oxirush_gtpv2c::{Cause, CauseValue, Message, framing};
+///
+/// let wire = [
+///     0x58, 33, 0, 8, 0, 0, 0, 1, 0, 0, 1, 0, // Create Session Response
+///     0x48, 95, 0, 9, 0, 0, 0, 1, 0, 0, 2, 0, // Create Bearer Request
+/// ];
+/// assert_eq!(framing::check_piggyback(&wire), None);
+/// let parts = Message::decode_datagram(&wire);
+/// assert!(parts[0].is_ok());
+/// let error = parts[1].as_ref().unwrap_err();
+/// assert_eq!(error.answer(), Some(Cause::new(CauseValue::InvalidOverallLength)));
+/// ```
 pub fn check_piggyback(octets: &[u8]) -> Option<Deviation> {
     let (header, response, length) = Header::decode(octets)?;
     if !header.piggybacked {

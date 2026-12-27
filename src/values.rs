@@ -707,6 +707,23 @@ impl From<crate::identity::GutiEps> for Guti {
 
 impl Guti {
     /// Returns the complete EPS identity or `None` if its PLMN or length is invalid.
+    ///
+    /// The GTPv2-C IE starts with the PLMN. The NAS encoding has one extra
+    /// octet before the PLMN.
+    ///
+    /// ```
+    /// use oxirush_gtpv2c::{Codec, ContextRequest, identity};
+    ///
+    /// let plmn = identity::Plmn::new("208", "93")?;
+    /// let identity = identity::GutiEps::new(plmn, 2, 1, 0x1234_5678);
+    /// let request = ContextRequest::default().with_guti(identity);
+    /// let guti = request.guti()?;
+    /// assert_eq!(guti.identity(), Some(identity));
+    /// let mut wire = Vec::new();
+    /// guti.encode(&mut wire)?;
+    /// assert_eq!(wire, identity.to_nas_octets()[1..]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn identity(&self) -> Option<crate::identity::GutiEps> {
         if !self.extra.is_empty() {
             return None;
