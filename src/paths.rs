@@ -21,6 +21,8 @@
 //! `/gtpv2c/Bearer Contexts to be created/0/EPS Bearer ID`. The names are those of the
 //! tables of TS 29.274. Write a `/` in a name as `~1`.
 //!
+//! Pass text directly or parse a [`tree::Path`] once to reuse it across messages.
+//!
 //! An IE that appears more than once is a list. An IE that the crate keeps as octets is
 //! `{"octets": "...", "Instance": 0}`. Its name is the one of its type. It is the number if
 //! the type is unknown, or if an IE of another type has this name in the table.
@@ -137,7 +139,10 @@ pub(crate) fn located(tree: &Value, error: tree::Error) -> tree::Error {
 /// - `NoSuchMember`: the path has a name that this part of the message cannot have. A wrong
 ///   name below an IE that is missing is not an error.
 /// - `Path`: the path does not start with `/gtpv2c` or `/header`.
-pub fn select<'v>(tree: &'v Value, path: &str) -> Result<Vec<&'v Value>, tree::Error> {
+pub fn select<'v>(
+    tree: &'v Value,
+    path: &(impl tree::AsPath + ?Sized),
+) -> Result<Vec<&'v Value>, tree::Error> {
     oxirush_utils::tables::select::<Gtpv2c>(tree, path)
 }
 
@@ -163,7 +168,7 @@ pub fn select<'v>(tree: &'v Value, path: &str) -> Result<Vec<&'v Value>, tree::E
 /// ```
 pub fn row_at(
     tree: &Value,
-    path: &str,
+    path: &(impl tree::AsPath + ?Sized),
 ) -> Result<Option<(&'static Row, &'static IeTypeInfo)>, tree::Error> {
     oxirush_utils::tables::row_at::<Gtpv2c>(tree, path)
 }
@@ -183,7 +188,11 @@ pub fn row_at(
 /// - `NoSuchMember`: the path has a name that this part of the message cannot have.
 /// - `NothingSelected`: the path is inside a value that the message does not have. Set
 ///   the whole value instead.
-pub fn set(tree: &mut Value, path: &str, value: impl Into<Value>) -> Result<(), tree::Error> {
+pub fn set(
+    tree: &mut Value,
+    path: &(impl tree::AsPath + ?Sized),
+    value: impl Into<Value>,
+) -> Result<(), tree::Error> {
     oxirush_utils::tables::set::<Gtpv2c>(tree, path, value)
 }
 
@@ -209,6 +218,6 @@ pub fn set(tree: &mut Value, path: &str, value: impl Into<Value>) -> Result<(), 
 /// assert!(paths::select(&tree, "/gtpv2c/Recovery")?.is_empty());
 /// # Ok::<(), tree::Error>(())
 /// ```
-pub fn remove(tree: &mut Value, path: &str) -> Result<(), tree::Error> {
+pub fn remove(tree: &mut Value, path: &(impl tree::AsPath + ?Sized)) -> Result<(), tree::Error> {
     oxirush_utils::tables::remove::<Gtpv2c>(tree, path)
 }

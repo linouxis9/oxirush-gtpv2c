@@ -57,6 +57,49 @@ fn echo_request_and_response() {
     assert!(response.check().is_empty(), "{:?}", response.check());
 }
 
+#[cfg(feature = "tree")]
+#[test]
+fn parsed_and_text_paths_read_and_edit_the_same_ie() {
+    fn check(path: &(impl tree::AsPath + ?Sized)) {
+        let mut message = Message::path(1, EchoRequest::new(5)).to_tree();
+        let original = message.clone();
+        assert_eq!(paths::select(&message, path).unwrap(), [&tree!(5)]);
+        paths::set(&mut message, path, 6).unwrap();
+        assert_eq!(paths::select(&message, path).unwrap(), [&tree!(6)]);
+        paths::remove(&mut message, path).unwrap();
+        assert!(paths::select(&message, path).unwrap().is_empty());
+        let (row, info) = paths::row_at(&message, path).unwrap().unwrap();
+        assert_eq!((row.name, info.ie_type), ("Recovery", 3));
+        let absent = message.clone();
+        let error = paths::remove(&mut message, path).unwrap_err();
+        assert_eq!(error.kind(), tree::ErrorKind::NothingSelected);
+        assert_eq!(message, absent);
+        paths::set(&mut message, path, 5).unwrap();
+        assert_eq!(message, original);
+    }
+
+    let text = String::from("/gtpv2c/Recovery");
+    check(text.as_str());
+    check(&text);
+    check(&tree::Path::new(&text).unwrap());
+}
+
+#[cfg(feature = "tree")]
+#[test]
+fn a_malformed_path_leaves_the_message_unchanged() {
+    let mut message = Message::path(1, EchoRequest::new(5)).to_tree();
+    let original = message.clone();
+    for path in ["gtpv2c/Recovery", "/gtpv2c/~2"] {
+        let error = tree::Path::new(path).unwrap_err();
+        assert_eq!(error.kind(), tree::ErrorKind::Path);
+        assert_eq!(paths::select(&message, path).unwrap_err(), error);
+        assert!(matches!(paths::row_at(&message, path), Err(e) if e == error));
+        assert_eq!(paths::set(&mut message, path, 6).unwrap_err(), error);
+        assert_eq!(paths::remove(&mut message, path).unwrap_err(), error);
+        assert_eq!(message, original);
+    }
+}
+
 #[test]
 fn echo_request_without_recovery() {
     let request = round_trip(&[0x40, 0x01, 0x00, 0x04, 0x00, 0x00, 0x01, 0x00]);

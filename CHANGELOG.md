@@ -4,6 +4,8 @@
 
 The first version. It implements TS 29.274 V19.6.0 (2026-03).
 
+- With the `tree` feature, `paths::select`, `row_at`, `set` and `remove`
+  accept text or a reusable `tree::Path`.
 - Use `framing::check_piggyback` to check a datagram. `Error::MessageLength`
   now includes the carrier type. A wrong overall length gives Cause 105.
 - Use `Location::smenb` for the short eNodeB ID flag. `code` holds the

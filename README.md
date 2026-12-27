@@ -32,6 +32,13 @@ hex = "0.4" # for the examples on this page
 No feature is enabled by default. The minimum supported Rust version is 1.88.
 `cargo doc --open -p oxirush-gtpv2c` shows the API.
 
+Use `oxirush_gtpv2c::identity::Plmn` for a PLMN and
+`oxirush_gtpv2c::tree::Path` for a parsed path. These re-exports give you
+the types the codec uses. If you also depend directly on `oxirush-utils`,
+copy its exact `git` URL and `rev` from this crate's `Cargo.toml`. A branch
+and a pinned revision can give Cargo two copies of the types, even at the
+same commit.
+
 ## Exchange an Echo Request and Response
 
 ```rust
@@ -347,8 +354,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let json = r#"{"message":"Echo Request","header":{"Sequence Number":1},"ies":{"Recovery":5}}"#;
     assert_eq!(tree.to_string(), json);
 
-    // Change the restart counter
-    paths::set(&mut tree, "/gtpv2c/Recovery", 6)?;
+    // Reuse a parsed path to read and change the restart counter.
+    let recovery = tree::Path::new("/gtpv2c/Recovery")?;
+    assert_eq!(paths::select(&tree, &recovery)?, [&tree!(5)]);
+    paths::set(&mut tree, &recovery, 6)?;
     let edited = Message::from_tree(&tree)?;
     assert_eq!(hex::encode(edited.encode()?), "40010009000001000300010006");
     Ok(())
