@@ -29,9 +29,11 @@
 //! let octets = [0x40, 0x01, 0x00, 0x09, 0x00, 0x00, 0x01, 0x00, 0x03, 0x00, 0x01, 0x00, 0x05];
 //! let (header, message_type, ies) = framing::message_ies(&octets)?;
 //! assert_eq!((header.sequence, message_type), (1, 1));
-//! let recovery = ies.map(Result::unwrap).find(|ie| ie.ie_type == 3).unwrap();
-//! assert_eq!((recovery.instance, recovery.value), (0, &[5][..]));
-//! # Ok::<(), oxirush_gtpv2c::Error>(())
+//! for ie in ies {
+//!     let ie = ie?;
+//!     assert_eq!((ie.ie_type, ie.instance, ie.value), (3, 0, &[5][..]));
+//! }
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 use core::fmt;

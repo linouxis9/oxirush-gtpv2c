@@ -22,6 +22,9 @@ use alloc::vec::Vec;
 use crate::Error;
 
 // The PLMN ID IE is `PlmnId`, which has another encoding
+/// This is the PLMN as an IE has it, with any octets. Keep a PLMN in your program as an
+/// [`identity::Plmn`](crate::identity::Plmn): `into()` converts it, and `plmn()` converts back.
+///
 /// In this crate, the `PlmnId` of the example is `Plmn`. [`PlmnId`](crate::PlmnId) is an IE with
 /// another encoding.
 ///

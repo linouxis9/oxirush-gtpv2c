@@ -265,7 +265,7 @@ mod tests {
             let request = Message::decode(&wire).unwrap();
             assert!(request.check().is_empty());
             let eps = request
-                .as_forward_relocation_request()
+                .body::<ForwardRelocationRequest>()
                 .unwrap()
                 .mme_sgsn_amf_ue_mm_context_eps()
                 .unwrap();

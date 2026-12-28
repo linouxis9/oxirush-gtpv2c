@@ -19,10 +19,10 @@
 
 use core::net::{Ipv4Addr, Ipv6Addr};
 
-use crate::Octets;
 use crate::check::{Deviation, DeviationKind};
 use crate::enums::{InterfaceType, PdnTypeValue, RatTypeValue, SelectionModeValue};
 use crate::fields::{Percent, Rest, U24, U40};
+use crate::{Error, Octets};
 
 /// Nine octets of a field.
 type Octets9 = [u8; 9];
@@ -30,6 +30,7 @@ type Octets9 = [u8; 9];
 type Octets12 = [u8; 12];
 use crate::macros::gtpv2c_layout;
 use oxirush_utils::fields::PlmnId as Plmn;
+use oxirush_utils::identity::{EpsBearerId, Pti, Rates};
 
 gtpv2c_layout! {
     /// Aggregate Maximum Bit Rate (AMBR) (§8.7): the bit rates of an APN, in kbps.
@@ -623,8 +624,22 @@ named_octets! {
         new "Creates an FQDN from its text, such as `mme.example.org`.";
 }
 
+impl From<EpsBearerId> for Ebi {
+    fn from(bearer: EpsBearerId) -> Self {
+        Self::from(bearer.0)
+    }
+}
+
+impl From<Pti> for ProcedureTransactionId {
+    fn from(pti: Pti) -> Self {
+        Self::from(pti.0)
+    }
+}
+
 impl FTeid {
     /// Creates the F-TEID of an interface at an IPv4 address.
+    ///
+    /// Compare the interface type with the IE that takes the F-TEID: `check()` does not.
     pub fn ipv4(interface_type: InterfaceType, teid: u32, address: Ipv4Addr) -> Self {
         Self {
             v4: true,
@@ -729,18 +744,39 @@ impl From<Plmn> for ServingNetwork {
 }
 
 impl BearerLevelQualityOfService {
-    /// Creates the QoS of a non-GBR bearer, from its QCI and the priority level of its ARP.
+    /// Creates the QoS of a bearer from its QCI.
     ///
-    /// The bit rates are 0. For a GBR bearer, add [`with_bitrates`](Self::with_bitrates).
+    /// Add the priority level of its ARP, which has no default: `check()` reports a level of 0.
+    /// For a GBR bearer, add also the bit rates. They are 0 here.
     ///
     /// The flags `pci` and `pvi` are `false`: the bearer can pre-empt other bearers, and
     /// others can pre-empt it. Set a flag to `true` to disable this.
-    pub fn new(qci: u8, priority_level: u8) -> Self {
+    ///
+    /// ```
+    /// use oxirush_gtpv2c::{BearerLevelQualityOfService, identity::Rates};
+    ///
+    /// // A default bearer
+    /// let internet = BearerLevelQualityOfService::new(9).with_priority_level(8);
+    /// // A bearer for voice, with a guaranteed bit rate
+    /// let rates = Rates { uplink: 64, downlink: 64 };
+    /// let voice = BearerLevelQualityOfService::new(1)
+    ///     .with_priority_level(2)
+    ///     .with_maximum_bitrates(rates)
+    ///     .with_guaranteed_bitrates(rates);
+    /// assert_eq!((internet.gbr_uplink.0, voice.gbr_uplink.0), (0, 64));
+    /// ```
+    pub fn new(qci: u8) -> Self {
         Self {
             qci,
-            pl: priority_level,
             ..Self::default()
         }
+    }
+
+    /// Sets the priority level of the ARP: 1 (the highest) to 15.
+    #[must_use]
+    pub fn with_priority_level(mut self, level: u8) -> Self {
+        self.pl = level;
+        self
     }
 }
 
@@ -757,13 +793,23 @@ impl FlowQualityOfService {
 macro_rules! bitrates {
     ($($quality:ident),+) => {$(
         impl $quality {
-            /// Sets maximum and guaranteed rates in kbps, each as uplink and downlink.
+            /// Sets the maximum bit rates.
             ///
-            /// To set a single rate, write `qos.gbr_uplink = 128.into()`.
+            /// `encode()` returns an error for a rate above 40 bits.
             #[must_use]
-            pub fn with_bitrates(mut self, mbr: (u64, u64), gbr: (u64, u64)) -> Self {
-                (self.mbr_uplink, self.mbr_downlink) = (U40(mbr.0), U40(mbr.1));
-                (self.gbr_uplink, self.gbr_downlink) = (U40(gbr.0), U40(gbr.1));
+            pub fn with_maximum_bitrates(mut self, rates: Rates) -> Self {
+                self.mbr_uplink = U40(rates.uplink);
+                self.mbr_downlink = U40(rates.downlink);
+                self
+            }
+
+            /// Sets the guaranteed bit rates.
+            ///
+            /// `encode()` returns an error for a rate above 40 bits.
+            #[must_use]
+            pub fn with_guaranteed_bitrates(mut self, rates: Rates) -> Self {
+                self.gbr_uplink = U40(rates.uplink);
+                self.gbr_downlink = U40(rates.downlink);
                 self
             }
         }
@@ -773,13 +819,19 @@ macro_rules! bitrates {
 bitrates!(BearerLevelQualityOfService, FlowQualityOfService);
 
 impl Ambr {
-    /// Creates the AMBR of an APN, in kbps.
-    pub fn new(uplink: u32, downlink: u32) -> Self {
-        Self {
-            uplink,
-            downlink,
+    /// Creates the AMBR of an APN.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FieldLength`]: a rate does not fit in 32 bits.
+    pub fn new(rates: Rates) -> Result<Self, Error> {
+        let too_large = |field| Error::FieldLength { ie: "AMBR", field };
+        Ok(Self {
+            uplink: u32::try_from(rates.uplink).map_err(|_| too_large("APN-AMBR for uplink"))?,
+            downlink: u32::try_from(rates.downlink)
+                .map_err(|_| too_large("APN-AMBR for downlink"))?,
             ..Self::default()
-        }
+        })
     }
 }
 

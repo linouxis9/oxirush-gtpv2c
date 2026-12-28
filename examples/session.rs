@@ -66,7 +66,7 @@ async fn main() -> Result<(), Error> {
 
     // 1. The session, with the default bearer 5
     let s11 = FTeid::ipv4(InterfaceType::S11MmeGtpC, MME_TEID, IP);
-    let qos = BearerLevelQualityOfService::new(9, 8);
+    let qos = BearerLevelQualityOfService::new(9).with_priority_level(8);
     let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(5, qos);
     let apn = Apn::new("internet.mnc093.mcc208.gprs")?;
     let create = CreateSessionRequest::new(RatTypeValue::Eutran, s11, apn, [bearer])
@@ -75,7 +75,7 @@ async fn main() -> Result<(), Error> {
         .with_pdn_address_allocation(Paa::ipv4(Ipv4Addr::UNSPECIFIED));
     let response = mme.request(to, Message::tunnel(0, 0, create)).await?;
     accepted(&response)?;
-    let created = response.as_create_session_response()?;
+    let created = response.body::<CreateSessionResponse>()?;
     let teid = created.sender_f_teid_for_control_plane()?.teid;
     let s1u = created.bearer_contexts_created()?[0].s1_u_sgw_f_teid()?;
     println!(

@@ -24,7 +24,7 @@ fn pairs() -> [[OwnedMessage; 2]; 2] {
     let session = BearerContextCreatedInCreateSessionResponse::new(5, accepted);
     let response = CreateSessionResponse::new(accepted, [session]);
     let tft = EpsBearerLevelTrafficFlowTemplate::decode(&[0x21, 0x31, 16, 2, 0x30, 17]).unwrap();
-    let qos = BearerLevelQualityOfService::new(9, 8);
+    let qos = BearerLevelQualityOfService::new(9).with_priority_level(8);
     let bearer = BearerContextInCreateBearerRequest::new(0, tft, qos);
     let create = CreateBearerRequest::new(5, [bearer]);
     let created = BearerContextInCreateBearerResponse::new(6, accepted);

@@ -174,8 +174,8 @@ pub fn select<'v>(
 /// use oxirush_gtpv2c::{paths, tree};
 ///
 /// let tree = tree!({"message": "Echo Request", "header": {"Sequence Number": 1}, "ies": {"Recovery": 7}});
-/// let (row, info) = paths::row_at(&tree, "/gtpv2c/Sending Node Features")?.unwrap();
-/// assert_eq!((row.name, info.ie_type), ("Sending Node Features", 152));
+/// let row = paths::row_at(&tree, "/gtpv2c/Sending Node Features")?;
+/// assert!(row.is_some_and(|(row, info)| (row.name, info.ie_type) == ("Sending Node Features", 152)));
 /// assert!(paths::row_at(&tree, "/header/Sequence Number")?.is_none());
 /// # Ok::<(), tree::Error>(())
 /// ```

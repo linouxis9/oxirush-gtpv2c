@@ -118,7 +118,7 @@ const KINDS: [(&str, usize, &str, Option<&str>, u32); 8] = [
 ///
 /// let plmn = Plmn::new("208", "93")?;
 /// let uli = Uli::default().with_tai(plmn, 1).with_ecgi(plmn, 0x101);
-/// assert_eq!(uli.get(LocationKind::Tai).unwrap().code, 1);
+/// assert_eq!(uli.get(LocationKind::Tai).map(|tai| tai.code), Some(1));
 /// # Ok::<(), oxirush_gtpv2c::identity::Error>(())
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

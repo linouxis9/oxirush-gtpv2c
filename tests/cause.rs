@@ -49,7 +49,7 @@ fn the_answer_names_the_ie() {
     // This bearer has an F-TEID and no EPS Bearer ID
     let enodeb = FTeid::ipv4(InterfaceType::S1uEnodebGtpU, 1, [10, 0, 0, 1].into());
     let bearer = BearerContextToBeModifiedInModifyBearerRequest::default();
-    let body = request.as_modify_bearer_request_mut().unwrap();
+    let body = request.body_mut::<ModifyBearerRequest>().unwrap();
     body.push_bearer_contexts_to_be_modified(bearer.with_s1_enodeb_f_teid(enodeb));
     let found = request.check();
     let answer = found[0].answer().unwrap();

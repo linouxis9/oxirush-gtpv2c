@@ -22,6 +22,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
+use oxirush_gtpv2c::identity::Rates;
 use oxirush_gtpv2c::*;
 
 struct Counting;
@@ -114,7 +115,11 @@ fn checking_and_writing_an_eps_context_use_no_temporary_buffer() {
             Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
             5,
             FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 3, [192, 0, 2, 3].into()),
-            Ambr::new(1000, 2000),
+            Ambr::new(Rates {
+                uplink: 1000,
+                downlink: 2000,
+            })
+            .unwrap(),
         );
         let request = ForwardRelocationRequest::new(sender)
             .with_mme_sgsn_amf_ue_eps_pdn_connections(pdn)

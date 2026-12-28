@@ -223,7 +223,7 @@ fn a_later_field_is_set_alone() {
     let message = Message::from_tree(&tree).unwrap();
     let octets = message.encode().unwrap();
     let decoded = Message::decode(&octets).unwrap();
-    let Some(request) = decoded.body.as_forward_relocation_request() else {
+    let Ok(request) = decoded.body::<ForwardRelocationRequest>() else {
         panic!()
     };
     let later = &request

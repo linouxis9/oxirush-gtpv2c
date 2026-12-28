@@ -34,7 +34,7 @@
 //!     // The SGW decodes the message and reads its IE
 //!     let message = Message::decode(&octets)?;
 //!     assert_eq!(message.to_string(), "Echo Request (sequence 1)");
-//!     assert_eq!(message.as_echo_request()?.recovery()?, 5);
+//!     assert_eq!(message.body::<EchoRequest>()?.recovery()?, 5);
 //!     Ok(())
 //! }
 //! ```
@@ -46,7 +46,7 @@
 //! | To | Use |
 //! |----|-----|
 //! | Decode a message | [`Message::decode`], or [`Message::decode_owned`] to keep it |
-//! | Read its IEs | `message.as_create_session_request()?.imsi()?`, and the same for every message and IE |
+//! | Read its IEs | `message.body::<CreateSessionRequest>()?.imsi()?`, and the same for every message and IE |
 //! | Build a message | [`CreateSessionRequest::new`] and `with_` methods, then [`Message::tunnel`] or [`Message::path`] |
 //! | Run a GTPv2-C node on a UDP socket, with Tokio | [`endpoint`], with the feature `endpoint` |
 //! | Run a GTPv2-C node with your own sockets and timers | [`node`], with the feature `node` |
@@ -128,7 +128,8 @@ pub use mm_context::{
     OwnedQuadruplet, OwnedQuintuplet, Quadruplet, Quintuplet, UeAmbr,
 };
 pub use oxirush_utils::fields::{Octets, OwnedOctets};
-pub use oxirush_utils::tables::{Missing, WrongMessage};
+pub use oxirush_utils::message::{MessageBody, WrongMessage};
+pub use oxirush_utils::tables::Missing;
 pub use registry::*;
 pub use tft::{
     EpsBearerLevelTrafficFlowTemplate, OwnedEpsBearerLevelTrafficFlowTemplate, OwnedPacketFilter,
@@ -252,8 +253,8 @@ pub enum Error {
     /// IE does not decode.
     Missing(oxirush_utils::tables::Missing),
     /// The message has another type than the one that you ask for, for example with
-    /// `as_create_session_response()`.
-    WrongMessage(oxirush_utils::tables::WrongMessage),
+    /// `body::<CreateSessionResponse>()`.
+    WrongMessage(oxirush_utils::message::WrongMessage),
     /// The text is not valid for the IE, for example an IMSI with a letter or an APN with an
     /// empty label.
     FieldValue {
@@ -380,8 +381,8 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
-impl From<oxirush_utils::tables::WrongMessage> for Error {
-    fn from(wrong: oxirush_utils::tables::WrongMessage) -> Self {
+impl From<oxirush_utils::message::WrongMessage> for Error {
+    fn from(wrong: oxirush_utils::message::WrongMessage) -> Self {
         Self::WrongMessage(wrong)
     }
 }

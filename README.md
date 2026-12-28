@@ -59,7 +59,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The SGW decodes the message and reads its IE
     let message = Message::decode(&octets)?;
     assert_eq!(message.to_string(), "Echo Request (sequence 1)");
-    assert_eq!(message.as_echo_request()?.recovery()?, 5);
+    assert_eq!(message.body::<EchoRequest>()?.recovery()?, 5);
 
     // The SGW answers with the same sequence number, and its own restart counter
     let response = Message::path(message.header.sequence, EchoResponse::new(9));
@@ -184,7 +184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An MME asks an SGW for a session. FTeid is the MME's end of the tunnel. The default
     // bearer has the ID 5, the QCI 9 and the priority level 8
     let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, Ipv4Addr::new(10, 0, 0, 1));
-    let qos = BearerLevelQualityOfService::new(9, 8);
+    let qos = BearerLevelQualityOfService::new(9).with_priority_level(8);
     let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(5, qos);
     let apn = Apn::new("internet.mnc093.mcc208.gprs")?;
     let phone = Uli::default().with_tai(Plmn::new("208", "93")?, 1);
@@ -207,7 +207,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // The SGW rejects the request. answer() is the Cause, with the type and the instance of
     // the RAT Type
-    let cause = found[0].answer().unwrap();
+    let cause = found[0].answer().ok_or("the receiver ignores the deviation")?;
     let response = Message::tunnel(1, 2, CreateSessionResponse::rejected(cause));
     assert!(response.check().is_empty());
     assert_eq!(response.to_string(), "Create Session Response (TEID 0x1, sequence 2)");
@@ -245,12 +245,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The MME reads the address for the data
     let mut message = Message::decode(&octets)?;
     assert_eq!(message.cause(), Some(CauseValue::RequestAccepted));
-    let response = message.as_create_session_response()?;
+    let response = message.body::<CreateSessionResponse>()?;
     let s1u = response.bearer_contexts_created()?[0].s1_u_sgw_f_teid()?;
     assert_eq!((s1u.interface_type, s1u.teid), (InterfaceType::S1uSgwGtpU, 0x2001));
 
     // Change the message: another Cause, a second bearer, no address for signalling
-    let response = message.as_create_session_response_mut()?;
+    let response = message.body_mut::<CreateSessionResponse>()?;
     response.set_cause(CauseValue::RequestAcceptedPartially);
     let refused = BearerContextCreatedInCreateSessionResponse::new(6, CauseValue::NoResourcesAvailable);
     response.push_bearer_contexts_created(refused);
@@ -261,7 +261,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(Message::decode(&encoded)?, message);
 
     // An IE that is missing is an error
-    let response = message.as_create_session_response_mut()?;
+    let response = message.body_mut::<CreateSessionResponse>()?;
     response.clear_cause();
     let missing = response.cause().unwrap_err().to_string();
     assert_eq!(missing, "missing mandatory Cause in Create Session Response (Table 7.2.2-1)");
@@ -285,7 +285,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "5d0005004900010006",       // Bearer 6
     ))?;
     let mut message = Message::decode(&wire)?;
-    let request = message.as_modify_bearer_request_mut()?;
+    let request = message.body_mut::<ModifyBearerRequest>()?;
     request.bearer_contexts_to_be_modified[1].set_eps_bearer_id(7);
 
     let mut out = Vec::with_capacity(wire.len());
@@ -318,7 +318,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Message::encode_datagram(&pair, &mut wire)?;
 
     let parts = Message::decode_datagram(&wire);
-    let [Ok(response), Ok(request)] = &parts[..] else { panic!("expected both messages") };
+    let [Ok(response), Ok(request)] = &parts[..] else {
+        return Err("expected two messages".into());
+    };
     assert_eq!((response.body.message_type(), response.header.sequence), (96, 21));
     assert_eq!((request.body.message_type(), request.header.sequence), (34, 32));
 
@@ -373,7 +375,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // The SGW receives it, and has no such session. The answer has TEID 0 (§5.5.2)
     sgw.handle_datagram(now, mme_address, &datagram.octets);
-    let Some(Event::Request { request, message }) = sgw.poll_event() else { unreachable!() };
+    let Some(Event::Request { request, message }) = sgw.poll_event() else {
+        return Err("expected a request".into());
+    };
     assert_eq!(message.to_string(), "Delete Session Request (TEID 0x16, sequence 1)");
     let unknown = DeleteSessionResponse::rejected(CauseValue::ContextNotFound);
     sgw.respond(now, &request, Message::tunnel(0, 0, unknown))?;
@@ -381,7 +385,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The MME receives the response of its request
     let answer = sgw.poll_transmit().ok_or("no answer")?;
     mme.handle_datagram(now, sgw_address, &answer.octets);
-    let Some(Event::Response { request, message, .. }) = mme.poll_event() else { unreachable!() };
+    let Some(Event::Response { request, message, .. }) = mme.poll_event() else {
+        return Err("expected a response".into());
+    };
     assert_eq!((request, message.cause()), (id, Some(CauseValue::ContextNotFound)));
     assert_eq!(mme.poll_timeout(), None);
     Ok(())
@@ -434,6 +440,7 @@ chooses the reserved TEID (Tables 7.3.1-3 and 7.3.6-3).
 ```rust
 use std::net::Ipv4Addr;
 
+use oxirush_gtpv2c::identity::Rates;
 use oxirush_gtpv2c::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -456,7 +463,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bearer = BearerContextInForwardRelocationRequest::new(
         5,
         FTeid::ipv4(InterfaceType::S1uSgwGtpU, 0, Ipv4Addr::UNSPECIFIED),
-        BearerLevelQualityOfService::new(9, 8),
+        BearerLevelQualityOfService::new(9).with_priority_level(8),
     )
     .with_pgw_s5_s8_ip_address_and_teid_for_user_plane(
         FTeid::ipv4(InterfaceType::S5S8PgwGtpU, 301, pgw),
@@ -465,7 +472,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Apn::new("internet.mnc093.mcc208.gprs")?,
         5,
         FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 31, pgw),
-        Ambr::new(1000, 2000),
+        Ambr::new(Rates { uplink: 1000, downlink: 2000 })?,
     )
     .with_ipv4_address(Ipv4Addr::new(198, 51, 100, 11))
     .with_bearer_contexts(bearer);
@@ -479,7 +486,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The MME decodes the message and reads the context
     let message = Message::decode(&octets)?;
     assert!(message.check().is_empty());
-    let request = message.as_forward_relocation_request()?;
+    let request = message.body::<ForwardRelocationRequest>()?;
     let sender = request.sender_f_teid_for_control_plane()?;
     assert_eq!(sender.interface_type, InterfaceType::N26AmfGtpC);
     let context = request.mme_sgsn_amf_ue_mm_context_eps()?;

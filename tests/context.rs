@@ -17,6 +17,7 @@
 
 //! The six types of MM Context share one row in Tables 7.3.1-1, 7.3.6-1 and 7.3.9-1.
 
+use oxirush_gtpv2c::identity::Rates;
 use oxirush_gtpv2c::*;
 
 fn sender() -> FTeid {
@@ -28,13 +29,17 @@ fn pdn_connection(interface: InterfaceType) -> PdnConnectionInForwardRelocationR
         Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
         5,
         FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 3, [192, 0, 2, 3].into()),
-        Ambr::new(1000, 2000),
+        Ambr::new(Rates {
+            uplink: 1000,
+            downlink: 2000,
+        })
+        .unwrap(),
     )
     .with_bearer_contexts(
         BearerContextInForwardRelocationRequest::new(
             5,
             FTeid::ipv4(interface, 4, [192, 0, 2, 2].into()),
-            BearerLevelQualityOfService::new(9, 8),
+            BearerLevelQualityOfService::new(9).with_priority_level(8),
         )
         .with_pgw_s5_s8_ip_address_and_teid_for_user_plane(FTeid::ipv4(
             InterfaceType::S5S8PgwGtpU,
@@ -250,14 +255,18 @@ fn an_amf_also_uses_a_zero_sgw_address_inside_each_bearer() {
         BearerContextInForwardRelocationRequest::new(
             id,
             FTeid::ipv4(InterfaceType::S1uSgwGtpU, 0, ip),
-            BearerLevelQualityOfService::new(9, 8),
+            BearerLevelQualityOfService::new(9).with_priority_level(8),
         )
     };
     let pdn = PdnConnectionInForwardRelocationRequest::new(
         Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
         5,
         pgw,
-        Ambr::new(1000, 2000),
+        Ambr::new(Rates {
+            uplink: 1000,
+            downlink: 2000,
+        })
+        .unwrap(),
     )
     .with_bearer_contexts(bearer(5, std::net::Ipv4Addr::UNSPECIFIED))
     .with_bearer_contexts(bearer(6, [10, 0, 0, 2].into()));
@@ -454,8 +463,11 @@ fn an_old_amf_returns_a_zero_sgw_address_on_each_bearer() {
             u32::from(id),
             [192, 0, 2, 3].into(),
         );
-        BearerContextInContextResponse::new(id, BearerLevelQualityOfService::new(9, 8))
-            .with_pgw_s5_s8_ip_address_and_teid_for_user_plane(pgw)
+        BearerContextInContextResponse::new(
+            id,
+            BearerLevelQualityOfService::new(9).with_priority_level(8),
+        )
+        .with_pgw_s5_s8_ip_address_and_teid_for_user_plane(pgw)
     };
     let response = |second| {
         let ipv4 = FTeid::ipv4(
@@ -469,7 +481,11 @@ fn an_old_amf_returns_a_zero_sgw_address_on_each_bearer() {
             5,
             FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 3, [192, 0, 2, 3].into()),
             [first, second],
-            Ambr::new(1000, 2000),
+            Ambr::new(Rates {
+                uplink: 1000,
+                downlink: 2000,
+            })
+            .unwrap(),
         );
         amf_response().with_mme_sgsn_amf_ue_eps_pdn_connections(pdn)
     };

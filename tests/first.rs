@@ -429,7 +429,7 @@ fn new_takes_a_mandatory_list_as_its_values() {
     let bearer = |ebi| {
         BearerContextToBeCreatedInCreateSessionRequest::new(
             Ebi::new(ebi),
-            BearerLevelQualityOfService::new(9, 8),
+            BearerLevelQualityOfService::new(9).with_priority_level(8),
         )
     };
     let request = CreateSessionRequest::new(
@@ -448,7 +448,7 @@ fn a_mandatory_ie_of_a_received_message_is_required_by_name() {
     // A Create Session Request of all its mandatory IEs, then the same without its RAT Type
     let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(
         Ebi::new(5),
-        BearerLevelQualityOfService::new(9, 8),
+        BearerLevelQualityOfService::new(9).with_priority_level(8),
     );
     let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, [10, 0, 0, 1].into());
     let mut request = CreateSessionRequest::new(
@@ -494,7 +494,7 @@ fn the_cause_and_the_recovery_are_read_of_any_message() {
 fn the_ies_of_a_received_message_are_read_by_their_rows() -> Result<(), Error> {
     let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(
         Ebi::new(5),
-        BearerLevelQualityOfService::new(9, 8),
+        BearerLevelQualityOfService::new(9).with_priority_level(8),
     );
     let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, [10, 0, 0, 1].into());
     let request = CreateSessionRequest::new(
@@ -506,15 +506,15 @@ fn the_ies_of_a_received_message_are_read_by_their_rows() -> Result<(), Error> {
     let message = Message::tunnel(0, 2, request);
 
     // The message of its type, or an error that names both
-    let request = message.as_create_session_request()?;
+    let request = message.body::<CreateSessionRequest>()?;
     let echo = Message::path(1, EchoRequest::new(Recovery::new(5)));
-    let wrong = echo.as_create_session_request().unwrap_err();
+    let wrong = echo.body::<CreateSessionRequest>().unwrap_err();
     let named = "expected Create Session Request, found Echo Request";
     assert_eq!(wrong.to_string(), named);
     assert_eq!(Error::from(wrong).to_string(), named);
 
     // An IE of one field gives its value, of an instance row too; another IE, itself
-    assert_eq!(echo.as_echo_request()?.recovery()?, 5);
+    assert_eq!(echo.body::<EchoRequest>()?.recovery()?, 5);
     assert_eq!(request.rat_type()?, RatTypeValue::Eutran);
     let sender = request.sender_f_teid_for_control_plane()?;
     assert_eq!(
@@ -546,14 +546,14 @@ fn no_second_cause_stays_after_an_edit() {
         0x02, 0x00, 0x02, 0x00, 0x40, 0x00, // Context not found
     ];
     let mut message = round_trip(&octets).into_owned();
-    let response = message.as_delete_session_response_mut().unwrap();
+    let response = message.body_mut::<DeleteSessionResponse>().unwrap();
     assert_eq!(response.raw.len(), 1);
     let cause = response.cause.clone().unwrap();
     response.clear_cause();
     assert_eq!(message.encode().unwrap().len(), 12);
 
     let mut message = round_trip(&octets).into_owned();
-    let response = message.as_delete_session_response_mut().unwrap();
+    let response = message.body_mut::<DeleteSessionResponse>().unwrap();
     response.set_cause(cause);
     assert_eq!(message.encode().unwrap()[12..], octets[12..18]);
 }
@@ -616,7 +616,7 @@ fn an_ie_type_extension_stays_with_its_payload() {
         let ie = ies.nth(1).unwrap().unwrap();
         assert_eq!((ie.ie_type, ie.instance, ie.value), (254, 3, value));
         let decoded = round_trip(&octets);
-        let raw = &decoded.as_echo_request().unwrap().raw[0];
+        let raw = &decoded.body::<EchoRequest>().unwrap().raw[0];
         assert_eq!(
             (raw.ie_type, raw.instance, &raw.octets[..]),
             (254, 3, value)
@@ -660,13 +660,13 @@ fn check_appended_bearer(recovery: &[u8]) {
     let wire = packet(&[]);
     let mut message = Message::decode(&wire).unwrap();
     assert_eq!(message.encode().unwrap(), wire);
-    let request = message.as_modify_bearer_request_mut().unwrap();
+    let request = message.body_mut::<ModifyBearerRequest>().unwrap();
     let added = BearerContextToBeModifiedInModifyBearerRequest::new(7);
     request.push_bearer_contexts_to_be_modified(added);
     let edited = message.encode().unwrap();
     let decoded = Message::decode(&edited).unwrap();
     let bearers = &decoded
-        .as_modify_bearer_request()
+        .body::<ModifyBearerRequest>()
         .unwrap()
         .bearer_contexts_to_be_modified;
     let ids: Vec<_> = bearers.iter().map(|b| b.eps_bearer_id().unwrap()).collect();

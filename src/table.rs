@@ -24,10 +24,11 @@
 //! ```
 //! use oxirush_gtpv2c::table::{Presence, message_type_info};
 //!
-//! let request = message_type_info(32).unwrap();
+//! let request = message_type_info(32).ok_or("unknown message type")?;
 //! let mandatory = request.table.rows.iter().filter(|row| row.roles[0].presence == Presence::Mandatory);
 //! let names: Vec<&str> = mandatory.map(|row| row.name).collect();
 //! assert_eq!(names[0], "RAT Type");
+//! # Ok::<(), &str>(())
 //! ```
 
 use crate::macros::gtpv2c_ies;
@@ -59,8 +60,9 @@ pub type Table = oxirush_utils::tables::Table<crate::Gtpv2c>;
 /// ```
 /// use oxirush_gtpv2c::table::{Form, ie_type_info};
 ///
-/// let recovery = ie_type_info(3).unwrap();
+/// let recovery = ie_type_info(3).ok_or("unknown IE type")?;
 /// assert_eq!((recovery.name, recovery.form, recovery.clause), ("Recovery (Restart Counter)", Form::Variable, "8.5"));
+/// # Ok::<(), &str>(())
 /// ```
 pub type IeTypeInfo = oxirush_utils::tables::IeTypeInfo<crate::Gtpv2c>;
 

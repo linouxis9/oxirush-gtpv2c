@@ -5,6 +5,8 @@
 The first version. It implements TS 29.274 V19.6.0 (2026-03).
 
 - Every message and IE as a Rust type. A decoded message encodes back to the same octets.
+- `message.body::<CreateSessionRequest>()` returns the message of that type, or an error that names
+  both messages. `body_mut` returns it to change it.
 - `Message::check` reports what breaks the specification, with the clause and the Cause of the
   answer.
 - The feature `tree`: messages as JSON trees, and paths to read and edit them.

@@ -206,7 +206,7 @@ async fn a_request_follows_a_response_in_both_directions() {
     let attach = async {
         let create = bare(CreateSessionRequest::default());
         let created = handle.request(relay.address(), create).await.unwrap();
-        assert!(created.as_create_session_response().is_ok());
+        assert!(created.body::<CreateSessionResponse>().is_ok());
     };
     let network = async {
         // The relay loses the first pair, and both nodes repeat what they sent
@@ -230,7 +230,7 @@ async fn a_request_follows_a_response_in_both_directions() {
             }
             relay.0.send_to(&pair, mme_address).await.unwrap();
             let incoming = within(mme.incoming()).await.unwrap();
-            assert!(incoming.message.as_create_bearer_request().is_ok());
+            assert!(incoming.message.body::<CreateBearerRequest>().is_ok());
             let modify = incoming.respond_with_request(
                 bare(CreateBearerResponse::rejected(OK)),
                 bare(ModifyBearerRequest::default()),
@@ -248,9 +248,9 @@ async fn a_request_follows_a_response_in_both_directions() {
                 );
                 relay.0.send_to(&modified, mme_address).await.unwrap();
             });
-            assert!(modify.unwrap().as_modify_bearer_response().is_ok());
+            assert!(modify.unwrap().body::<ModifyBearerResponse>().is_ok());
         });
-        assert!(bearer.unwrap().as_create_bearer_response().is_ok());
+        assert!(bearer.unwrap().body::<CreateBearerResponse>().is_ok());
     };
     within(async { tokio::join!(attach, network) }).await;
 }
@@ -281,11 +281,11 @@ async fn a_command_is_answered_with_a_request() {
         answer_next(&mut pgw, request)
     );
     let update = update.unwrap();
-    assert!(update.message.as_update_bearer_request().is_ok());
+    assert!(update.message.body::<UpdateBearerRequest>().is_ok());
     let answer = bare(UpdateBearerResponse::rejected(OK));
     assert_eq!(update.respond(answer).await, Ok(None));
     let reply = answered.reply().await.unwrap();
-    assert!(reply.as_update_bearer_response().is_ok());
+    assert!(reply.body::<UpdateBearerResponse>().is_ok());
 
     let (rejected, ()) = tokio::join!(handle.exchange(to, command()), async {
         let incoming = within(pgw.incoming()).await.unwrap();
@@ -317,7 +317,7 @@ async fn the_reply_of_a_dropped_command_is_an_incoming_request() {
     handle.with(|_, _| ()).await.unwrap();
     drop(exchange);
     let incoming = within(mme.incoming()).await.unwrap();
-    assert!(incoming.message.as_delete_bearer_request().is_ok());
+    assert!(incoming.message.body::<DeleteBearerRequest>().is_ok());
     let answer = bare(DeleteBearerResponse::rejected(OK));
     assert_eq!(incoming.respond(answer).await, Ok(None));
 }
@@ -334,7 +334,7 @@ async fn a_context_response_is_acknowledged() {
     let sent = response.unwrap().respond(acknowledge).await;
     assert_eq!(sent, Ok(None));
     let reply = answered.reply().await.unwrap();
-    assert!(reply.as_context_acknowledge().is_ok());
+    assert!(reply.body::<ContextAcknowledge>().is_ok());
 
     let cause = CauseValue::ContextNotFound;
     let (response, answered) = tokio::join!(ask(), answer_next(&mut old, answer(cause)));

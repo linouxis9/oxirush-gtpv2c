@@ -17,6 +17,7 @@
 
 //! Signal values that a peer uses during bearer setup, mobility and load control.
 
+use oxirush_gtpv2c::identity::{EpsBearerId, Pti, Rates};
 use oxirush_gtpv2c::*;
 
 #[test]
@@ -90,8 +91,16 @@ fn a_guti_has_a_plmn_group_code_and_m_tmsi() {
 #[cfg(feature = "tree")]
 #[test]
 fn flow_qos_has_the_rates_of_bearer_qos_without_arp() {
-    let bearer = BearerLevelQualityOfService::new(1, 7)
-        .with_bitrates((0x01_2345_6789, 0xff_ffff_ffff), (128, 256));
+    let bearer = BearerLevelQualityOfService::new(1)
+        .with_priority_level(7)
+        .with_maximum_bitrates(Rates {
+            uplink: 0x01_2345_6789,
+            downlink: 0xff_ffff_ffff,
+        })
+        .with_guaranteed_bitrates(Rates {
+            uplink: 128,
+            downlink: 256,
+        });
     let mut wire = Vec::new();
     bearer.encode(&mut wire).unwrap();
     let flow = FlowQualityOfService::decode(&wire[1..]).unwrap();
@@ -125,7 +134,7 @@ fn the_context_request_uses_the_complete_eps_identity() {
         .with_hop_counter(3);
     let wire = Message::tunnel(0, 7, request).encode().unwrap();
     let message = Message::decode(&wire).unwrap();
-    let request = message.as_context_request().unwrap();
+    let request = message.body::<ContextRequest>().unwrap();
     assert_eq!(request.guti().unwrap().identity(), Some(identity));
     assert_eq!(request.hop_counter().unwrap(), 3);
     let invalid = Guti::decode(&[0xff; 10]).unwrap();
@@ -137,12 +146,33 @@ fn the_context_request_uses_the_complete_eps_identity() {
 }
 
 #[test]
+fn an_ambr_has_32_bits_for_each_rate() {
+    let rates = |uplink, downlink| Ambr::new(Rates { uplink, downlink });
+    let ambr = rates(1, u64::from(u32::MAX)).unwrap();
+    assert_eq!((ambr.uplink, ambr.downlink), (1, u32::MAX));
+    let error = rates(1 << 32, 1).unwrap_err().to_string();
+    assert_eq!(
+        error,
+        "invalid AMBR: APN-AMBR for uplink is too large to encode"
+    );
+}
+
+#[test]
 fn a_bearer_resource_command_carries_a_pti_and_flow_rates() {
-    let qos = FlowQualityOfService::new(1).with_bitrates((48, 96), (12, 24));
-    let request = BearerResourceCommand::new(5, 23).with_flow_quality_of_service(qos.clone());
+    let qos = FlowQualityOfService::new(1)
+        .with_maximum_bitrates(Rates {
+            uplink: 48,
+            downlink: 96,
+        })
+        .with_guaranteed_bitrates(Rates {
+            uplink: 12,
+            downlink: 24,
+        });
+    let request = BearerResourceCommand::new(EpsBearerId(5), Pti(23))
+        .with_flow_quality_of_service(qos.clone());
     let wire = Message::tunnel(1, 0x80_0001, request).encode().unwrap();
     let message = Message::decode(&wire).unwrap();
-    let request = message.as_bearer_resource_command().unwrap();
+    let request = message.body::<BearerResourceCommand>().unwrap();
     assert_eq!(request.procedure_transaction_id().unwrap(), 23);
     assert_eq!(request.flow_quality_of_service().unwrap(), &qos);
 }
@@ -155,7 +185,7 @@ fn load_control_has_its_own_32_bit_sequence_number() {
     let wire = Message::tunnel(1, 7, request).encode().unwrap();
     let message = Message::decode(&wire).unwrap();
     assert_eq!(message.header.sequence, 7);
-    let response = message.as_modify_bearer_response().unwrap();
+    let response = message.body::<ModifyBearerResponse>().unwrap();
     let load = response.pgw_node_level_load_control_information().unwrap();
     assert_eq!(load.load_control_sequence_number().unwrap(), 0x1234_5678);
     assert_eq!(load.load_metric().unwrap().effective(), 0);
@@ -209,7 +239,7 @@ fn the_pgw_control_plane_endpoint_has_one_name_in_both_messages() {
     let message = Message::tunnel(11, 1, response);
     let wire = message.encode().unwrap();
     let message = Message::decode(&wire).unwrap();
-    let response = message.as_create_session_response().unwrap();
+    let response = message.body::<CreateSessionResponse>().unwrap();
     assert_eq!(response.pgw_control_plane_f_teid().unwrap().teid, 31);
     assert_eq!(request.pgw_control_plane_f_teid().unwrap().teid, 0);
 }
@@ -220,7 +250,7 @@ fn arp_priority_starts_at_one_in_both_ie_layouts() {
     for pl in [0, 1, 8, 15] {
         let wire = [pl << 2 | 0x41];
         let arp = Arp::decode(&wire).unwrap();
-        let bearer = BearerLevelQualityOfService::new(9, pl);
+        let bearer = BearerLevelQualityOfService::new(9).with_priority_level(pl);
         for (found, clause) in [(arp.deviations(), "8.86"), (bearer.deviations(), "8.15")] {
             if pl == 0 {
                 assert_eq!(found.len(), 1);

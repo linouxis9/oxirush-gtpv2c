@@ -190,7 +190,10 @@ fn an_ie_with_spare_bits_is_decoded() {
     // Echo Request with a Recovery whose octet 4 is 0x20
     let octets = hex::decode("40010009000001000300012005").unwrap();
     let message = Message::decode(&octets).unwrap();
-    assert_eq!(message.as_echo_request().unwrap().recovery().unwrap(), 5);
+    assert_eq!(
+        message.body::<EchoRequest>().unwrap().recovery().unwrap(),
+        5
+    );
     assert_eq!(message.encode().unwrap(), octets);
     let found = message.check();
     assert_eq!(kinds(found), [DeviationKind::SpareBits]);
@@ -207,7 +210,7 @@ fn an_empty_ue_usage_type_is_a_value() {
     let request = ContextResponse::default().with_ue_usage_type(IntegerNumber::default());
     let octets = Message::tunnel(1, 1, request.clone()).encode().unwrap();
     let message = Message::decode(&octets).unwrap();
-    let decoded = message.as_context_response().unwrap();
+    let decoded = message.body::<ContextResponse>().unwrap();
     let expected = IntegerNumber { value: 0, size: 0 };
     assert_eq!(*decoded.ue_usage_type().unwrap(), expected);
     assert_eq!(*decoded, request);
@@ -520,7 +523,7 @@ fn session_request() -> CreateSessionRequest<'static> {
     let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, [192, 0, 2, 1].into());
     let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(
         5,
-        BearerLevelQualityOfService::new(9, 8),
+        BearerLevelQualityOfService::new(9).with_priority_level(8),
     );
     CreateSessionRequest::new(
         RatTypeValue::Eutran,
