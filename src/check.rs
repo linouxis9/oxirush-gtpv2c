@@ -582,74 +582,115 @@ fn too_short_ies<'a, S: Scope<'a, P = crate::Gtpv2c>>(
     }
 }
 
-/// The source AMF supplies a zero address for the SGW on N26.
-/// The endpoint chooses a reserved TEID (Tables 7.3.1-1 and 7.3.1-3).
-pub(crate) fn sgw_addresses(
-    request: &crate::ForwardRelocationRequest<'_>,
+/// The PDN and bearer groups have the same types and instances in
+/// Forward Relocation Requests and Context Responses.
+fn group_path<'p>(
+    parent: &'p Path<'p>,
+    table: &'static Table,
+    ie_type: u16,
+    index: usize,
+) -> Path<'p> {
+    Path::Row {
+        parent,
+        row: table.row_of((ie_type, 0)).expect("PDN or bearer").name,
+        nth: Some(index),
+    }
+}
+
+/// On N26 the source AMF supplies a zero SGW address. The endpoint
+/// chooses a reserved TEID (Tables 7.3.1-1, 7.3.1-3 and 7.3.6-3).
+fn sgw_address(
+    endpoint: &Option<crate::FTeid>,
+    instance: u8,
+    parent: &Path<'_>,
+    table: &'static Table,
     context: Context,
     found: &mut Vec<Deviation>,
 ) {
-    if request
-        .sender_f_teid_for_control_plane
-        .as_ref()
-        .is_none_or(|sender| sender.interface_type != crate::InterfaceType::N26AmfGtpC)
+    let Some(endpoint) = endpoint else { return };
+    if endpoint.ipv4.is_none_or(|ip| ip.is_unspecified())
+        && endpoint.ipv6.is_none_or(|ip| ip.is_unspecified())
     {
         return;
     }
-    let mut address =
-        |endpoint: &Option<crate::FTeid>, instance, parent: &Path<'_>, table: &'static Table| {
-            let Some(endpoint) = endpoint else { return };
-            if endpoint.ipv4.is_none_or(|ip| ip.is_unspecified())
-                && endpoint.ipv6.is_none_or(|ip| ip.is_unspecified())
-            {
-                return;
-            }
-            let key = (87, instance);
-            let row = table.row_of(key).expect("SGW F-TEID").name;
-            let path = Path::Row {
-                parent,
-                row,
-                nth: None,
-            };
-            let rule = DeviationKind::Rule("expected a zero SGW address from an AMF on N26");
-            let mut wrong = Deviation::new(path, table.id, rule);
-            wrong.cause = context.cause(false);
-            wrong.ie = Some(key);
-            found.push(wrong);
-        };
+    let key = (87, instance);
+    let row = table.row_of(key).expect("SGW F-TEID").name;
+    let path = Path::Row {
+        parent,
+        row,
+        nth: None,
+    };
+    let rule = DeviationKind::Rule("expected a zero SGW address from an AMF on N26");
+    let mut wrong = Deviation::new(path, table.id, rule);
+    wrong.cause = context.cause(false);
+    wrong.ie = Some(key);
+    found.push(wrong);
+}
+
+pub(crate) fn sgw_addresses(body: &crate::Body<'_>, context: Context, found: &mut Vec<Deviation>) {
+    use crate::{Body, InterfaceType};
     let root = Path::Root("/gtpv2c");
-    let table = crate::ForwardRelocationRequest::TABLE;
-    address(
-        &request.sgw_s11_s4_ip_address_and_teid_for_control_plane,
-        1,
-        &root,
-        table,
-    );
-    for (index, pdn) in request
-        .mme_sgsn_amf_ue_eps_pdn_connections
-        .iter()
-        .enumerate()
-    {
-        let pdn_path = Path::Row {
-            parent: &root,
-            row: table.row_of((109, 0)).expect("PDN Connection").name,
-            nth: Some(index),
-        };
-        let pdn_table = <crate::PdnConnectionInForwardRelocationRequest as Scope>::TABLE;
-        for (index, bearer) in pdn.bearer_contexts.iter().enumerate() {
-            let bearer_path = Path::Row {
-                parent: &pdn_path,
-                row: pdn_table.row_of((93, 0)).expect("Bearer Context").name,
-                nth: Some(index),
-            };
+    match body {
+        Body::ForwardRelocationRequest(request)
+            if request
+                .sender_f_teid_for_control_plane
+                .as_ref()
+                .is_some_and(|sender| sender.interface_type == InterfaceType::N26AmfGtpC) =>
+        {
+            let table = crate::ForwardRelocationRequest::TABLE;
+            let pdn_table = <crate::PdnConnectionInForwardRelocationRequest as Scope>::TABLE;
             let bearer_table = <crate::BearerContextInForwardRelocationRequest as Scope>::TABLE;
-            address(
-                &bearer.sgw_s1_s4_s12_ip_address_and_teid_for_user_plane,
-                0,
-                &bearer_path,
-                bearer_table,
+            sgw_address(
+                &request.sgw_s11_s4_ip_address_and_teid_for_control_plane,
+                1,
+                &root,
+                table,
+                context,
+                found,
             );
+            for (p, pdn) in request
+                .mme_sgsn_amf_ue_eps_pdn_connections
+                .iter()
+                .enumerate()
+            {
+                let pdn_path = group_path(&root, table, 109, p);
+                for (b, bearer) in pdn.bearer_contexts.iter().enumerate() {
+                    let path = group_path(&pdn_path, pdn_table, 93, b);
+                    let endpoint = &bearer.sgw_s1_s4_s12_ip_address_and_teid_for_user_plane;
+                    sgw_address(endpoint, 0, &path, bearer_table, context, found);
+                }
+            }
         }
+        Body::ContextResponse(response) if crate::registry::old_amf(response) => {
+            let table = crate::ContextResponse::TABLE;
+            let pdn_table = <crate::PdnConnectionInContextResponse as Scope>::TABLE;
+            let bearer_table = <crate::BearerContextInContextResponse as Scope>::TABLE;
+            for (p, pdn) in response
+                .mme_sgsn_amf_ue_eps_pdn_connections
+                .iter()
+                .enumerate()
+            {
+                let pdn_path = group_path(&root, table, 109, p);
+                for (b, bearer) in pdn.bearer_contexts.iter().enumerate() {
+                    let path = group_path(&pdn_path, pdn_table, 93, b);
+                    let endpoint = &bearer.sgw_s1_s4_s12_s11_ip_address_and_teid_for_user_plane;
+                    // The restoration exception applies only to MME/S4-SGSN.
+                    // An undecodable F-TEID is already present.
+                    if endpoint.is_none() && !bearer.raw.iter().any(|ie| ie.key() == (87, 0)) {
+                        let row = bearer_table.row_of((87, 0)).expect("SGW F-TEID").name;
+                        let path = Path::Row {
+                            parent: &path,
+                            row,
+                            nth: None,
+                        };
+                        let kind = DeviationKind::ConditionalMissing { ie: (87, 0) };
+                        found.push(Deviation::new(path, "7.7.6", kind));
+                    }
+                    sgw_address(endpoint, 0, &path, bearer_table, context, found);
+                }
+            }
+        }
+        _ => {}
     }
 }
 

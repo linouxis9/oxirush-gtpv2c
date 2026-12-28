@@ -76,4 +76,16 @@ fn sgw_control_required(request: &ForwardRelocationRequest<'_>) -> bool {
     sgw_name_required(request) || relocation_sender(request) == Some(InterfaceType::N26AmfGtpC)
 }
 
+// A rejection already excludes these fields under §6.1.1.
+pub(crate) fn old_amf(response: &ContextResponse<'_>) -> bool {
+    !response
+        .cause
+        .as_ref()
+        .is_some_and(|cause| cause.value.rejects())
+        && response
+            .sender_f_teid_for_control_plane
+            .as_ref()
+            .is_some_and(|sender| sender.interface_type == InterfaceType::N26AmfGtpC)
+}
+
 include!("registry_tables.rs");

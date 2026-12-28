@@ -327,6 +327,7 @@ impl<'a> Message<'a> {
     /// - the IEs that a rejection can have;
     /// - the PDN, SGW and S1-AP Cause conditions that the sender F-TEID
     ///   and the PDN list identify in a Forward Relocation Request;
+    /// - the SGW control and user-plane fields of a Context Response from an AMF;
     /// - the values: spare bits, and reserved and spare values.
     ///
     /// It does not check:
@@ -373,9 +374,7 @@ impl<'a> Message<'a> {
         };
         let mut found = self.header_deviations(context);
         crate::mm_context::check_message(&self.body, context, &mut found);
-        if let Body::ForwardRelocationRequest(request) = &self.body {
-            crate::check::sgw_addresses(request, context, &mut found);
-        }
+        crate::check::sgw_addresses(&self.body, context, &mut found);
         // The one rejection that needs another IE than the Cause (§6.1.1)
         if let Body::UeRegistrationQueryResponse(response) = &self.body
             && rejection.is_some()

@@ -483,6 +483,12 @@ Keep raw octets and JSON trees out of diagnostic logs.
 Only a Forward Relocation Request on S10 can carry an old EPS security context.
 Omit it on N26. An MME sender F-TEID alone cannot distinguish S10 from N26.
 
+In a Forward Relocation Request, the AMF supplies a placeholder SGW
+control F-TEID. In a Context Response, the old AMF omits both that field
+and the SGW node name. In both messages the SGW user-plane F-TEID of
+each bearer carries a zero address and a reserved TEID. The sender
+chooses the reserved TEID (Tables 7.3.1-3 and 7.3.6-3).
+
 ```rust
 use std::net::Ipv4Addr;
 

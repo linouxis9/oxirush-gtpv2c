@@ -401,3 +401,124 @@ fn an_s3_sgsn_includes_the_sgw_node_name_and_endpoint() {
 fn an_s16_sgsn_with_a_pdn_includes_the_sgw_node_name_and_endpoint() {
     check_sgsn_sgw_fields(InterfaceType::S16SgsnGtpC);
 }
+
+#[test]
+fn an_old_amf_omits_both_sgw_fields_in_a_context_response() {
+    let response = amf_response();
+    assert!(check(Message::tunnel(1, 2, response.clone())).is_empty());
+    let sgw = FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 2, [192, 0, 2, 2].into());
+    let response = response
+        .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
+        .with_sgw_node_name(Fqdn::new("sgw.example").unwrap());
+    let found = check(Message::tunnel(1, 2, response.clone()));
+    assert_eq!(found.len(), 2);
+    for (problem, ie) in found.iter().zip([(87, 1), (136, 0)]) {
+        assert_eq!(problem.kind, DeviationKind::Excluded { ie });
+        assert_eq!(problem.clause, "Table 7.3.6-1");
+        assert_eq!(problem.answer(), None);
+    }
+    // A rejection already excludes both fields under §6.1.1.
+    let rejected = response.clone().with_cause(CauseValue::ContextNotFound);
+    let rejected = check(Message::tunnel(1, 2, rejected));
+    for ie in [(87, 1), (136, 0)] {
+        assert!(
+            rejected
+                .iter()
+                .any(|d| d.kind == DeviationKind::WithRejection { ie })
+        );
+        assert!(
+            !rejected
+                .iter()
+                .any(|d| d.kind == DeviationKind::Excluded { ie })
+        );
+    }
+    // An MME can supply both fields. Its SGW restoration state is external.
+    let response = response.with_sender_f_teid_for_control_plane(sender());
+    assert!(check(Message::tunnel(1, 2, response)).is_empty());
+}
+
+fn amf_response() -> ContextResponse<'static> {
+    let source = FTeid::ipv4(InterfaceType::N26AmfGtpC, 1, [192, 0, 2, 1].into());
+    ContextResponse::new(CauseValue::RequestAccepted)
+        .with_sender_f_teid_for_control_plane(source)
+        .with_mme_sgsn_amf_ue_mm_context_eps(
+            MmContextEpsSecurityContextQuadrupletsAndQuintuplets::default(),
+        )
+}
+
+#[test]
+fn an_old_amf_returns_a_zero_sgw_address_on_each_bearer() {
+    let bearer = |id: u8| {
+        let pgw = FTeid::ipv4(
+            InterfaceType::S5S8PgwGtpU,
+            u32::from(id),
+            [192, 0, 2, 3].into(),
+        );
+        BearerContextInContextResponse::new(id, BearerLevelQualityOfService::new(9, 8))
+            .with_pgw_s5_s8_ip_address_and_teid_for_user_plane(pgw)
+    };
+    let response = |second| {
+        let ipv4 = FTeid::ipv4(
+            InterfaceType::S1uSgwGtpU,
+            0,
+            std::net::Ipv4Addr::UNSPECIFIED,
+        );
+        let first = bearer(5).with_sgw_s1_s4_s12_s11_ip_address_and_teid_for_user_plane(ipv4);
+        let pdn = PdnConnectionInContextResponse::new(
+            Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
+            5,
+            FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 3, [192, 0, 2, 3].into()),
+            [first, second],
+            Ambr::new(1000, 2000),
+        );
+        amf_response().with_mme_sgsn_amf_ue_eps_pdn_connections(pdn)
+    };
+    let second = |ip| {
+        let sgw = FTeid::ipv6(InterfaceType::S1uSgwGtpU, u32::MAX, ip);
+        bearer(6).with_sgw_s1_s4_s12_s11_ip_address_and_teid_for_user_plane(sgw)
+    };
+    let valid = response(second(std::net::Ipv6Addr::UNSPECIFIED));
+    assert!(check(Message::tunnel(1, 2, valid)).is_empty());
+    let wrong = response(second("2001:db8::1".parse().unwrap()));
+    let missing = response(bearer(6));
+    let found = |response| {
+        let mut found = check(Message::tunnel(1, 2, response));
+        assert_eq!(found.len(), 1, "{found:?}");
+        let d = found.pop().unwrap();
+        assert_eq!(d.answer(), None);
+        assert_eq!(d.offending_ie(), None);
+        assert!(d.path.ends_with(
+            "/Bearer Contexts/1/SGW S1~1S4~1S12~1S11 IP Address and TEID for user plane"
+        ));
+        d
+    };
+    let wrong = found(wrong);
+    assert_eq!(wrong.clause, "Table 7.3.6-3");
+    assert!(matches!(wrong.kind, DeviationKind::Rule(_)));
+    let absent = found(missing.clone());
+    assert_eq!(
+        absent.kind,
+        DeviationKind::ConditionalMissing { ie: (87, 0) }
+    );
+    assert_eq!(absent.clause, "7.7.6");
+
+    // The S11 user-plane F-TEID at instance 2 cannot replace instance 0.
+    let s11 = FTeid::ipv4(
+        InterfaceType::S11SgwGtpU,
+        0,
+        std::net::Ipv4Addr::UNSPECIFIED,
+    );
+    let extra = response(bearer(6).with_sgw_s11_ip_address_and_teid_for_user_plane(s11));
+    assert_eq!(found(extra), absent);
+
+    // A present but short user-plane endpoint keeps its own length error.
+    let mut short = bearer(6);
+    short.raw.push(RawIe::new(87, 0, [0x81, 0, 0, 0, 0]));
+    let errors = check(Message::tunnel(1, 2, response(short)));
+    assert!(errors.iter().any(|d| d.clause == "7.7.7"));
+    assert!(!errors.iter().any(|d| d.kind == absent.kind));
+
+    // An MME can omit the endpoint during SGW restoration.
+    let restored = missing.with_sender_f_teid_for_control_plane(sender());
+    assert!(check(Message::tunnel(1, 2, restored)).is_empty());
+}
