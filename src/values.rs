@@ -28,7 +28,6 @@ use crate::fields::{Percent, Rest, U24, U40};
 type Octets9 = [u8; 9];
 /// Twelve octets of a field.
 type Octets12 = [u8; 12];
-use crate::ie::Codec;
 use crate::macros::gtpv2c_layout;
 use oxirush_utils::fields::PlmnId as Plmn;
 
@@ -490,11 +489,16 @@ fn is_tbcd_number(octets: &[u8], least: usize, most: Option<usize>) -> bool {
 /// that are not valid. `{"octets": ...}` is something else: an IE that is kept as octets.
 macro_rules! named_octets {
     ($($(#[$meta:meta])* $ty:ident $field:literal $clause:literal $kind:ident $(($least:literal, $most:expr))? $(check $validate:ident)? expects $expected:literal new $new:literal;)*) => {$(
-        $(#[$meta])*
-        ///
-        /// `{}` and `{:?}` print the text, or the octets in hexadecimal if they are not a valid one.
-        #[derive(Clone, Default, PartialEq, Eq)]
-        pub struct $ty<'a>(pub Octets<'a>);
+        crate::macros::gtpv2c_wrapper! {
+            $(#[$meta])*
+            ///
+            /// `{}` and `{:?}` print the text, or the octets in hexadecimal if they are not a valid one.
+            $ty {
+                fn check(&self, path: &crate::check::Path<'_>, found: &mut alloc::vec::Vec<crate::check::Deviation>) {
+                    named_octets!(@check $kind $(($least, $most))? $($validate)? $expected self path found $clause);
+                }
+            }
+        }
 
         impl core::fmt::Display for $ty<'_> {
             fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
@@ -511,45 +515,6 @@ macro_rules! named_octets {
                     Some(text) => write!(f, "{}({text:?})", stringify!($ty)),
                     None => write!(f, "{}({self})", stringify!($ty)),
                 }
-            }
-        }
-
-        impl oxirush_utils::fields::IntoOwned for $ty<'_> {
-            type Owned = $ty<'static>;
-            fn into_owned(self) -> $ty<'static> {
-                $ty(self.0.into_owned())
-            }
-        }
-
-        impl $ty<'_> {
-            #[doc = concat!("Copies the borrowed octets and returns the value as `", stringify!($ty), "<'static>`.")]
-            #[doc(alias("to_owned", "owned", "keep"))]
-            pub fn into_owned(self) -> $ty<'static> {
-                $ty(self.0.into_owned())
-            }
-        }
-
-        oxirush_utils::fields::__pastey::paste! {
-            #[doc = concat!("[`", stringify!($ty), "`] with octets of its own, for a struct that keeps it.")]
-            pub type [<Owned $ty>] = $ty<'static>;
-        }
-
-        impl<'a> Codec<'a> for $ty<'a> {
-            type P = crate::Gtpv2c;
-
-            fn decode_with<'i, M: oxirush_utils::fields::MakeOctets<'i, 'a>>(octets: &'i [u8]) -> Option<Self> {
-                Some(Self(M::octets(octets)))
-            }
-            fn encode(&self, out: &mut alloc::vec::Vec<u8>) -> Result<(), crate::Error> {
-                out.extend_from_slice(&self.0);
-                Ok(())
-            }
-            fn encoded_len(&self) -> usize {
-                self.0.len()
-            }
-
-            fn check(&self, path: &crate::check::Path<'_>, found: &mut alloc::vec::Vec<crate::check::Deviation>) {
-                named_octets!(@check $kind $(($least, $most))? $($validate)? $expected self path found $clause);
             }
         }
 
@@ -571,8 +536,6 @@ macro_rules! named_octets {
                 named_octets!(@text $kind $(($least, $most))? self)
             }
 
-            /// Its tree is text, which stands for no field.
-            pub(crate) const FIELDS: &'static [&'static str] = &[];
             /// The member of its tree when the octets are not a valid text.
             pub(crate) const MEMBERS: &'static [&'static str] = &[$field];
             /// What its tree takes.
@@ -581,10 +544,6 @@ macro_rules! named_octets {
                 named_octets!(@takes $kind $(($least, $most))?),
                 &oxirush_utils::tree::Takes::Members(None, &[($field, &oxirush_utils::tree::Takes::Octets(None))]),
             ]);
-            /// Not compared with the specification by `tests/spec.rs`.
-            #[doc(hidden)]
-            #[cfg(feature = "spec")]
-            pub const LAYOUT: Option<&'static oxirush_utils::fields::Layout> = None;
         }
 
         #[cfg(feature = "tree")]
@@ -663,8 +622,6 @@ named_octets! {
     Fqdn "FQDN" "8.66" name expects "a name of at most 253 octets, in labels of 1 to 63"
         new "Creates an FQDN from its text, such as `mme.example.org`.";
 }
-
-oxirush_utils::reads_itself!(Imsi<'a>, Apn<'a>, Mei<'a>, Msisdn<'a>, Fqdn<'a>);
 
 impl FTeid {
     /// Creates the F-TEID of an interface at an IPv4 address.
