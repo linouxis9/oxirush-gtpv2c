@@ -2,11 +2,11 @@
 """Draft the registry of the crate from the fixtures of TS 29.274 (tests/spec/*.tsv, with
 errata.tsv): the IE types (src/ie_types.rs, one line each), the tables of clause 7
 (src/registry_tables.rs, one row each), the message types (src/message_types.rs), and a layout of the octets of
-each IE type that src/values.rs does not lay out (src/values_octets.rs). The draft is
+each IE type that has no type of its own in src (src/values_octets.rs). The draft is
 reviewed and formatted with `cargo fmt`, and the test `spec` compares the crate with the
 fixtures.
 
-    python3 tests/spec/draft.py . 1 2 3 ...   # the IE types that src/values.rs lays out
+    python3 tests/spec/draft.py .
 """
 import glob
 import re
@@ -15,7 +15,6 @@ import textwrap
 from collections import OrderedDict
 
 crate = sys.argv[1]
-laid_out = set(int(t) for t in sys.argv[2:])
 spec = f'{crate}/tests/spec'
 
 
@@ -80,6 +79,14 @@ for number, name, reference, fixed in tsv('ie-types.tsv'):
         # Six types of one name: MmContextEpsSecurityContextAndQuadruplets
         rust = pascal(name)
     types[int(number)] = dict(name=name, form=form, clause=clause, fixed=fixed, rust=rust, short=short)
+
+# The types that src defines by hand: a struct, an enum, or a line of a macro
+WRITTEN = {'ie_types.rs', 'registry_tables.rs', 'message_types.rs', 'values_octets.rs'}
+sources = [open(path, encoding='utf-8').read() for path in sorted(glob.glob(f'{crate}/src/*.rs'))
+           if path.rsplit('/')[-1] not in WRITTEN]
+DEFINED = re.compile(r'^ *(?:pub (?:struct|enum) (\w+)|(\w+)(?:\(\w+\))? "[^"]+" ")', re.M)
+defined = {name for source in sources for found in DEFINED.findall(source) for name in found}
+laid_out = {number for number, info in types.items() if info['rust'] in defined}
 
 # What the tables name an IE type by
 by_name = {}
@@ -406,8 +413,9 @@ for number, info in types.items():
     kept = ' A message keeps it in `raw`.' if number == 255 else ''
     vals.append(f'    /// {info["name"]} ({clause}), as octets.{kept}')
     # `Debug` does not print these octets: the PCO, the APCO, the ePCO and a Complete Request
-    # Message can hold a password, an MM Context and an F-Container hold keys
-    secret = ', secret' if number in {78, *range(103, 109), 116, 118, 163, 197} else ''
+    # Message can hold a password, an MM Context and an F-Container hold keys, and nobody
+    # knows what a Private Extension holds
+    secret = ', secret' if number in {78, *range(103, 109), 116, 118, 163, 197, 255} else ''
     vals.append(f'    {info["rust"].removesuffix("<\'a>")} "{info["name"]}" "{info["clause"]}"{secret};')
 vals.append('}')
 open(f'{crate}/src/values_octets.rs', 'w').write('\n'.join(vals) + '\n')

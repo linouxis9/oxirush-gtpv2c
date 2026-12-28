@@ -107,7 +107,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo fetch
       - run: python3 tests/spec/extract.py --fetch
-      - run: git diff --exit-code tests/spec
+      # The files of src that draft.py writes from the fixtures
+      - run: python3 tests/spec/draft.py .
+      - run: git diff --exit-code tests/spec src
 
   # The changes of tests/spec/mutations.tsv, each of which the test `spec` must fail on.
   mutations:
