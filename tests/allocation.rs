@@ -110,7 +110,14 @@ fn checking_and_writing_an_eps_context_use_no_temporary_buffer() {
     };
     for context in [Eps::default(), full] {
         let sender = FTeid::ipv4(InterfaceType::S10N26MmeGtpC, 1, [10, 0, 0, 1].into());
+        let pdn = PdnConnectionInForwardRelocationRequest::new(
+            Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
+            5,
+            FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 3, [192, 0, 2, 3].into()),
+            Ambr::new(1000, 2000),
+        );
         let request = ForwardRelocationRequest::new(sender)
+            .with_mme_sgsn_amf_ue_eps_pdn_connections(pdn)
             .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(FTeid::ipv4(
                 InterfaceType::S11S4SgwGtpC,
                 2,

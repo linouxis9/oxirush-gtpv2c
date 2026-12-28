@@ -95,8 +95,8 @@ and `check()` reports it. Decoding fails if the lengths do not fit the octets.
 ## Build a message and check it
 
 `new()` takes the mandatory IEs. Add other IEs with `with_` methods.
-A Forward Relocation Request also requires one MM Context. Choose its type
-as in the [N26 example](#send-a-security-context-on-n26).
+A Forward Relocation Request also requires one MM Context. Add the type
+for the source network as in the [N26 example](#send-a-security-context-on-n26).
 
 An IE with a single field, such as RAT Type, takes its value directly.
 Call `check()` before `encode()` to find errors. The encoder also writes
@@ -454,6 +454,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Check a Forward Relocation Request
+
+The sender F-TEID tells `check()` which conditions it can verify
+(Table 7.3.1-1).
+
+| Source | IEs checked in a Forward Relocation Request |
+| --- | --- |
+| MME on S10, N26 or S3 | EPS PDN Connections, SGW control F-TEID, SGW node name and S1-AP Cause |
+| SGSN on S3 | EPS PDN Connections, SGW control F-TEID and SGW node name |
+| SGSN on S16 with an EPS PDN Connection | SGW control F-TEID and SGW node name |
+| AMF on N26 | SGW control F-TEID with a zero address and S1-AP Cause |
+
+The caller checks the exceptions that depend on the procedure. On S16,
+omitting both SGW fields requires no active PDP context and support for
+SRNS relocation without a PDN connection at both SGSNs. An AMF can omit
+EPS PDN connections during 5G SRVCC. The 5SRHOI flag is optional.
+If only SCEF connections are present, verify that the target can accept
+the transfer. An SGSN supplies the RANAP or BSSGP Cause for its source
+access.
+
 ## Send a security context on N26
 
 During this 5G-to-4G handover, the AMF sends the UE’s security context to the
@@ -484,7 +504,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let amf = FTeid::ipv4(InterfaceType::N26AmfGtpC, 0x1001, Ipv4Addr::new(10, 0, 0, 1));
     // The AMF uses a reserved TEID and a zero SGW address (Table 7.3.1-1).
     let sgw = FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 0, Ipv4Addr::UNSPECIFIED);
+    let pgw = Ipv4Addr::new(192, 0, 2, 3);
+    let bearer = BearerContextInForwardRelocationRequest::new(
+        5,
+        FTeid::ipv4(InterfaceType::S1uSgwGtpU, 0, Ipv4Addr::UNSPECIFIED),
+        BearerLevelQualityOfService::new(9, 8),
+    )
+    .with_pgw_s5_s8_ip_address_and_teid_for_user_plane(
+        FTeid::ipv4(InterfaceType::S5S8PgwGtpU, 301, pgw),
+    );
+    let pdn = PdnConnectionInForwardRelocationRequest::new(
+        Apn::new("internet.mnc093.mcc208.gprs")?,
+        5,
+        FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 31, pgw),
+        Ambr::new(1000, 2000),
+    )
+    .with_ipv4_address(Ipv4Addr::new(198, 51, 100, 11))
+    .with_bearer_contexts(bearer);
     let request = ForwardRelocationRequest::new(amf)
+        .with_mme_sgsn_amf_ue_eps_pdn_connections(pdn)
         .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
         .with_s1_ap_cause(FCause::new([0, 0])) // radio network, unspecified
         .with_mme_sgsn_amf_ue_mm_context_eps(context);

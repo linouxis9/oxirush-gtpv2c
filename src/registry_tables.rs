@@ -1013,9 +1013,9 @@ gtpv2c_table! {
     message ForwardRelocationRequest = 133, "Forward Relocation Request", "Table 7.3.1-1" {
         imsi: "IMSI" C Imsi<'a> 0 [],
         sender_f_teid_for_control_plane: "Sender's F-TEID for Control Plane" M FTeid 0 [],
-        mme_sgsn_amf_ue_eps_pdn_connections: "MME/SGSN/AMF UE EPS PDN Connections" C* PdnConnectionInForwardRelocationRequest<'a> 0 [],
+        mme_sgsn_amf_ue_eps_pdn_connections: "MME/SGSN/AMF UE EPS PDN Connections" C* PdnConnectionInForwardRelocationRequest<'a> 0 [] if |s| eps_pdn_required(s),
         sgw_s11_s4_ip_address_and_teid_for_control_plane: "SGW S11/S4 IP Address and TEID for Control Plane" C FTeid 1 [] if |s| sgw_control_required(s),
-        sgw_node_name: "SGW node name" C Fqdn<'a> 0 [] if |s| mme_sender(s),
+        sgw_node_name: "SGW node name" C Fqdn<'a> 0 [] if |s| sgw_name_required(s),
         mme_sgsn_amf_ue_mm_context_gsm_triplets: "MME/SGSN/AMF UE MM Context (GSM Key and Triplets)" C MmContextGsmKeyAndTriplets<'a> 0 [],
         mme_sgsn_amf_ue_mm_context_umts_cipher_quintuplets: "MME/SGSN/AMF UE MM Context (UMTS Key, Used Cipher and Quintuplets)" C MmContextUmtsKeyUsedCipherAndQuintuplets<'a> 0 [],
         mme_sgsn_amf_ue_mm_context_gsm_cipher_quintuplets: "MME/SGSN/AMF UE MM Context (GSM Key, Used Cipher and Quintuplets)" C MmContextGsmKeyUsedCipherAndQuintuplets<'a> 0 [],

@@ -23,9 +23,31 @@ fn sender() -> FTeid {
     FTeid::ipv4(InterfaceType::S10N26MmeGtpC, 1, [10, 0, 0, 1].into())
 }
 
+fn pdn_connection(interface: InterfaceType) -> PdnConnectionInForwardRelocationRequest<'static> {
+    PdnConnectionInForwardRelocationRequest::new(
+        Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
+        5,
+        FTeid::ipv4(InterfaceType::S5S8PgwGtpC, 3, [192, 0, 2, 3].into()),
+        Ambr::new(1000, 2000),
+    )
+    .with_bearer_contexts(
+        BearerContextInForwardRelocationRequest::new(
+            5,
+            FTeid::ipv4(interface, 4, [192, 0, 2, 2].into()),
+            BearerLevelQualityOfService::new(9, 8),
+        )
+        .with_pgw_s5_s8_ip_address_and_teid_for_user_plane(FTeid::ipv4(
+            InterfaceType::S5S8PgwGtpU,
+            5,
+            [192, 0, 2, 3].into(),
+        )),
+    )
+}
+
 fn relocation<'a>() -> ForwardRelocationRequest<'a> {
     let sgw = FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 2, [10, 0, 0, 2].into());
     ForwardRelocationRequest::new(sender())
+        .with_mme_sgsn_amf_ue_eps_pdn_connections(pdn_connection(InterfaceType::S1uSgwGtpU))
         .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(sgw)
         .with_sgw_node_name(Fqdn::new("sgw.example").unwrap())
         .with_s1_ap_cause(FCause::new([0, 0]))
@@ -255,18 +277,127 @@ fn an_amf_also_uses_a_zero_sgw_address_inside_each_bearer() {
 }
 
 #[test]
-fn the_s16_exception_does_not_apply_to_an_mme() {
-    let missing = |source| {
-        let request = ForwardRelocationRequest::new(source);
-        check(Message::tunnel(0, 1, request))
+fn sender_interface_limits_the_relocation_checks() {
+    // The F-TEID identifies the sender. The S16 and N26 exceptions can
+    // require procedure information outside the message.
+    for (source, expected) in [
+        (Some(12), &[(109, 0), (87, 1), (136, 0), (119, 0)][..]),
+        (Some(13), &[(109, 0), (87, 1), (136, 0), (119, 0)][..]),
+        (Some(14), &[(109, 0), (87, 1), (136, 0)][..]),
+        (Some(18), &[][..]),
+        (Some(40), &[(87, 1), (119, 0)][..]),
+        (Some(63), &[][..]),
+        (None, &[][..]),
+    ] {
+        let mut request = ForwardRelocationRequest::default();
+        if let Some(code) = source {
+            let sender = FTeid::ipv4(InterfaceType::from_value(code), 1, [192, 0, 2, 1].into());
+            request.set_sender_f_teid_for_control_plane(sender);
+        }
+        let missing: Vec<_> = check(Message::tunnel(0, 1, request))
             .into_iter()
             .filter_map(|d| match d.kind {
-                DeviationKind::ConditionalMissing { ie } => Some(ie),
+                DeviationKind::ConditionalMissing { ie } => {
+                    assert_eq!(d.cause, Some(CauseValue::ConditionalIeMissing));
+                    Some(ie)
+                }
                 _ => None,
             })
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(missing(sender()), [(87, 1), (136, 0), (119, 0)]);
-    let source = FTeid::ipv4(InterfaceType::S16SgsnGtpC, 1, [10, 0, 0, 2].into());
-    assert!(missing(source).is_empty());
+            .collect();
+        assert_eq!(missing, expected, "sender interface {source:?}");
+    }
+}
+
+#[test]
+fn an_s16_request_without_an_eps_pdn_does_not_prove_a_gateway_is_due() {
+    let mut request = sgsn_with_a_pdn(InterfaceType::S16SgsnGtpC);
+    request.clear_mme_sgsn_amf_ue_eps_pdn_connections();
+    assert!(check(Message::tunnel(0, 1, request.clone())).is_empty());
+    // An IE of the wrong instance is not an active PDN at instance zero.
+    request.raw.push(RawIe::new(109, 1, [73, 0, 1, 0, 5]));
+    let found = check(Message::tunnel(0, 1, request));
+    assert!(
+        found
+            .iter()
+            .any(|d| d.kind == DeviationKind::Unexpected { ie: (109, 1) })
+    );
+    assert!(
+        !found
+            .iter()
+            .any(|d| matches!(d.kind, DeviationKind::ConditionalMissing { .. }))
+    );
+}
+
+#[test]
+fn a_scef_only_transfer_leaves_target_support_to_the_caller() {
+    let mut request = relocation().with_mme_sgsn_amf_ue_mm_context_eps(
+        MmContextEpsSecurityContextQuadrupletsAndQuintuplets::default(),
+    );
+    request.clear_mme_sgsn_amf_ue_eps_pdn_connections();
+    let scef = ScefPdnConnection::new(
+        Apn::new("iot.mnc093.mcc208.gprs").unwrap(),
+        5,
+        NodeIdentifier::new(&b"\x0cscef.example\x07example"[..]),
+    );
+    let request = request.with_mme_sgsn_ue_scef_pdn_connections(scef);
+    assert!(check(Message::tunnel(0, 1, request)).is_empty());
+}
+
+fn sgsn_with_a_pdn(interface: InterfaceType) -> ForwardRelocationRequest<'static> {
+    let source = FTeid::ipv4(interface, 1, [192, 0, 2, 1].into());
+    let pdn = pdn_connection(InterfaceType::S4SgwGtpU);
+    let request = ForwardRelocationRequest::new(source)
+        .with_mme_sgsn_amf_ue_eps_pdn_connections(pdn)
+        .with_mme_sgsn_amf_ue_mm_context_gsm_triplets(vec![0; 15]);
+    if interface == InterfaceType::S16SgsnGtpC {
+        request.with_ranap_cause(FCause::new([0, 0, 1]))
+    } else {
+        request.with_bssgp_cause(FCause::new([0, 0]))
+    }
+}
+
+fn check_sgsn_sgw_fields(interface: InterfaceType) {
+    let request = sgsn_with_a_pdn(interface);
+    let endpoint = FTeid::ipv4(InterfaceType::S11S4SgwGtpC, 2, [192, 0, 2, 2].into());
+    let name = Fqdn::new("sgw.example").unwrap();
+    let named = request.clone().with_sgw_node_name(name.clone());
+    let addressed = request
+        .clone()
+        .with_sgw_s11_s4_ip_address_and_teid_for_control_plane(endpoint);
+    let complete = addressed.clone().with_sgw_node_name(name);
+    // An SGSN supplies the cause for the source access, without an S1-AP Cause.
+    for (request, missing) in [
+        (complete, &[][..]),
+        (named, &[(87, 1)][..]),
+        (addressed, &[(136, 0)][..]),
+        (request, &[(87, 1), (136, 0)][..]),
+    ] {
+        let found = check(Message::tunnel(0, 1, request));
+        assert_eq!(
+            found.len(),
+            missing.len(),
+            "{interface:?}, {missing:?}: {found:?}"
+        );
+        for (problem, &ie) in found.iter().zip(missing) {
+            assert_eq!(problem.kind, DeviationKind::ConditionalMissing { ie });
+            assert_eq!(problem.clause, "7.7.6");
+            assert_eq!(
+                problem.answer(),
+                Some(
+                    Cause::new(CauseValue::ConditionalIeMissing)
+                        .with_offending_ie(OffendingIe::new(ie.0 as u8, ie.1))
+                )
+            );
+        }
+    }
+}
+
+#[test]
+fn an_s3_sgsn_includes_the_sgw_node_name_and_endpoint() {
+    check_sgsn_sgw_fields(InterfaceType::S3SgsnGtpC);
+}
+
+#[test]
+fn an_s16_sgsn_with_a_pdn_includes_the_sgw_node_name_and_endpoint() {
+    check_sgsn_sgw_fields(InterfaceType::S16SgsnGtpC);
 }

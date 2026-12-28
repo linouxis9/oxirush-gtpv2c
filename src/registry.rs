@@ -38,32 +38,42 @@ fn cause_is(cause: &Option<Cause>, value: CauseValue) -> bool {
     cause.as_ref().is_some_and(|cause| cause.value == value)
 }
 
-fn mme_sender(request: &ForwardRelocationRequest<'_>) -> bool {
+fn relocation_sender(request: &ForwardRelocationRequest<'_>) -> Option<InterfaceType> {
     request
         .sender_f_teid_for_control_plane
         .as_ref()
-        .is_some_and(|sender| {
-            matches!(
-                sender.interface_type,
-                InterfaceType::S10N26MmeGtpC | InterfaceType::S3MmeGtpC
-            )
-        })
+        .map(|sender| sender.interface_type)
 }
 
 fn mme_or_amf_sender(request: &ForwardRelocationRequest<'_>) -> bool {
-    mme_sender(request)
-        || request
-            .sender_f_teid_for_control_plane
-            .as_ref()
-            .is_some_and(|sender| sender.interface_type == InterfaceType::N26AmfGtpC)
+    matches!(
+        relocation_sender(request),
+        Some(InterfaceType::S10N26MmeGtpC | InterfaceType::S3MmeGtpC | InterfaceType::N26AmfGtpC)
+    )
+}
+
+fn mme_or_s3_sgsn(request: &ForwardRelocationRequest<'_>) -> bool {
+    matches!(
+        relocation_sender(request),
+        Some(InterfaceType::S10N26MmeGtpC | InterfaceType::S3MmeGtpC | InterfaceType::S3SgsnGtpC)
+    )
+}
+
+// A 5G SRVCC handover from an AMF can omit the PDNs. S16 without
+// active PDP contexts and transfers with only SCEF connections need
+// information about the procedure and the participating nodes.
+fn eps_pdn_required(request: &ForwardRelocationRequest<'_>) -> bool {
+    mme_or_s3_sgsn(request) && request.mme_sgsn_ue_scef_pdn_connections.is_empty()
+}
+
+fn sgw_name_required(request: &ForwardRelocationRequest<'_>) -> bool {
+    mme_or_s3_sgsn(request)
+        || (relocation_sender(request) == Some(InterfaceType::S16SgsnGtpC)
+            && !request.mme_sgsn_amf_ue_eps_pdn_connections.is_empty())
 }
 
 fn sgw_control_required(request: &ForwardRelocationRequest<'_>) -> bool {
-    mme_or_amf_sender(request)
-        || request
-            .sender_f_teid_for_control_plane
-            .as_ref()
-            .is_some_and(|sender| sender.interface_type == InterfaceType::S3SgsnGtpC)
+    sgw_name_required(request) || relocation_sender(request) == Some(InterfaceType::N26AmfGtpC)
 }
 
 include!("registry_tables.rs");

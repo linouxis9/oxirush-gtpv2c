@@ -325,6 +325,8 @@ impl<'a> Message<'a> {
     /// - the IEs of the message and of each grouped IE: missing, unexpected and repeated IEs,
     ///   their Length, and values that do not decode;
     /// - the IEs that a rejection can have;
+    /// - the PDN, SGW and S1-AP Cause conditions that the sender F-TEID
+    ///   and the PDN list identify in a Forward Relocation Request;
     /// - the values: spare bits, and reserved and spare values.
     ///
     /// It does not check:
