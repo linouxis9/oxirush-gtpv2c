@@ -16,6 +16,8 @@
 */
 //! A GTPv2-C node without I/O, for an MME, an SGW, a PGW or a test tool.
 //!
+//! With Tokio, use an [`Endpoint`](crate::endpoint::Endpoint), which runs a node on a UDP socket.
+//!
 //! You give a [`Node`] the datagrams that arrive and the current time. It gives you the
 //! datagrams to send, the events, and the time at which to call it again:
 //!

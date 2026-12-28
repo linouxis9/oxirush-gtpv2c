@@ -10,6 +10,7 @@ The first version. It implements TS 29.274 V19.6.0 (2026-03).
 - The feature `tree`: messages as JSON trees, and paths to read and edit them.
 - The feature `node`: `node::Node` sends requests again, recognizes duplicates, matches responses
   and reports restarted peers. The caller has the socket and the clock.
+- The feature `endpoint`: `endpoint::Endpoint` runs a node on a UDP socket with Tokio.
 - `framing` reads the IEs of a message without decoding them, and checks a datagram with two
   messages.
-- `no_std` with `alloc`.
+- `no_std` with `alloc`, except for `endpoint`.

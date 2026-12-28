@@ -8,9 +8,9 @@ Encode, decode and check GTPv2-C messages in Rust (3GPP TS 29.274 V19.6.0).
   encodes back to the same octets.
 - A check that says what is wrong with a message, and how to answer it.
 - Messages as JSON trees, which you can edit by path.
-- A node that sends requests again, recognizes duplicates and detects restarts,
-  on your own socket.
-- `no_std` with `alloc`, and no `unsafe` code.
+- A node on a UDP socket that sends requests again, recognizes duplicates and
+  detects restarts. With Tokio, or on your own socket.
+- `no_std` with `alloc`, except for the Tokio part, and no `unsafe` code.
 
 GTPv2-C is the control protocol of a 4G core. The MME, the SGW and the PGW use
 it to create sessions for phones. A 4G and a 5G core use it on the N26
@@ -23,13 +23,16 @@ Until the first crates.io release, add the Git dependency to `Cargo.toml`.
 
 ```toml
 [dependencies]
-oxirush-gtpv2c = { git = "https://github.com/linouxis9/oxirush-gtpv2c", features = ["node", "tree"] }
-hex = "0.4" # for the examples on this page
+oxirush-gtpv2c = { git = "https://github.com/linouxis9/oxirush-gtpv2c", features = ["endpoint", "tree"] }
+# For the examples on this page
+tokio = { version = "1.38", features = ["macros", "rt-multi-thread"] }
+hex = "0.4"
 ```
 
 | Feature | Adds |
 |---------|------|
-| `node` | The module `node`: requests and responses, with their retransmissions |
+| `endpoint` | The module `endpoint`: a node on a Tokio UDP socket. It needs `std` and enables `node` |
+| `node` | The module `node`: requests and responses with their retransmissions, without I/O |
 | `tree` | Messages as JSON trees, and paths to read and edit them |
 
 No feature is enabled by default. The minimum supported Rust version is 1.88.
@@ -65,6 +68,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Exchange requests over UDP
+
+An `Endpoint` runs a node on a UDP socket, in a task of its own. `incoming()`
+returns the requests of the peers, and `event()` the other events, such as a
+restart of a peer. A `Handle` can be cloned: use it in any task to send
+requests. This needs the feature `endpoint`.
+
+```rust,no_run
+use oxirush_gtpv2c::endpoint::Endpoint;
+use oxirush_gtpv2c::node::NodeConfig;
+use oxirush_gtpv2c::*;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // An MME that started 7 times
+    let mut endpoint = Endpoint::bind("10.0.0.1:2123".parse()?, NodeConfig::new(7)).await?;
+    let mme = endpoint.handle();
+    // The SGW can end a session. The MME accepts, for the TEID 22 of the SGW
+    tokio::spawn(async move {
+        while let Some(incoming) = endpoint.incoming().await {
+            if let Body::DeleteBearerRequest(_) = &incoming.message.body {
+                let accepted = DeleteBearerResponse::rejected(CauseValue::RequestAccepted);
+                incoming.respond(Message::tunnel(22, 0, accepted)).await?;
+            }
+        }
+        Ok::<(), endpoint::EndpointError>(())
+    });
+    // The MME releases a session. The endpoint writes the sequence number in place of the 0
+    let release = DeleteSessionRequest::default().with_linked_eps_bearer_id(5);
+    let response = mme.request("10.0.0.2:2123".parse()?, Message::tunnel(22, 0, release)).await?;
+    // The response can be a rejection
+    println!("{response}: {:?}", response.cause());
+    Ok(())
+}
+```
+
+If no response comes, the endpoint sends the request again after 3, 6 and 9
+seconds. After 12 seconds, `request()` returns `EndpointError::Failed`. It
+returns `EndpointError::Send` if the socket cannot send the request.
+
+| To send | Use |
+|---------|-----|
+| A request | `Handle::request` |
+| A command or a Context Request, whose reply needs an answer | `Handle::exchange` |
+| The answer to a request | `Incoming::respond` |
+| An answer with a request of yours in the same datagram | `Incoming::respond_with_request` |
+
+If your program does not take the requests or the events fast enough, the
+endpoint drops some. `Handle::statistics()` counts them.
+
+[`examples/session.rs`](examples/session.rs) has both sides of a session. Run it
+with `cargo run --example session --features endpoint`.
+
 ## Which function to use
 
 | You want | Use |
@@ -74,7 +130,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | To keep some of the messages | `Message::decode`, then `into_owned()` for those |
 | To read a datagram that can have several messages | `Message::decode_datagram` |
 | To find one IE without decoding the others | The module `framing` |
-| To exchange requests and responses over UDP | `node::Node` |
+| To exchange requests and responses over UDP, with Tokio | `endpoint::Endpoint` |
+| The same on your own socket, or without `std` | `node::Node` |
 
 A message with an unknown or wrong IE still decodes. The IE is kept as octets,
 and `check()` reports it. Decoding fails if the lengths do not fit the octets.
@@ -272,7 +329,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Exchange requests over UDP
+## Exchange requests on your own socket
 
 A `Node` does the reliable delivery of clause 7.6, but no I/O. You give it the
 datagrams that arrive and the current time. It gives you datagrams to send,
@@ -437,8 +494,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Limits
 
-- A `Node` has no sockets and no sessions. It does not send Echo Requests by
-  itself.
+- A `Node` and an `Endpoint` have no sessions. They do not send Echo Requests by
+  themselves.
 - A `Node` does not support requests that an SGSN or MME forwards to another one
   (§4.2.2.2). Do not call `respond()` for a forwarded request: the answer would
   go to the node that forwarded it. A response from another address than the one
