@@ -90,10 +90,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         while let Some(incoming) = endpoint.incoming().await {
             if let Body::DeleteBearerRequest(_) = &incoming.message.body {
                 let accepted = DeleteBearerResponse::rejected(CauseValue::RequestAccepted);
-                incoming.respond(Message::tunnel(22, 0, accepted)).await?;
+                // One failed answer does not end the loop
+                if let Err(error) = incoming.respond(Message::tunnel(22, 0, accepted)).await {
+                    eprintln!("no answer: {error}");
+                }
             }
         }
-        Ok::<(), endpoint::EndpointError>(())
     });
     // The MME releases a session. The endpoint writes the sequence number in place of the 0
     let release = DeleteSessionRequest::default().with_linked_eps_bearer_id(5);

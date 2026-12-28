@@ -20,7 +20,7 @@ const MME_TEID: u32 = 0x11;
 const SGW_TEID: u32 = 0x22;
 
 /// Answers the requests of the MME.
-async fn sgw(mut endpoint: Endpoint) -> Result<(), Error> {
+async fn sgw(mut endpoint: Endpoint) {
     while let Some(incoming) = endpoint.incoming().await {
         println!("SGW received {}", incoming.message);
         let answer: OwnedBody = match &incoming.message.body {
@@ -38,11 +38,12 @@ async fn sgw(mut endpoint: Endpoint) -> Result<(), Error> {
             Body::DeleteSessionRequest(_) => DeleteSessionResponse::new(OK).into(),
             _ => continue, // No answer: the MME sends the request again
         };
-        incoming
-            .respond(Message::tunnel(MME_TEID, 0, answer))
-            .await?;
+        // One failed answer does not end the loop
+        let answer = Message::tunnel(MME_TEID, 0, answer);
+        if let Err(error) = incoming.respond(answer).await {
+            eprintln!("SGW sent no answer: {error}");
+        }
     }
-    Ok(())
 }
 
 fn accepted(response: &Message) -> Result<(), Error> {

@@ -31,7 +31,10 @@
 //!         if let Body::CreateSessionRequest(create) = &incoming.message.body {
 //!             let mme = create.sender_f_teid_for_control_plane().map_or(0, |mme| mme.teid);
 //!             let answer = CreateSessionResponse::rejected(CauseValue::NoResourcesAvailable);
-//!             incoming.respond(Message::tunnel(mme, 0, answer)).await?;
+//!             // One failed answer does not end the loop
+//!             if let Err(error) = incoming.respond(Message::tunnel(mme, 0, answer)).await {
+//!                 eprintln!("no answer: {error}");
+//!             }
 //!         }
 //!     }
 //!     Ok(())
