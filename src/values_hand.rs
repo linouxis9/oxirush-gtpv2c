@@ -722,10 +722,10 @@ macro_rules! consts {
 
 /// The items of an IE whose tree is text.
 macro_rules! text_consts {
-    ($($ty:ident $name:literal $takes:expr;)*) => {$(
+    ($($ty:ident $takes:expr;)*) => {$(
         impl $ty {
-            /// The name of its field.
-            pub(crate) const FIELDS: &'static [&'static str] = &[$name];
+            /// Its tree is text, which stands for no field.
+            pub(crate) const FIELDS: &'static [&'static str] = &[];
             /// The members of its tree.
             pub(crate) const MEMBERS: &'static [&'static str] = &[];
             /// What its tree takes.
@@ -743,8 +743,8 @@ macro_rules! text_consts {
 }
 
 text_consts! {
-    IpAddress "IP Address" &Takes::OneOf(&[&Takes::Ipv4, &Takes::Ipv6]);
-    PlmnId "PLMN ID" &Takes::OneOf(&[
+    IpAddress &Takes::OneOf(&[&Takes::Ipv4, &Takes::Ipv6]);
+    PlmnId &Takes::OneOf(&[
         &Takes::Plmn,
         &Takes::Members(None, &[("PLMN ID", &Takes::Octets(Some(3)))]),
     ]);

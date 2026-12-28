@@ -28,7 +28,7 @@ use crate::enums::CauseValue;
 use crate::ie::{Codec, IeType, RawIe};
 use crate::table::{Interfaces, Presence, Row, Table, ie_type_info};
 use crate::values_hand::{Cause, OffendingIe};
-use oxirush_utils::tables::{Raw as _, Scope, TableFinding};
+use oxirush_utils::tables::{Entry, Raw as _, Scope, TableFinding, each_entry};
 
 pub(crate) use oxirush_utils::fields::Path;
 
@@ -482,11 +482,19 @@ fn spare_bits<'a, S: Scope<'a, P = crate::Gtpv2c>>(
     let mut report = |path: &dyn fmt::Display| {
         found.push(Deviation::new(path, "8.2.1", DeviationKind::SpareBits));
     };
-    for value in oxirush_utils::tables::with_spare(scope) {
-        report(&Path::Row {
-            parent: path,
-            row: value.row.name,
-            nth: value.row.is_list().then_some(value.position),
+    for row in S::TABLE.rows {
+        let mut position = 0;
+        each_entry(scope, row.key, |entry| {
+            if let Entry::Value { header_key, .. } = entry
+                && header_key != row.key
+            {
+                report(&Path::Row {
+                    parent: path,
+                    row: row.name,
+                    nth: row.is_list().then_some(position),
+                });
+            }
+            position += 1;
         });
     }
     let raws = scope.raw();

@@ -571,10 +571,10 @@ macro_rules! named_octets {
                 named_octets!(@text $kind $(($least, $most))? self)
             }
 
-            /// The name of its field.
-            pub(crate) const FIELDS: &'static [&'static str] = &[$field];
+            /// Its tree is text, which stands for no field.
+            pub(crate) const FIELDS: &'static [&'static str] = &[];
             /// The member of its tree when the octets are not a valid text.
-            pub(crate) const MEMBERS: &'static [&'static str] = Self::FIELDS;
+            pub(crate) const MEMBERS: &'static [&'static str] = &[$field];
             /// What its tree takes.
             #[cfg(feature = "tree")]
             pub(crate) const TAKES: &'static oxirush_utils::tree::Takes = &oxirush_utils::tree::Takes::OneOf(&[

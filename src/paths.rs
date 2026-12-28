@@ -27,11 +27,9 @@
 //! `{"octets": "...", "Instance": 0}`. Its name is the one of its type. It is the number if
 //! the type is unknown, or if an IE of another type has this name in the table.
 //!
-//! An IE with spare bits in its header has this form too, with `"Spare"`. A grouped IE has
-//! `"Spare"` beside its IEs instead.
-//!
-//! A value with spare bits is an object, such as `{"value": 5, "Spare": 1}` instead of `5`.
-//! A path can name these members in both cases.
+//! An IE with spare bits in its header is an object with `"Header Spare"` beside its IEs or
+//! its fields. A value with spare bits of its own has `"Spare"`, such as
+//! `{"value": 5, "Spare": 1}` instead of `5`. A path can name these members in both cases.
 //!
 //! The IEs of a tree are in the order of the message. If a message has IEs of one list in
 //! different places, the tree puts them together, and the message changes when you encode
@@ -104,7 +102,7 @@ impl oxirush_utils::tables::TreeProtocol for Gtpv2c {
     // Senders do not all use the order of the tables. A tree keeps the order of the message.
     const WIRE_ORDER: bool = true;
     const SPARE: Option<SpareMember<Self>> = Some(SpareMember {
-        name: "Spare",
+        name: "Header Spare",
         max: 15,
         bits: |(_, octet)| (octet >> 4).into(),
         with: |(ie_type, octet), bits| (ie_type, octet | (bits as u8) << 4),

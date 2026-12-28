@@ -87,9 +87,8 @@ macro_rules! gtpv2c_octets {
                 let secret: &[&str] = &[$(stringify!($secret))?];
                 secret.len() == 1
             };
-            /// The name of its field.
-            pub(crate) const FIELDS: &'static [&'static str] = &[$name];
-            /// Its tree is text.
+            /// Its tree is text, which stands for no field.
+            pub(crate) const FIELDS: &'static [&'static str] = &[];
             pub(crate) const MEMBERS: &'static [&'static str] = &[];
             /// What its tree takes.
             #[cfg(feature = "tree")]
