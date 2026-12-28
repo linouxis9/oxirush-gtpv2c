@@ -65,7 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Choose a decoder
+## Which function to use
 
 | You want | Use |
 |----------|-----|
@@ -357,26 +357,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Check a Forward Relocation Request
-
-The sender F-TEID tells `check()` which conditions it can verify
-(Table 7.3.1-1).
-
-| Source | IEs checked in a Forward Relocation Request |
-| --- | --- |
-| MME on S10, N26 or S3 | EPS PDN Connections, SGW control F-TEID, SGW node name and S1-AP Cause |
-| SGSN on S3 | EPS PDN Connections, SGW control F-TEID and SGW node name |
-| SGSN on S16 with an EPS PDN Connection | SGW control F-TEID and SGW node name |
-| AMF on N26 | SGW control F-TEID with a zero address and S1-AP Cause |
-
-The caller checks the exceptions that depend on the procedure. On S16,
-omitting both SGW fields requires no active PDP context and support for
-SRNS relocation without a PDN connection at both SGSNs. An AMF can omit
-EPS PDN connections during 5G SRVCC. The 5SRHOI flag is optional.
-If only SCEF connections are present, verify that the target can accept
-the transfer. An SGSN supplies the RANAP or BSSGP Cause for its source
-access.
-
 ## Send a security context on N26
 
 During this 5G-to-4G handover, the AMF sends the UE’s security context to the
@@ -501,13 +481,13 @@ command line, where other processes may see the arguments.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute. To report a
 vulnerability, see [SECURITY.md](SECURITY.md).
 
+## License
+
+Copyright 2026 Valentin D'Emmanuele. Licensed under the Apache License,
+Version 2.0: see [LICENSE](LICENSE).
+
 ## Related crates
 
 - [oxirush-utils](https://github.com/linouxis9/oxirush-utils) provides 3GPP identities and JSON trees.
 - [oxirush-gtp-u](https://github.com/linouxis9/oxirush-gtp-u) implements GTP-U tunnels.
 - [oxirush-pfcp](https://github.com/linouxis9/oxirush-pfcp) handles PFCP between control and user plane nodes.
-
-## License
-
-Copyright 2026 Valentin D'Emmanuele. Licensed under the Apache License,
-Version 2.0: see [LICENSE](LICENSE).

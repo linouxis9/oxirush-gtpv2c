@@ -363,6 +363,15 @@ impl<'a> Message<'a> {
     /// - the SGW control and user-plane fields of a Context Response from an AMF;
     /// - the values: spare bits, and reserved and spare values.
     ///
+    /// The F-TEID of the sender says what a Forward Relocation Request must have (Table 7.3.1-1):
+    ///
+    /// | Source | IEs checked |
+    /// |--------|-------------|
+    /// | MME on S10, N26 or S3 | EPS PDN Connections, SGW control F-TEID, SGW node name, S1-AP Cause |
+    /// | SGSN on S3 | EPS PDN Connections, SGW control F-TEID, SGW node name |
+    /// | SGSN on S16 with an EPS PDN Connection | SGW control F-TEID, SGW node name |
+    /// | AMF on N26 | SGW control F-TEID with a zero address, S1-AP Cause |
+    ///
     /// It does not check:
     ///
     /// - most conditions of the conditional IEs, such as the interface or the procedure;
