@@ -48,8 +48,7 @@
 //! | Decode a message | [`Message::decode`], or [`Message::decode_owned`] to keep it |
 //! | Read its IEs | `message.as_create_session_request()?.imsi()?`, and the same for every message and IE |
 //! | Build a message | [`CreateSessionRequest::new`] and `with_` methods, then [`Message::tunnel`] or [`Message::path`] |
-//! | Track a request, its reply and its retries | [`peer::Peer`] |
-//! | Probe a path and compare restart counters | [`peer::EchoPath`] |
+//! | Run a GTPv2-C node with your own sockets and timers | [`node`], with the feature `node` |
 //! | Find what is wrong with a message | [`Message::check`] |
 //! | Edit a message as JSON | [`Message::to_tree`], [`paths::set`], [`Message::from_tree`] |
 //! | Read the IEs without decoding | [`framing`] |
@@ -76,7 +75,10 @@
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
-#![cfg_attr(not(feature = "tree"), allow(rustdoc::broken_intra_doc_links))]
+#![cfg_attr(
+    not(all(feature = "tree", feature = "node")),
+    allow(rustdoc::broken_intra_doc_links)
+)]
 
 extern crate alloc;
 #[cfg(test)]
@@ -91,10 +93,12 @@ mod ie;
 mod macros;
 mod message;
 mod mm_context;
+#[cfg(feature = "node")]
+#[cfg_attr(docsrs, doc(cfg(feature = "node")))]
+pub mod node;
 #[cfg(feature = "tree")]
 #[cfg_attr(docsrs, doc(cfg(feature = "tree")))]
 pub mod paths;
-pub mod peer;
 mod registry;
 pub mod table;
 mod tft;
@@ -139,7 +143,7 @@ pub use oxirush_utils::identity;
 pub use oxirush_utils::tree;
 
 /// The examples of the README, as documentation tests.
-#[cfg(all(doctest, feature = "tree"))]
+#[cfg(all(doctest, feature = "tree", feature = "node"))]
 #[doc = include_str!("../README.md")]
 struct Readme;
 

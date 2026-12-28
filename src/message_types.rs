@@ -3,6 +3,23 @@ pub fn is_initial(message_type: u8) -> bool {
     matches!(message_type, 1 | 32 | 34 | 36 | 38 | 40 | 64 | 66 | 68 | 70 | 71 | 72 | 73 | 95 | 97 | 99 | 101 | 103 | 128 | 130 | 133 | 135 | 137 | 139 | 141 | 149 | 151 | 152 | 153 | 155 | 157 | 158 | 160 | 162 | 164 | 166 | 168 | 170 | 176 | 179 | 200 | 211 | 231 | 233 | 235)
 }
 
+/// Whether a message of this type has a reply, whose type is the next number (§4.2.5).
+pub(crate) fn has_reply(message_type: u8) -> bool {
+    matches!(message_type, 1 | 32 | 34 | 36 | 38 | 40 | 64 | 66 | 68 | 95 | 97 | 99 | 101 | 103 | 128 | 130 | 131 | 133 | 135 | 137 | 139 | 149 | 153 | 155 | 158 | 160 | 162 | 164 | 166 | 168 | 170 | 176 | 179 | 200 | 211 | 231 | 233 | 235)
+}
+
+/// Whether the type is a command, whose sequence number has its first bit set (§7.6).
+#[cfg(feature = "node")]
+pub(crate) fn is_command(message_type: u8) -> bool {
+    matches!(message_type, 64 | 66 | 68)
+}
+
+/// Whether a request of this type can be the reply to a command (§4.2.5).
+#[cfg(feature = "node")]
+pub(crate) fn follows_command(message_type: u8) -> bool {
+    matches!(message_type, 95 | 97 | 99)
+}
+
 impl Body<'_> {
     /// Returns the Cause of the message, if it has one.
     pub fn cause(&self) -> Option<CauseValue> {
@@ -95,45 +112,64 @@ impl Body<'_> {
     }
 }
 
+#[cfg(feature = "node")]
+impl Body<'_> {
+    /// The F-TEID that the sender gives for itself, in a message that can have a Recovery.
+    pub(crate) fn sender(&self) -> Option<&crate::FTeid> {
+        match self {
+            Self::CreateSessionRequest(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::CreateSessionResponse(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::ModifyBearerRequest(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::CreateIndirectDataForwardingTunnelRequest(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::CreateIndirectDataForwardingTunnelResponse(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::ModifyAccessBearersRequest(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::ForwardRelocationRequest(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::MbmsSessionStartRequest(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            Self::MbmsSessionStartResponse(body) => body.sender_f_teid_for_control_plane.as_ref(),
+            _ => None,
+        }
+    }
+}
+
 rejections! {
-    CreateSessionResponse;
-    CreateBearerResponse;
-    BearerResourceFailureIndication;
-    ModifyBearerResponse;
-    DeleteSessionResponse;
-    DeleteBearerResponse;
-    DownlinkDataNotificationAcknowledge;
-    DeleteIndirectDataForwardingTunnelResponse;
-    ModifyBearerFailureIndication;
-    UpdateBearerResponse;
-    DeleteBearerFailureIndication;
-    CreateIndirectDataForwardingTunnelResponse;
-    ReleaseAccessBearersResponse;
-    ModifyAccessBearersResponse;
-    RemoteUeReportAcknowledge;
-    ForwardRelocationResponse;
-    ForwardRelocationCompleteAcknowledge;
-    ContextResponse;
-    ContextAcknowledge;
-    IdentificationResponse;
-    ForwardAccessContextAcknowledge;
-    DetachAcknowledge;
-    ChangeNotificationResponse;
-    RelocationCancelResponse;
+    33 CreateSessionResponse;
+    96 CreateBearerResponse;
+    69 BearerResourceFailureIndication;
+    35 ModifyBearerResponse;
+    37 DeleteSessionResponse;
+    100 DeleteBearerResponse;
+    177 DownlinkDataNotificationAcknowledge;
+    169 DeleteIndirectDataForwardingTunnelResponse;
+    65 ModifyBearerFailureIndication;
+    98 UpdateBearerResponse;
+    67 DeleteBearerFailureIndication;
+    167 CreateIndirectDataForwardingTunnelResponse;
+    171 ReleaseAccessBearersResponse;
+    212 ModifyAccessBearersResponse;
+    41 RemoteUeReportAcknowledge;
+    134 ForwardRelocationResponse;
+    136 ForwardRelocationCompleteAcknowledge;
+    131 ContextResponse;
+    132 ContextAcknowledge;
+    129 IdentificationResponse;
+    138 ForwardAccessContextAcknowledge;
+    150 DetachAcknowledge;
+    39 ChangeNotificationResponse;
+    140 RelocationCancelResponse;
     /// Add the IMSI of the request (§6.1.1).
-    UeRegistrationQueryResponse;
-    SuspendAcknowledge;
-    ResumeAcknowledge;
-    AlertMmeAcknowledge;
-    UeActivityAcknowledge;
-    CreateForwardingTunnelResponse;
-    DeletePdnConnectionSetResponse;
-    UpdatePdnConnectionSetResponse;
-    PgwRestartNotificationAcknowledge;
-    PgwDownlinkTriggeringAcknowledge;
-    MbmsSessionStartResponse;
-    MbmsSessionUpdateResponse;
-    MbmsSessionStopResponse;
+    159 UeRegistrationQueryResponse;
+    163 SuspendAcknowledge;
+    165 ResumeAcknowledge;
+    154 AlertMmeAcknowledge;
+    156 UeActivityAcknowledge;
+    161 CreateForwardingTunnelResponse;
+    102 DeletePdnConnectionSetResponse;
+    201 UpdatePdnConnectionSetResponse;
+    180 PgwRestartNotificationAcknowledge;
+    104 PgwDownlinkTriggeringAcknowledge;
+    232 MbmsSessionStartResponse;
+    234 MbmsSessionUpdateResponse;
+    236 MbmsSessionStopResponse;
 }
 
 gtpv2c_messages! {

@@ -360,10 +360,26 @@ for number, info in types.items():
         out.append(f'    {number} "{info["name"]}" {info["form"]}{fixed} "{info["clause"]}" => {lifetime(info["rust"])};')
 open(f'{crate}/src/ie_types.rs', 'w').write('\n'.join([*out, '}']) + '\n')
 open(f'{crate}/src/registry_tables.rs', 'w').write('\n'.join(blocks) + '\n')
-initial = sorted(int(n) for n, name, first, *_ in tsv('message-types.tsv') if first.strip() == 'X' and n.isdigit())
-listed = ['/// Returns whether the type is an initial message (Table 6.1-1).',
-          'pub fn is_initial(message_type: u8) -> bool {',
-          '    matches!(message_type, ' + ' | '.join(map(str, initial)) + ')', '}', '']
+kinds = [(int(n), name, first.strip() == 'X', then.strip() == 'X')
+         for n, name, first, then, *_ in tsv('message-types.tsv') if n.isdigit()]
+initial = sorted(n for n, _, first, _ in kinds if first)
+only_triggered = {n for n, _, first, then in kinds if then and not first}
+# §4.2.5: the reply to an initial message has the next number, and a Context Response is the
+# one triggered message with a reply
+replied = sorted([n for n in initial if n + 1 in only_triggered] + [131])
+assert {131, 132} <= only_triggered
+listed = []
+for signature, matching, doc in [
+    ('pub fn is_initial', initial, 'Returns whether the type is an initial message (Table 6.1-1).'),
+    ('pub(crate) fn has_reply', replied,
+     'Whether a message of this type has a reply, whose type is the next number (§4.2.5).'),
+    ('#[cfg(feature = "node")]\npub(crate) fn is_command', sorted(n for n, name, *_ in kinds if 'Command' in name),
+     'Whether the type is a command, whose sequence number has its first bit set (§7.6).'),
+    ('#[cfg(feature = "node")]\npub(crate) fn follows_command', sorted(n for n, _, first, then in kinds if first and then),
+     'Whether a request of this type can be the reply to a command (§4.2.5).'),
+]:
+    listed += [f'/// {doc}', f'{signature}(message_type: u8) -> bool {{',
+               '    matches!(message_type, ' + ' | '.join(map(str, matching)) + ')', '}', '']
 with_cause = []
 for number in order:
     table = tables[number]
@@ -388,6 +404,16 @@ listed += ["impl Body<'_> {", '    /// Returns the Restart Counter of the messag
            '    pub fn recovery(&self) -> Option<u8> {', '        let recovery = match self {']
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_recovery]
 listed += ['            _ => return None,', '        };', '        recovery.as_ref().map(|recovery| recovery.value)', '    }', '}', '']
+# The F-TEID of the sender, which says whose counter a Recovery has (TS 23.007 §18)
+listed += ['#[cfg(feature = "node")]', "impl Body<'_> {",
+           '    /// The F-TEID that the sender gives for itself, in a message that can have a Recovery.',
+           '    pub(crate) fn sender(&self) -> Option<&crate::FTeid> {', '        match self {']
+for number in order:
+    if rust_names[number] in dict(with_recovery):
+        for row in tables[number]['rows']:
+            if row['type'] == 87 and row['name'].startswith('Sender') and row['instance'] == '0':
+                listed.append(f'            Self::{rust_names[number]}(body) => body.{snake(row["name"])}.as_ref(),')
+listed += ['            _ => None,', '        }', '    }', '}', '']
 codes = {rust_names[n]: message_of(tables[n])[1] for n in order if not tables[n]['prelude'].isdigit() and message_of(tables[n])[1] is not None}
 # Those of a response or another triggered message: an initial message is answered
 listed += ['rejections! {']
@@ -397,7 +423,7 @@ for ty, field in with_cause:
     assert field == 'cause'
     if ty == 'UeRegistrationQueryResponse':
         listed.append('    /// Add the IMSI of the request (§6.1.1).')
-    listed.append(f'    {ty};')
+    listed.append(f'    {codes[ty]} {ty};')
 listed += ['}', '']
 listed += ['gtpv2c_messages! {'] + [f'    {code} {name} [],' for code, name in sorted(messages)] + ['}']
 open(f'{crate}/src/message_types.rs', 'w').write('\n'.join(listed) + '\n')

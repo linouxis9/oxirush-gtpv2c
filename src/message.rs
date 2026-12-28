@@ -29,7 +29,7 @@ use oxirush_utils::fields::{Borrowing, Copying, MakeOctets};
 
 /// The responses that a Cause alone can answer with.
 macro_rules! rejections {
-    ($($(#[$more:meta])* $response:ident;)*) => {$(
+    ($($(#[$more:meta])* $number:literal $response:ident;)*) => {$(
         impl $response<'_> {
             /// Creates a response that rejects the request. It has only the Cause.
             $(#[$more])*
@@ -37,7 +37,18 @@ macro_rules! rejections {
                 Self { cause: Some(cause.into()), ..Self::default() }
             }
         }
-    )*};
+    )*
+        #[cfg(feature = "node")]
+        impl Body<'static> {
+            /// The response of type `message_type` that has only the Cause.
+            pub(crate) fn rejected(message_type: u8, cause: crate::Cause) -> Option<Self> {
+                Some(match message_type {
+                    $($number => $response::rejected(cause).into(),)*
+                    _ => return None,
+                })
+            }
+        }
+    };
 }
 
 include!("message_types.rs");
@@ -146,6 +157,13 @@ impl Message<'static> {
     /// ```
     pub fn decode_owned(octets: &[u8]) -> Result<Self, Error> {
         Self::decode_with::<Copying>(octets, None)
+    }
+
+    /// Decodes the request that follows a response of type `carrier` in a datagram, or any
+    /// other message with `None`.
+    #[cfg(feature = "node")]
+    pub(crate) fn decode_after(octets: &[u8], carrier: Option<u8>) -> Result<Self, Error> {
+        Self::decode_with::<Copying>(octets, carrier)
     }
 }
 
@@ -465,10 +483,8 @@ impl<'a> Message<'a> {
 
 /// Whether the receiver answers a wrong message of this type with a Cause.
 pub(crate) fn answered(message_type: u8) -> bool {
-    // An Echo Response has no Cause (§7.1.2). The other messages have no answer
-    // (Table 6.1-1).
-    const WITHOUT_CAUSE: [u8; 9] = [1, 70, 71, 72, 73, 141, 151, 152, 157];
-    is_initial(message_type) && !WITHOUT_CAUSE.contains(&message_type)
+    // An Echo Response has no Cause (§7.1.2)
+    message_type != 1 && is_initial(message_type) && has_reply(message_type)
 }
 
 /// The only request that can follow this response (§5.5.1).
@@ -485,7 +501,7 @@ fn has_p_flag(octets: &[u8]) -> bool {
 }
 
 /// Splits at the first message boundary if the P flag announces another message.
-fn split_message(octets: &[u8]) -> Option<(&[u8], &[u8])> {
+pub(crate) fn split_message(octets: &[u8]) -> Option<(&[u8], &[u8])> {
     if !has_p_flag(octets) {
         return None;
     }

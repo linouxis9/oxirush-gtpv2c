@@ -42,7 +42,7 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --target ${{ matrix.target }}
-      - run: cargo build --target ${{ matrix.target }} --features tree
+      - run: cargo build --target ${{ matrix.target }} --features tree,node
 
   msrv:
     name: MSRV (1.88)

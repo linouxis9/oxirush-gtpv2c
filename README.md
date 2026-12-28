@@ -8,6 +8,8 @@ Encode, decode and check GTPv2-C messages in Rust (3GPP TS 29.274 V19.6.0).
   encodes back to the same octets.
 - A check that says what is wrong with a message, and how to answer it.
 - Messages as JSON trees, which you can edit by path.
+- A node that sends requests again, recognizes duplicates and detects restarts,
+  on your own socket.
 - `no_std` with `alloc`, and no `unsafe` code.
 
 GTPv2-C is the control protocol of a 4G core. The MME, the SGW and the PGW use
@@ -21,12 +23,13 @@ Until the first crates.io release, add the Git dependency to `Cargo.toml`.
 
 ```toml
 [dependencies]
-oxirush-gtpv2c = { git = "https://github.com/linouxis9/oxirush-gtpv2c", features = ["tree"] }
+oxirush-gtpv2c = { git = "https://github.com/linouxis9/oxirush-gtpv2c", features = ["node", "tree"] }
 hex = "0.4" # for the examples on this page
 ```
 
 | Feature | Adds |
 |---------|------|
+| `node` | The module `node`: requests and responses, with their retransmissions |
 | `tree` | Messages as JSON trees, and paths to read and edit them |
 
 No feature is enabled by default. The minimum supported Rust version is 1.88.
@@ -71,6 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | To keep some of the messages | `Message::decode`, then `into_owned()` for those |
 | To read a datagram that can have several messages | `Message::decode_datagram` |
 | To find one IE without decoding the others | The module `framing` |
+| To exchange requests and responses over UDP | `node::Node` |
 
 A message with an unknown or wrong IE still decodes. The IE is kept as octets,
 and `check()` reports it. Decoding fails if the lengths do not fit the octets.
@@ -268,172 +272,65 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Track a session transaction and check the path
+## Exchange requests over UDP
 
-Use one `peer::Peer` for each local address and port. The MME chooses its
-sequence number and the SGW's TEID. The application supplies the IEs, sends
-the returned datagrams and provides a monotonic clock. The peer matches
-responses, remembers replies to duplicate requests and tracks retries (§7.6).
+A `Node` does the reliable delivery of clause 7.6, but no I/O. You give it the
+datagrams that arrive and the current time. It gives you datagrams to send,
+events, and the time at which to call it again. This needs the feature `node`.
+
+| The node does | You do |
+|---------------|--------|
+| Assigns sequence numbers, and sends a request again if no response comes | Send and receive the datagrams |
+| Answers a repeated request with the first answer | Answer each `Event::Request` with `respond()` |
+| Answers Echo Requests, and rejects requests that do not decode | Check a message with `check()` |
+| Reports a peer that restarted | Track the sessions and their TEIDs |
 
 ```rust
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use oxirush_gtpv2c::{peer::{Config, Event, Peer, RecoveryStatus, Timeout}, *};
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let config = Config {
-        t3_response: Duration::from_secs(2),
-        n3_requests: 2,
-        remember_for: Duration::from_secs(10),
-        max_outstanding: 16,
-        max_incoming: 16,
-    };
-    let a: SocketAddr = "192.0.2.1:35001".parse()?;
-    let b: SocketAddr = "192.0.2.2:2123".parse()?;
-    let mut mme = Peer::new(a, config)?;
-    let mut sgw = Peer::new(b, config)?;
-
-    // The local TEID is 11, the SGW's is 22 and bearer 5 is the default.
-    let delete = DeleteSessionRequest::default()
-        .with_linked_eps_bearer_id(5)
-        .with_indication_flags(Indication { oi: true, ..Default::default() });
-    let request = Message::tunnel(22, 7, delete);
-    let first = mme.request(Duration::ZERO, b.ip(), 11, &request)?;
-    let sent = first.octets.to_vec();
-
-    // Suppose the first datagram never arrives.
-    let now = mme.next_timeout().unwrap();
-    let Some(Timeout::Retry(tx)) = mme.poll_timeout(now) else { panic!("expected retry") };
-    assert_eq!(tx.octets, sent);
-    let Event::Request { id, message } = sgw.receive(now, tx.source, tx.octets)?
-        else { panic!("expected request") };
-    assert!(message?.check().is_empty());
-
-    // The SGW decides the outcome. Here the tunnel is unknown (§5.5.2).
-    let rejection = DeleteSessionResponse::new(CauseValue::ContextNotFound);
-    let reply = Message::tunnel(0, id.sequence(), rejection);
-    let tx = sgw.reply(now, id, &reply)?;
-    let Event::Reply { message, deviations } = mme.receive(now, tx.source, tx.octets)?
-        else { panic!("expected reply") };
-    assert!(deviations.is_empty());
-    assert_eq!(message.cause(), Some(CauseValue::ContextNotFound));
-    assert_eq!(mme.next_timeout(), None);
-
-    // Probe the SGW later. Each side supplies its own restart counter.
-    let now = now + Duration::from_secs(60);
-    let mut path = mme.echo_path(b.ip())?;
-    let request = Message::path(8, EchoRequest::new(4));
-    let tx = mme.echo(now, &mut path, &request)?;
-    let Event::Request { id, message } = sgw.receive(now, tx.source, tx.octets)?
-        else { panic!("expected Echo Request") };
-    assert_eq!(message?.recovery(), Some(4));
-
-    let response = Message::path(id.sequence(), EchoResponse::new(9));
-    let tx = sgw.reply(now, id, &response)?;
-    let Event::Reply { message, deviations } = mme.receive(now, tx.source, tx.octets)?
-        else { panic!("expected Echo Response") };
-    assert!(deviations.is_empty());
-    assert_eq!(path.observe(tx.source.ip(), &message), Some(RecoveryStatus::First));
-    assert_eq!(path.recovery(), Some(9));
-    Ok(())
-}
-```
-
-Check the deviations before acting on a response. A matching reply that
-fails to decode or has the wrong TEID ends the transaction with
-`Event::Failed`. A duplicate request gets `Event::Duplicate` while the
-application prepares the response and `Event::Replay` after it answers.
-Keep the same time origin and poll until `poll_timeout` returns `None`.
-
-Keep one `EchoPath` per peer IP. Space new Echo Requests at least 60 seconds
-apart on each path. Pass each T3 expiry to `path.observe_timeout` once,
-including retries. A retry sends the same bytes and can occur sooner.
-Check `path.is_down()` after each expiry (TS 23.007 §20).
-
-Answer an Echo Request even if it lacks Recovery (§7.1.2). When a matched
-Echo Response lacks Recovery, `deviations` reports the missing IE.
-`path.observe` still resets the failure count and leaves the stored counter
-alone. The application stores its own restart counter across restarts and
-decides how to handle changes to the peer's counter (TS 23.007 §18).
-
-## Receive messages
-
-GTPv2-C uses UDP port 2123. This SGW example handles one Echo Request or
-Create Session Request per datagram on temporary local ports.
-Call `into_owned()` to keep a message when you reuse the receive buffer.
-
-```rust
-use std::net::UdpSocket;
-
+use oxirush_gtpv2c::node::{Event, Node, NodeConfig};
 use oxirush_gtpv2c::*;
 
-/// The answer of an SGW to a datagram, or `None` if there is none.
-fn answer(datagram: &[u8]) -> Option<OwnedMessage> {
-    // Check the version before interpreting any other header fields (§7.7.2).
-    match datagram.first()? >> 5 {
-        0 | 1 => return None,
-        2 => {}
-        _ => return Some(Message::path(0, VersionNotSupportedIndication::default())),
-    }
-    let (header, kind, _) = Header::decode(datagram)?;
-    let sequence = header.sequence;
-    match kind {
-        // An Echo Response is due even if an IE is malformed (§7.1.2).
-        1 => return Some(Message::path(sequence, EchoResponse::new(9))),
-        32 => {} // Create Session Request
-        _ => return None,
-    }
-    let message = match Message::decode(datagram) {
-        Ok(message) => message,
-        Err(error) => {
-            let rejection = CreateSessionResponse::rejected(error.answer()?);
-            return Some(Message::tunnel(0, sequence, rejection));
-        }
-    };
-    let request = message.as_create_session_request().ok()?;
-    let mme = request.sender_f_teid_for_control_plane().map_or(0, |mme| mme.teid);
-    // Reject a wrong request with its Cause, and any other because this SGW has no resources
-    let wrong = message.check().iter().find_map(Deviation::answer);
-    let cause = wrong.unwrap_or(CauseValue::NoResourcesAvailable.into());
-    Some(Message::tunnel(mme, sequence, CreateSessionResponse::rejected(cause)))
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // A lower version can resemble a v2 Echo. An unsupported higher version gets a reply.
-    assert!(answer(&[0x22, 1, 0, 4, 0, 0, 0, 0]).is_none());
-    let higher = answer(&[0x60, 1, 0, 4, 0, 0, 0, 0]).unwrap();
-    assert!(matches!(higher.body, Body::VersionNotSupportedIndication(_)));
+    let mme_address: SocketAddr = "192.0.2.1:2123".parse()?;
+    let sgw_address: SocketAddr = "192.0.2.2:2123".parse()?;
+    // Each node has the restart counter that it sends in its Echo Responses
+    let mut mme = Node::new(NodeConfig::new(4));
+    let mut sgw = Node::new(NodeConfig::new(9));
 
-    // The Recovery IE declares a missing octet. The Echo header is complete.
-    let short = [0x40, 1, 0, 8, 0, 0, 7, 0, 3, 0, 1, 0];
-    assert!(answer(&short[..7]).is_none());
-    assert_eq!(answer(&short), Some(Message::path(7, EchoResponse::new(9))));
+    // The MME releases a session. The TEID of the SGW is 22. The node writes the
+    // sequence number in place of the 0
+    let release = DeleteSessionRequest::default().with_linked_eps_bearer_id(5);
+    let id = mme.request(Duration::ZERO, sgw_address, Message::tunnel(22, 0, release))?;
+    let lost = mme.poll_transmit().ok_or("nothing to send")?;
 
-    // An MME sends an Echo Request, a datagram that is no message, and a request without IEs
-    let sgw = UdpSocket::bind("127.0.0.1:0")?;
-    let mme = UdpSocket::bind("127.0.0.1:0")?;
-    let echo = Message::path(1, EchoRequest::new(5)).encode()?;
-    let request = Message::tunnel(0, 2, CreateSessionRequest::default()).encode()?;
-    for datagram in [&echo[..], b"GTP", &request] {
-        mme.send_to(datagram, sgw.local_addr()?)?;
-    }
+    // The datagram gets lost. After 3 s the node sends it again
+    let now = mme.poll_timeout().ok_or("no timer")?;
+    assert_eq!(now, Duration::from_secs(3));
+    mme.handle_timeout(now);
+    let datagram = mme.poll_transmit().ok_or("nothing to send")?;
+    assert_eq!(datagram, lost);
 
-    // The SGW answers the two messages, and ignores the other datagram
-    let mut buffer = vec![0; 65_535];
-    for _ in 0..3 {
-        let (length, peer) = sgw.recv_from(&mut buffer)?;
-        if let Some(message) = answer(&buffer[..length]) {
-            sgw.send_to(&message.encode()?, peer)?;
-        }
-    }
-    let (length, _) = mme.recv_from(&mut buffer)?;
-    assert_eq!(Message::decode(&buffer[..length])?.to_string(), "Echo Response (sequence 1)");
-    let (length, _) = mme.recv_from(&mut buffer)?;
-    assert_eq!(Message::decode(&buffer[..length])?.cause(), Some(CauseValue::MandatoryIeMissing));
+    // The SGW receives it, and has no such session. The answer has TEID 0 (§5.5.2)
+    sgw.handle_datagram(now, mme_address, &datagram.octets);
+    let Some(Event::Request { request, message }) = sgw.poll_event() else { unreachable!() };
+    assert_eq!(message.to_string(), "Delete Session Request (TEID 0x16, sequence 1)");
+    let unknown = DeleteSessionResponse::rejected(CauseValue::ContextNotFound);
+    sgw.respond(now, &request, Message::tunnel(0, 0, unknown))?;
+
+    // The MME receives the response of its request
+    let answer = sgw.poll_transmit().ok_or("no answer")?;
+    mme.handle_datagram(now, sgw_address, &answer.octets);
+    let Some(Event::Response { request, message, .. }) = mme.poll_event() else { unreachable!() };
+    assert_eq!((request, message.cause()), (id, Some(CauseValue::ContextNotFound)));
+    assert_eq!(mme.poll_timeout(), None);
     Ok(())
 }
 ```
+
+The documentation of the module `node` has a loop with a UDP socket. It also
+says how to send commands, Context Acknowledges and piggybacked requests.
 
 ## Edit a message as JSON
 
@@ -560,9 +457,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Limits
 
-- The transaction table covers single Echo, Create Session, Modify Bearer
-  and Delete Session exchanges. You handle sockets, session state, commands,
-  piggybacked messages and version negotiation.
+- A `Node` has no sockets and no sessions. It does not send Echo Requests by
+  itself, and does not answer a request that another SGSN or MME forwarded
+  (§4.2.2.2).
 - The F-Container and other IEs remain opaque octets.
 - An extended IE keeps type 254. Its value starts with the two extension
   octets (§8.2.1A). `RawIe` cannot encode a type above 255 directly.

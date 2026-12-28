@@ -31,6 +31,8 @@ include = [
 [features]
 # The tree of a message, its paths and its edits, on the engine of oxirush-utils.
 tree = ["oxirush-utils/tree"]
+# A node without I/O: retransmissions, duplicates and restarts.
+node = []
 # Field layout metadata for specification tests.
 spec = []
 
@@ -52,6 +54,10 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)', 'cfg(feature, va
 [[test]]
 name = "n26"
 required-features = ["tree"]
+
+[[test]]
+name = "node"
+required-features = ["node"]
 
 [[test]]
 name = "wireshark"
