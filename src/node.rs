@@ -47,7 +47,10 @@
 //!             }
 //!         }
 //!         while let Some(datagram) = node.poll_transmit() {
-//!             socket.send_to(&datagram.octets, datagram.to)?;
+//!             // One peer that cannot be reached does not end the loop
+//!             if let Err(error) = socket.send_to(&datagram.octets, datagram.to) {
+//!                 eprintln!("nothing sent to {}: {error}", datagram.to);
+//!             }
 //!         }
 //!         // Wait for a datagram, or until the next timer. A socket refuses a wait of 0
 //!         let wait = node.poll_timeout().map(|at| at.saturating_sub(clock.elapsed()));

@@ -112,7 +112,8 @@ pub struct Queues {
     /// A decoded request can take much more memory than its datagram. A request that does not
     /// fit is dropped, unless the queue is empty.
     pub incoming_octets: usize,
-    /// Events that wait for [`Endpoint::event`]. Default: 1,024.
+    /// Events that wait for [`Endpoint::event`]. Default: 1,024. An [`Event::Violation`] can
+    /// hold a datagram of 64 KiB.
     pub events: usize,
 }
 
@@ -294,7 +295,8 @@ impl Incoming {
     /// # Errors
     ///
     /// Those of [`respond`](Self::respond). [`NodeError::WrongPiggyback`] says that `next` cannot
-    /// follow this response.
+    /// follow this response. After [`EndpointError::Send`], the peer gets both messages when it
+    /// sends its request again, but its response to `next` is an [`Event::Violation`].
     pub async fn respond_with_request(
         self,
         response: Message<'_>,
@@ -752,6 +754,10 @@ impl Task {
                 reply,
             } => {
                 let sent = self.node.send_answer(now, &request, answer);
+                if sent.is_err() {
+                    // The caller has no `Incoming` any more to try again with
+                    self.node.forget(&request);
+                }
                 self.sent(sent, reply, None).await;
             }
             Command::On(on) => on(&mut self.node, now),
