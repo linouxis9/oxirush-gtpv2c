@@ -656,16 +656,14 @@ impl<'a> Codec<'a> for MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'a> 
                 },
             });
         }
-        let later = &mut value.later;
-        later.voice_domain_preference = r.later(Reader::lv8::<M>)?;
-        later.ue_radio_capability_for_paging = r.later(Reader::lv16::<M>)?;
-        later.extended_access_restriction = r.later(Reader::lv8::<M>)?;
-        later.ue_additional_security_capability = r.later(Reader::lv8::<M>)?;
-        later.ue_nr_security_capability = r.later(Reader::lv8::<M>)?;
-        later.apn_rate_control_statuses = r.later(Reader::lv16::<M>)?;
-        later.core_network_restrictions = r.later(Reader::lv8::<M>)?;
-        later.ue_radio_capability_id = r.later(Reader::lv8::<M>)?;
-        later.octet_a = r.later(Reader::octet)?;
+        for (octets, wide, _) in value.later.fields_mut() {
+            *octets = r.later(if wide {
+                Reader::lv16::<M>
+            } else {
+                Reader::lv8::<M>
+            })?;
+        }
+        value.later.octet_a = r.later(Reader::octet)?;
         value.extra = M::octets(r.0);
         Some(value)
     }
@@ -794,54 +792,38 @@ impl MmContextEpsSecurityContextQuadrupletsAndQuintuplets<'_> {
     }
 }
 
-impl<'a> MmContextLaterFields<'a> {
+/// Lists the fields of an [`MmContextLaterFields`] that are octets, in the order of the wire:
+/// the field, whether its length has two octets, and its name.
+macro_rules! later_fields {
+    ($($field:ident $wide:literal $name:literal;)*) => {
+        impl<'a> MmContextLaterFields<'a> {
+            fn fields(&self) -> [(&Option<Octets<'a>>, bool, &'static str); 8] {
+                [$((&self.$field, $wide, $name)),*]
+            }
+
+            fn fields_mut(&mut self) -> [(&mut Option<Octets<'a>>, bool, &'static str); 8] {
+                [$((&mut self.$field, $wide, $name)),*]
+            }
+        }
+    };
+}
+
+later_fields! {
+    voice_domain_preference false "Voice Domain Preference and UE's Usage Setting";
+    ue_radio_capability_for_paging true "UE Radio Capability for Paging information";
+    extended_access_restriction false "Extended Access Restriction Data";
+    ue_additional_security_capability false "UE additional security capability";
+    ue_nr_security_capability false "UE NR security capability";
+    apn_rate_control_statuses true "APN Rate Control Statuses";
+    core_network_restrictions false "Core Network Restrictions";
+    ue_radio_capability_id false "UE Radio Capability ID";
+}
+
+impl MmContextLaterFields<'_> {
     /// Writes the fields in order. A missing field before the last one is written with a
     /// length of 0 (§8.38).
     fn write(&self, write: &mut impl FnMut(&[u8])) -> Result<(), Error> {
-        const NARROW: bool = false;
-        const WIDE: bool = true;
-        let fields = [
-            (
-                &self.voice_domain_preference,
-                NARROW,
-                "Voice Domain Preference and UE's Usage Setting",
-            ),
-            (
-                &self.ue_radio_capability_for_paging,
-                WIDE,
-                "UE Radio Capability for Paging information",
-            ),
-            (
-                &self.extended_access_restriction,
-                NARROW,
-                "Extended Access Restriction Data",
-            ),
-            (
-                &self.ue_additional_security_capability,
-                NARROW,
-                "UE additional security capability",
-            ),
-            (
-                &self.ue_nr_security_capability,
-                NARROW,
-                "UE NR security capability",
-            ),
-            (
-                &self.apn_rate_control_statuses,
-                WIDE,
-                "APN Rate Control Statuses",
-            ),
-            (
-                &self.core_network_restrictions,
-                NARROW,
-                "Core Network Restrictions",
-            ),
-            (
-                &self.ue_radio_capability_id,
-                NARROW,
-                "UE Radio Capability ID",
-            ),
-        ];
+        let fields = self.fields();
         let written = match self.octet_a {
             Some(_) => fields.len(),
             None => fields
@@ -852,9 +834,9 @@ impl<'a> MmContextLaterFields<'a> {
         let empty = Octets::default();
         for (octets, wide, name) in &fields[..written] {
             let octets = octets.as_ref().unwrap_or(&empty);
-            match *wide {
-                WIDE => lv16(name, octets, write)?,
-                NARROW => lv8(name, octets, write)?,
+            match wide {
+                true => lv16(name, octets, write)?,
+                false => lv8(name, octets, write)?,
             }
         }
         if let Some(octet) = self.octet_a {
@@ -1008,33 +990,10 @@ mod tree_form {
                 e.put_optional("old NH", old.nh.map(|nh| tree::octets(&nh.0)));
                 m.put("Old EPS Security Context", e.finish());
             }
-            let l = &self.later;
-            let later = [
-                (
-                    "Voice Domain Preference and UE's Usage Setting",
-                    &l.voice_domain_preference,
-                ),
-                (
-                    "UE Radio Capability for Paging information",
-                    &l.ue_radio_capability_for_paging,
-                ),
-                (
-                    "Extended Access Restriction Data",
-                    &l.extended_access_restriction,
-                ),
-                (
-                    "UE additional security capability",
-                    &l.ue_additional_security_capability,
-                ),
-                ("UE NR security capability", &l.ue_nr_security_capability),
-                ("APN Rate Control Statuses", &l.apn_rate_control_statuses),
-                ("Core Network Restrictions", &l.core_network_restrictions),
-                ("UE Radio Capability ID", &l.ue_radio_capability_id),
-            ];
-            for (name, octets) in later {
+            for (octets, _, name) in self.later.fields() {
                 m.put_optional(name, octets.as_ref().map(|octets| tree::octets(octets)));
             }
-            m.put_optional("Octet a", l.octet_a.map(|octet| n(octet.into())));
+            m.put_optional("Octet a", self.later.octet_a.map(|octet| n(octet.into())));
             if !self.extra.is_empty() {
                 m.put("unknown octets", tree::octets(&self.extra));
             }
@@ -1163,20 +1122,9 @@ mod tree_form {
                         nh: r.optional(&o, "old NH", |v, r| r.octet_array(v))?.map(Key),
                     })
                 })?;
-            let mut later = |name| reading.optional(&read, name, octets);
-            ctx.later = MmContextLaterFields {
-                voice_domain_preference: later("Voice Domain Preference and UE's Usage Setting")?,
-                ue_radio_capability_for_paging: later(
-                    "UE Radio Capability for Paging information",
-                )?,
-                extended_access_restriction: later("Extended Access Restriction Data")?,
-                ue_additional_security_capability: later("UE additional security capability")?,
-                ue_nr_security_capability: later("UE NR security capability")?,
-                apn_rate_control_statuses: later("APN Rate Control Statuses")?,
-                core_network_restrictions: later("Core Network Restrictions")?,
-                ue_radio_capability_id: later("UE Radio Capability ID")?,
-                octet_a: None,
-            };
+            for (field, _, name) in ctx.later.fields_mut() {
+                *field = reading.optional(&read, name, octets)?;
+            }
             ctx.later.octet_a = reading
                 .optional(&read, "Octet a", |v, r| n(r, v, 255))?
                 .map(|octet| octet as u8);
