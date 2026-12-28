@@ -33,10 +33,13 @@ include = [
 tree = ["oxirush-utils/tree"]
 # A node without I/O: retransmissions, duplicates and restarts.
 node = []
+# A node on a Tokio UDP socket, run by a task of its own.
+endpoint = ["node", "dep:tokio"]
 # Field layout metadata for specification tests.
 spec = []
 
 [dependencies]
+tokio = { version = "1.38", features = ["macros", "net", "rt", "sync", "time"], optional = true }
 # oxirush-utils 0.6.0 is not on crates.io yet. The revision is here and not in a [patch],
 # which Cargo reads only in the workspace that it builds.
 oxirush-utils = { version = "0.6", git = "https://github.com/linouxis9/oxirush-utils", rev = "09491a0c1739ee6c309fc410fac8ff60cbbb9388", default-features = false, features = ["alloc", "fields", "tables"] }
@@ -44,12 +47,19 @@ oxirush-utils = { version = "0.6", git = "https://github.com/linouxis9/oxirush-u
 [dev-dependencies]
 hex = "0.4.3"
 serde_json = "1.0.154"
+tokio = { version = "1.38", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 
 [lints.rust]
-# docs.rs sets `docsrs`. The table macros of oxirush-utils write the accounting of the
-# memory of a scope under `feature = "endpoint"`, a feature of PFCP that this crate does not
-# have.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)', 'cfg(feature, values("endpoint"))'] }
+# docs.rs sets `docsrs`.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)'] }
+
+[[example]]
+name = "session"
+required-features = ["endpoint"]
+
+[[test]]
+name = "endpoint"
+required-features = ["endpoint"]
 
 [[test]]
 name = "n26"

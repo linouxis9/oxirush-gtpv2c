@@ -307,6 +307,17 @@ fn a_request_expires_and_can_be_forgotten() {
     sgw.forget(&first);
     let late = sgw.respond(KEEP, &second, released(11, OK));
     assert_eq!(late, Err(NodeError::Forgotten));
+    // One with an answer is kept, and its answer sent again (§7.6)
+    sgw.handle_datagram(KEEP, from, &wire);
+    let (third, _) = request(events(&mut sgw));
+    sgw.respond(KEEP, &third, released(11, OK)).unwrap();
+    sgw.forget(&third);
+    sgw.handle_datagram(KEEP, from, &wire);
+    let event = only(events(&mut sgw));
+    assert!(matches!(
+        event,
+        Event::Retransmission { answered: true, .. }
+    ));
 }
 
 #[test]

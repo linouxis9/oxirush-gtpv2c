@@ -48,6 +48,7 @@
 //! | Decode a message | [`Message::decode`], or [`Message::decode_owned`] to keep it |
 //! | Read its IEs | `message.as_create_session_request()?.imsi()?`, and the same for every message and IE |
 //! | Build a message | [`CreateSessionRequest::new`] and `with_` methods, then [`Message::tunnel`] or [`Message::path`] |
+//! | Run a GTPv2-C node on a UDP socket, with Tokio | [`endpoint`], with the feature `endpoint` |
 //! | Run a GTPv2-C node with your own sockets and timers | [`node`], with the feature `node` |
 //! | Find what is wrong with a message | [`Message::check`] |
 //! | Edit a message as JSON | [`Message::to_tree`], [`paths::set`], [`Message::from_tree`] |
@@ -76,15 +77,18 @@
 #![warn(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(
-    not(all(feature = "tree", feature = "node")),
+    not(all(feature = "tree", feature = "endpoint")),
     allow(rustdoc::broken_intra_doc_links)
 )]
 
 extern crate alloc;
-#[cfg(test)]
+#[cfg(any(test, feature = "endpoint"))]
 extern crate std;
 
 mod check;
+#[cfg(feature = "endpoint")]
+#[cfg_attr(docsrs, doc(cfg(feature = "endpoint")))]
+pub mod endpoint;
 mod enums;
 mod fields;
 pub mod framing;
@@ -143,7 +147,7 @@ pub use oxirush_utils::identity;
 pub use oxirush_utils::tree;
 
 /// The examples of the README, as documentation tests.
-#[cfg(all(doctest, feature = "tree", feature = "node"))]
+#[cfg(all(doctest, feature = "tree", feature = "endpoint"))]
 #[doc = include_str!("../README.md")]
 struct Readme;
 

@@ -573,6 +573,13 @@ impl Node {
         self.ids.get(&request).map(|(sequence, ..)| *sequence)
     }
 
+    /// The requests that [`handle_timeout`](Self::handle_timeout) sends again or ends.
+    #[cfg(feature = "endpoint")]
+    pub(crate) fn due(&self, now: Duration) -> impl Iterator<Item = RequestId> {
+        let due = self.deadlines.iter().take_while(move |(at, _)| *at <= now);
+        due.map(|(_, key)| self.outstanding[key].id)
+    }
+
     /// Gives up a request. The node does not send it again.
     ///
     /// The peer may still execute it. Returns `false` if the request has already ended.
@@ -671,13 +678,14 @@ impl Node {
 
     /// Forgets a request that you do not answer.
     ///
-    /// If the peer sends it again, you get it again.
+    /// If the peer sends it again, you get it again. This has no effect on a request that has an
+    /// answer.
     pub fn forget(&mut self, request: &Received) {
         let key = request.key();
         if self
             .incoming
             .get(&key)
-            .is_some_and(|kept| kept.id == request.id)
+            .is_some_and(|kept| kept.id == request.id && kept.answer.is_none())
         {
             self.remove_incoming(key);
         }
@@ -1041,6 +1049,13 @@ impl Encoded {
             replied: has_reply(message_type),
             next: None,
         })
+    }
+
+    /// Whether the reply of the message can need an answer (§4.2.5): that of a command is a
+    /// request, and that of a Context Request has an acknowledge.
+    #[cfg(feature = "endpoint")]
+    pub(crate) fn begins_exchange(&self) -> bool {
+        is_command(self.message_type) || self.replied && has_reply(self.message_type + 1)
     }
 
     /// Encodes the answer of `request`, and the request `next` after it (§5.5.1).
