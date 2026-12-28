@@ -438,8 +438,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Limits
 
 - A `Node` has no sockets and no sessions. It does not send Echo Requests by
-  itself, and does not answer a request that another SGSN or MME forwarded
-  (§4.2.2.2).
+  itself.
+- A `Node` does not support requests that an SGSN or MME forwards to another one
+  (§4.2.2.2). Do not call `respond()` for a forwarded request: the answer would
+  go to the node that forwarded it. A response from another address than the one
+  that you asked is not matched, and your request ends with a timeout.
 - The F-Container and other IEs remain opaque octets.
 - An extended IE keeps type 254. Its value starts with the two extension
   octets (§8.2.1A). `RawIe` cannot encode a type above 255 directly.

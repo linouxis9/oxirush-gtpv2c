@@ -94,8 +94,16 @@
 //! | You send a request with a response | [`Node::respond_with_request`] |
 //! | You receive a request with a response | Two events. If the response rejects your request, do not answer the other one (§7.7.0), and do not call [`Node::forget`]: you would get it again when the peer repeats it |
 //!
-//! The node does not answer a request that another SGSN or MME forwarded: the response goes to
-//! an address in the message, and not to the sender (§4.2.2.2).
+//! # Forwarded requests
+//!
+//! An SGSN or MME can forward a request to another one of its pool (§4.2.1.2, §4.2.2.2). The node
+//! does not support this:
+//!
+//! - Do not call [`Node::respond`] for a forwarded request. The response must go to the address
+//!   and the port in the message, but the node sends it to the node that forwarded the request.
+//! - If a peer forwards your request, the response comes from another address than the one that
+//!   you asked. The node does not match it: it is a [`ViolationKind::UnexpectedResponse`], and
+//!   your request ends with [`Failure::Timeout`].
 
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 use alloc::vec::Vec;
