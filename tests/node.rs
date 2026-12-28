@@ -369,15 +369,32 @@ fn another_version_or_type_is_a_violation() {
     assert_eq!(check(&unknown), (ViolationKind::UnknownMessage, 0));
     let unsupported = [0x40, 3, 0, 4, 0, 0, 1, 0];
     assert_eq!(check(&unsupported), (ViolationKind::UnexpectedResponse, 0));
+}
 
-    let id = sgw.request(NOW, address(PGW), release(31)).unwrap();
-    sgw.handle_datagram(NOW, address(PGW), &unsupported);
-    let failed = Event::Failed {
-        request: id,
-        to: address(PGW),
-        failure: Failure::VersionNotSupported,
-    };
-    assert_eq!(only(events(&mut sgw)), failed);
+/// The receiver ignores the sequence number of the indication (§5.3). A peer without GTPv2 sends
+/// it in the format of GTPv1 (§7.10), from a port of its choice (TS 29.060 §10.1.1.4).
+#[test]
+fn a_peer_without_the_version_ends_all_requests_to_it() {
+    let version_2 = [0x40, 3, 0, 4, 0, 0, 99, 0];
+    let version_1 = [0x32, 3, 0, 4, 0, 0, 0, 0, 0, 99, 0, 0];
+    let other_port = SocketAddr::new(SGW.into(), 40_000);
+    for (from, unsupported) in [
+        (address(SGW), &version_2[..]),
+        (address(SGW), &version_1),
+        (other_port, &version_1),
+    ] {
+        let mut mme = node();
+        let mut ask = |to| mme.request(NOW, address(to), release(31)).unwrap();
+        let (first, other, second) = (ask(SGW), ask(PGW), ask(SGW));
+        mme.handle_datagram(NOW, from, unsupported);
+        let failed = [first, second].map(|request| Event::Failed {
+            request,
+            to: address(SGW),
+            failure: Failure::VersionNotSupported,
+        });
+        assert_eq!(events(&mut mme), failed);
+        assert_eq!(mme.sequence(other), Some(2));
+    }
 }
 
 /// The node answers an Echo Request even if its IEs are wrong (§7.1.2).

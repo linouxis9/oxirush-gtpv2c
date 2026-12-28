@@ -72,6 +72,8 @@
 //! - It rejects a request that does not decode, if the response can have a Cause (§7.7.3).
 //! - It answers a message of a later version with a Version Not Supported Indication, and
 //!   discards one of an earlier version (§7.7.2).
+//! - It ends all requests to a peer that sends a Version Not Supported Indication, also in the
+//!   format of GTPv1 (§7.10), with [`Failure::VersionNotSupported`].
 //! - It compares the restart counters of its peers (TS 23.007 §18).
 //!
 //! # What you do
@@ -237,7 +239,7 @@ pub struct Received {
 pub enum Failure {
     /// No response came, although the request was sent again N3-REQUESTS times (§7.6).
     Timeout,
-    /// The peer does not support version 2 of GTP-C (§7.1.3).
+    /// The peer does not support version 2 of GTP-C (§7.1.3, §7.10).
     VersionNotSupported,
     /// The response does not decode (§7.7.1).
     Malformed(crate::Error),
@@ -642,6 +644,9 @@ impl Node {
     pub fn handle_datagram(&mut self, now: Duration, from: SocketAddr, octets: &[u8]) {
         let from = canonical(from);
         self.prune(now);
+        if octets.len() >= 8 && matches!(octets[0] >> 5, 1 | 2) && octets[1] == 3 {
+            return self.version_not_supported(from, octets);
+        }
         if let Some(version) = octets.first().map(|octet| octet >> 5)
             && version != 2
         {
@@ -687,9 +692,6 @@ impl Node {
         let digest = digest(octets);
         if self.is_held(key, digest, octets) {
             return;
-        }
-        if message_type == 3 {
-            return self.version_not_supported(from, header.sequence, octets);
         }
         let answers = self.replied(key);
         if answers.is_none() && !is_initial(message_type) {
@@ -792,13 +794,15 @@ impl Node {
             .map(|(key, _)| *key)
     }
 
-    /// Ends the requests of this sequence number to `from`.
-    fn version_not_supported(&mut self, from: SocketAddr, sequence: u32, octets: &[u8]) {
-        let of_number = (sequence, from, 0)..=(sequence, from, u8::MAX);
+    /// Ends the requests to `from`, whatever the sequence number of the indication (§5.3). One
+    /// in the format of GTPv1 can come from any port of the peer (TS 29.060 §10.1.1.4).
+    fn version_not_supported(&mut self, from: SocketAddr, octets: &[u8]) {
+        let any_port = octets[0] >> 5 == 1;
         let keys: Vec<Key> = self
             .outstanding
-            .range(of_number)
-            .map(|(key, _)| *key)
+            .keys()
+            .filter(|(_, to, _)| *to == from || any_port && to.ip() == from.ip())
+            .copied()
             .collect();
         if keys.is_empty() {
             self.violation(from, ViolationKind::UnexpectedResponse, octets);
