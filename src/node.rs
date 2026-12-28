@@ -106,6 +106,7 @@
 //!   your request ends with [`Failure::Timeout`].
 
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::net::{IpAddr, Ipv4Addr, SocketAddr};
 use core::time::Duration;
@@ -185,9 +186,9 @@ pub struct Transmit {
 
 /// The octets of a datagram or of a message.
 ///
-/// They can contain a key, so `Debug` prints only their number.
+/// A clone shares them. They can contain a key, so `Debug` prints only their number.
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct Datagram(pub Vec<u8>);
+pub struct Datagram(Arc<Vec<u8>>);
 
 impl core::fmt::Debug for Datagram {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
@@ -204,7 +205,7 @@ impl core::ops::Deref for Datagram {
 
 impl From<Vec<u8>> for Datagram {
     fn from(octets: Vec<u8>) -> Self {
-        Self(octets)
+        Self(Arc::new(octets))
     }
 }
 
@@ -543,20 +544,28 @@ impl Node {
         &mut self,
         now: Duration,
         to: SocketAddr,
-        mut message: Message<'_>,
+        message: Message<'_>,
     ) -> Result<RequestId, NodeError> {
-        let message_type = message.body.message_type();
-        if !is_initial(message_type) {
-            return Err(NodeError::NotARequest);
-        }
-        message.header.sequence = self.free_sequence(message_type)?;
-        let octets = Datagram(message.encode()?);
+        self.send_request(now, to, Encoded::request(message)?)
+    }
+
+    /// Numbers an initial message, and sends it.
+    pub(crate) fn send_request(
+        &mut self,
+        now: Duration,
+        to: SocketAddr,
+        message: Encoded,
+    ) -> Result<RequestId, NodeError> {
+        let (mut octets, message_type) = (message.octets, message.message_type);
+        let sequence = self.free_sequence(message_type)?;
+        write_sequence(&mut octets, sequence);
+        let octets = Datagram::from(octets);
         let to = canonical(to);
         self.transmits.push_back(Transmit {
             to,
             octets: octets.clone(),
         });
-        Ok(self.wait_for_reply(now, to, message.header.sequence, message_type, octets))
+        Ok(self.wait_for_reply(now, to, sequence, message_type, octets))
     }
 
     /// Returns the sequence number of a request that waits for its response.
@@ -590,15 +599,9 @@ impl Node {
         &mut self,
         now: Duration,
         request: &Received,
-        mut message: Message<'_>,
+        message: Message<'_>,
     ) -> Result<Option<RequestId>, NodeError> {
-        self.address_response(now, request, &mut message)?;
-        let octets = Datagram(message.encode()?);
-        self.send_response(now, request, octets.clone());
-        let message_type = message.body.message_type();
-        Ok(expects_reply(&message).then(|| {
-            self.wait_for_reply(now, request.from, request.sequence, message_type, octets)
-        }))
+        self.send_answer(now, request, Encoded::answer(request, message, None)?)
     }
 
     /// Answers a request, and sends a request of yours in the same datagram (§5.5.1).
@@ -614,22 +617,56 @@ impl Node {
         &mut self,
         now: Duration,
         request: &Received,
-        mut response: Message<'_>,
-        mut next: Message<'_>,
+        response: Message<'_>,
+        next: Message<'_>,
     ) -> Result<RequestId, NodeError> {
-        self.address_response(now, request, &mut response)?;
-        let message_type = next.body.message_type();
-        if request_after(response.body.message_type()) != Some(message_type) {
-            return Err(NodeError::WrongPiggyback);
+        let both = Encoded::answer(request, response, Some(next))?;
+        let id = self.send_answer(now, request, both)?;
+        Ok(id.expect("a request that follows a response has a reply"))
+    }
+
+    /// Sends the answer of a request that waits, and keeps it. Returns the identifier of the
+    /// message in it that has a reply.
+    pub(crate) fn send_answer(
+        &mut self,
+        now: Duration,
+        request: &Received,
+        answer: Encoded,
+    ) -> Result<Option<RequestId>, NodeError> {
+        self.prune(now);
+        let key = request.key();
+        match self.incoming.get(&key) {
+            Some(kept) if kept.id == request.id && kept.answer.is_some() => {
+                return Err(NodeError::Answered);
+            }
+            Some(kept) if kept.id == request.id => {}
+            _ => return Err(NodeError::Forgotten),
         }
-        let sequence = self.free_sequence(message_type)?;
-        next.header.sequence = sequence;
-        let mut octets = Vec::new();
-        Message::encode_datagram(&[response, next], &mut octets)?;
+        let mut octets = answer.octets;
+        let awaited = match answer.next {
+            Some((at, message_type)) => {
+                let sequence = self.free_sequence(message_type)?;
+                write_sequence(&mut octets[at..], sequence);
+                Some((sequence, message_type))
+            }
+            None => (answer.replied).then_some((request.sequence, answer.message_type)),
+        };
         // The two messages are always sent together again (§7.6)
-        let octets = Datagram(octets);
-        self.send_response(now, request, octets.clone());
-        Ok(self.wait_for_reply(now, request.from, sequence, message_type, octets))
+        let octets = Datagram::from(octets);
+        if let Some(kept) = self.incoming.get_mut(&key) {
+            self.waiting.remove(&(kept.expires, key));
+            kept.expires = now.saturating_add(self.config.keep);
+            self.answered.insert((kept.expires, key));
+            kept.answer = Some(octets.clone());
+        }
+        let to = request.from;
+        self.transmits.push_back(Transmit {
+            to,
+            octets: octets.clone(),
+        });
+        Ok(awaited.map(|(sequence, message_type)| {
+            self.wait_for_reply(now, to, sequence, message_type, octets)
+        }))
     }
 
     /// Forgets a request that you do not answer.
@@ -908,55 +945,16 @@ impl Node {
         id
     }
 
-    /// Checks that `message` answers `request`, which waits, and completes its header.
-    fn address_response(
-        &mut self,
-        now: Duration,
-        request: &Received,
-        message: &mut Message<'_>,
-    ) -> Result<(), NodeError> {
-        let (asked, given) = (request.message_type, message.body.message_type());
-        let replies = has_reply(asked) && given == asked + 1;
-        if !replies && !(is_command(asked) && follows_command(given)) {
-            return Err(NodeError::WrongResponse);
-        }
-        self.prune(now);
-        match self.incoming.get(&request.key()) {
-            Some(kept) if kept.id != request.id => return Err(NodeError::Forgotten),
-            Some(kept) if kept.answer.is_some() => return Err(NodeError::Answered),
-            Some(_) => {}
-            None => return Err(NodeError::Forgotten),
-        }
-        message.header.sequence = request.sequence;
-        if message.header.teid.is_some() {
-            message.header.priority = message.header.priority.or(request.priority);
-        }
-        Ok(())
-    }
-
-    /// Sends the answer of a request that waits, and keeps it.
-    fn send_response(&mut self, now: Duration, request: &Received, octets: Datagram) {
-        let key = request.key();
-        if let Some(kept) = self.incoming.get_mut(&key) {
-            self.waiting.remove(&(kept.expires, key));
-            kept.expires = now.saturating_add(self.config.keep);
-            self.answered.insert((kept.expires, key));
-            kept.answer = Some(octets.clone());
-        }
-        let to = request.from;
-        self.transmits.push_back(Transmit { to, octets });
-    }
-
     /// Sends a message of the node's own, which always encodes.
     fn send(&mut self, to: SocketAddr, message: OwnedMessage) {
         if let Ok(octets) = message.encode() {
-            let octets = Datagram(octets);
+            let octets = Datagram::from(octets);
             self.transmits.push_back(Transmit { to, octets });
         }
     }
 
     fn violation(&mut self, from: SocketAddr, kind: ViolationKind, octets: &[u8]) {
-        let octets = Datagram(octets.to_vec());
+        let octets = Datagram::from(octets.to_vec());
         self.events
             .push_back(Event::Violation { from, kind, octets });
     }
@@ -1016,6 +1014,78 @@ impl Received {
     fn key(&self) -> Key {
         (self.sequence, self.from, self.message_type)
     }
+}
+
+/// An encoded message to send. The node writes the sequence number of a request.
+#[derive(Debug)]
+pub(crate) struct Encoded {
+    octets: Vec<u8>,
+    message_type: u8,
+    /// Whether the message has a reply.
+    pub(crate) replied: bool,
+    /// Where the request that follows an answer begins, and its type.
+    next: Option<(usize, u8)>,
+}
+
+impl Encoded {
+    /// Encodes an initial message.
+    pub(crate) fn request(mut message: Message<'_>) -> Result<Self, NodeError> {
+        let message_type = message.body.message_type();
+        if !is_initial(message_type) {
+            return Err(NodeError::NotARequest);
+        }
+        message.header.sequence = 0;
+        Ok(Self {
+            octets: message.encode()?,
+            message_type,
+            replied: has_reply(message_type),
+            next: None,
+        })
+    }
+
+    /// Encodes the answer of `request`, and the request `next` after it (§5.5.1).
+    pub(crate) fn answer(
+        request: &Received,
+        mut message: Message<'_>,
+        next: Option<Message<'_>>,
+    ) -> Result<Self, NodeError> {
+        let (asked, message_type) = (request.message_type, message.body.message_type());
+        let replies = has_reply(asked) && message_type == asked + 1;
+        if !replies && !(is_command(asked) && follows_command(message_type)) {
+            return Err(NodeError::WrongResponse);
+        }
+        message.header.sequence = request.sequence;
+        if message.header.teid.is_some() {
+            message.header.priority = message.header.priority.or(request.priority);
+        }
+        let mut answer = Self {
+            octets: Vec::new(),
+            message_type,
+            replied: expects_reply(&message),
+            next: None,
+        };
+        let Some(mut next) = next else {
+            message.encode_into(&mut answer.octets)?;
+            return Ok(answer);
+        };
+        let follows = next.body.message_type();
+        if request_after(message_type) != Some(follows) {
+            return Err(NodeError::WrongPiggyback);
+        }
+        next.header.sequence = 0;
+        message.header.piggybacked = true;
+        message.encode_into(&mut answer.octets)?;
+        answer.next = Some((answer.octets.len(), follows));
+        next.header.piggybacked = false;
+        next.encode_into(&mut answer.octets)?;
+        Ok(answer)
+    }
+}
+
+/// Writes the sequence number of an encoded message. It comes after the TEID, if there is one.
+fn write_sequence(message: &mut [u8], sequence: u32) {
+    let at = if message[0] & 0x08 == 0 { 4 } else { 8 };
+    message[at..at + 3].copy_from_slice(&sequence.to_be_bytes()[1..]);
 }
 
 /// Whether the receiver of a message sends a reply. A Context Response that rejects has none

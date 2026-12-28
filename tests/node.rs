@@ -40,7 +40,7 @@ fn node() -> Node {
 
 fn sent(node: &mut Node) -> Vec<Vec<u8>> {
     std::iter::from_fn(|| node.poll_transmit())
-        .map(|datagram| datagram.octets.0)
+        .map(|datagram| datagram.octets.to_vec())
         .collect()
 }
 
