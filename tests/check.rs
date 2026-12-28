@@ -459,6 +459,25 @@ fn paa_distinguishes_dynamic_and_assigned_ipv6_prefixes() {
     }
 }
 
+/// A request for a dynamic address has an IPv6 Prefix Length of 0 (Table 7.2.1-1).
+#[test]
+fn a_dynamic_ipv6_address_is_requested_with_a_zero_prefix_length() {
+    use std::net::{Ipv4Addr, Ipv6Addr};
+    let any = Ipv6Addr::UNSPECIFIED;
+    for paa in [Paa::ipv6(any), Paa::dual(Ipv4Addr::UNSPECIFIED, any)] {
+        assert_eq!(paa.ipv6, Some((0, any)));
+        assert!(session_deviations(session_request().with_pdn_address_allocation(paa)).is_empty());
+    }
+    let wrong = Paa {
+        ipv6: Some((64, any)),
+        ..Paa::ipv6(any)
+    };
+    let found = session_deviations(session_request().with_pdn_address_allocation(wrong));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].clause, "Table 7.2.1-1");
+    assert_eq!(found[0].path, "/gtpv2c/PDN Address Allocation (PAA)");
+}
+
 #[test]
 fn non_ip_and_ethernet_have_no_address_octets() {
     for kind in [4, 5] {

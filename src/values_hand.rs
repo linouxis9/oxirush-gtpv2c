@@ -197,8 +197,8 @@ impl<'a> Codec<'a> for Cause {
 
 /// PDN Address Allocation (PAA) carries the addresses of the UE (§8.14).
 ///
-/// In a Create Session Request, ask for a dynamic address by leaving
-/// the corresponding address and prefix length at zero (Table 7.2.1-1).
+/// In a Create Session Request, an unspecified address such as `Ipv6Addr::UNSPECIFIED`
+/// asks for a dynamic one (Table 7.2.1-1).
 /// The [PDN Type](crate::PdnType) IE, when present, must match `pdn_type`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Paa {
@@ -215,6 +215,11 @@ pub struct Paa {
     pub extra: Extra,
 }
 
+/// The length of an assigned prefix, or that of a request for a dynamic one.
+fn prefix_length(address: Ipv6Addr) -> u8 {
+    if address.is_unspecified() { 0 } else { 64 }
+}
+
 impl Paa {
     /// Creates the PAA of a UE with an IPv4 address.
     pub fn ipv4(address: Ipv4Addr) -> Self {
@@ -225,21 +230,25 @@ impl Paa {
         }
     }
 
-    /// Creates the PAA of a UE with an IPv6 prefix, of 64 bits (§8.14).
+    /// Creates the PAA of a UE with an IPv6 prefix.
+    ///
+    /// The IPv6 Prefix Length is 64 (§8.14), or 0 if the address is unspecified.
     pub fn ipv6(address: Ipv6Addr) -> Self {
         Self {
             pdn_type: PdnTypeValue::Ipv6,
-            ipv6: Some((64, address)),
+            ipv6: Some((prefix_length(address), address)),
             ..Self::default()
         }
     }
 
-    /// Creates the PAA of a UE with an IPv4 address and an IPv6 prefix, of 64 bits (§8.14).
+    /// Creates the PAA of a UE with an IPv4 address and an IPv6 prefix.
+    ///
+    /// The IPv6 Prefix Length is the one of [`ipv6`](Self::ipv6).
     pub fn dual(ipv4: Ipv4Addr, ipv6: Ipv6Addr) -> Self {
         Self {
             pdn_type: PdnTypeValue::Ipv4v6,
             ipv4: Some(ipv4),
-            ipv6: Some((64, ipv6)),
+            ipv6: Some((prefix_length(ipv6), ipv6)),
             ..Self::default()
         }
     }
@@ -342,14 +351,19 @@ impl<'a> Codec<'a> for Paa {
     }
 
     fn check_placed(&self, table: &'static str, path: &Path<'_>, found: &mut Vec<Deviation>) {
-        if table == "Table 7.2.2-1"
-            && self
-                .ipv6
-                .is_some_and(|(_, address)| address.octets()[8..] == [0; 8])
-        {
-            let rule = "expected a nonzero IPv6 interface identifier in the assigned address";
-            found.push(Deviation::new(path, table, DeviationKind::Rule(rule)));
-        }
+        let Some((length, address)) = self.ipv6 else {
+            return;
+        };
+        let rule = match table {
+            "Table 7.2.1-1" if length != 0 && address.is_unspecified() => {
+                "expected an IPv6 Prefix Length of 0 in the request for a dynamic address"
+            }
+            "Table 7.2.2-1" if address.octets()[8..] == [0; 8] => {
+                "expected a nonzero IPv6 interface identifier in the assigned address"
+            }
+            _ => return,
+        };
+        found.push(Deviation::new(path, table, DeviationKind::Rule(rule)));
     }
 }
 
@@ -949,7 +963,10 @@ mod tree_form {
                 spare: reading
                     .optional(&read, "Spare", |v, r| r.unsigned(v, 0, 0x1f))?
                     .unwrap_or(0) as u8,
-                ipv6: ipv6.map(|address| (length.unwrap_or(64) as u8, address)),
+                ipv6: ipv6.map(|address| {
+                    let length = length.map_or(prefix_length(address), |length| length as u8);
+                    (length, address)
+                }),
                 ipv4: reading.optional(&read, "IPv4 address", |v, r| {
                     address::<Ipv4Addr>(v, r, "an IPv4 address")
                 })?,
