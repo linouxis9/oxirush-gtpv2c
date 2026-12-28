@@ -27,6 +27,19 @@ use crate::macros::gtpv2c_messages;
 use crate::registry::*;
 use oxirush_utils::fields::{Borrowing, Copying, MakeOctets};
 
+/// The responses that a Cause alone can answer with.
+macro_rules! rejections {
+    ($($(#[$more:meta])* $response:ident;)*) => {$(
+        impl $response<'_> {
+            /// Creates a response that rejects the request. It has only the Cause.
+            $(#[$more])*
+            pub fn rejected(cause: impl Into<crate::Cause>) -> Self {
+                Self { cause: Some(cause.into()), ..Self::default() }
+            }
+        }
+    )*};
+}
+
 include!("message_types.rs");
 
 /// Writes the name of the message, its TEID and its sequence number.

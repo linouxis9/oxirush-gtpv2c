@@ -389,18 +389,16 @@ listed += ["impl Body<'_> {", '    /// Returns the Restart Counter of the messag
 listed += [f'            Self::{ty}(body) => &body.{field},' for ty, field in with_recovery]
 listed += ['            _ => return None,', '        };', '        recovery.as_ref().map(|recovery| recovery.value)', '    }', '}', '']
 codes = {rust_names[n]: message_of(tables[n])[1] for n in order if not tables[n]['prelude'].isdigit() and message_of(tables[n])[1] is not None}
+# Those of a response or another triggered message: an initial message is answered
+listed += ['rejections! {']
 for ty, field in with_cause:
-    # Of a response or another triggered message alone: an initial message is answered
     if codes.get(ty) in initial:
         continue
-    only = ['    /// Creates a response that rejects the request. It has only the Cause.']
+    assert field == 'cause'
     if ty == 'UeRegistrationQueryResponse':
-        only = ['    /// Creates a response that rejects the request. It has only the Cause: add the',
-                '    /// IMSI of the request (§6.1.1).']
-    listed += [f"impl crate::registry::{ty}<'_> {{", *only,
-               '    pub fn rejected(cause: impl Into<crate::Cause>) -> Self {',
-               f'        Self {{ {field}: Some(cause.into()), ..Self::default() }}',
-               '    }', '}', '']
+        listed.append('    /// Add the IMSI of the request (§6.1.1).')
+    listed.append(f'    {ty};')
+listed += ['}', '']
 listed += ['gtpv2c_messages! {'] + [f'    {code} {name} [],' for code, name in sorted(messages)] + ['}']
 open(f'{crate}/src/message_types.rs', 'w').write('\n'.join(listed) + '\n')
 
