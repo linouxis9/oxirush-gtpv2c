@@ -478,3 +478,141 @@ fn an_assigned_ipv6_address_has_a_nonzero_interface_identifier() {
         }
     }
 }
+
+fn session_request() -> CreateSessionRequest<'static> {
+    let mme = FTeid::ipv4(InterfaceType::S11MmeGtpC, 1, [192, 0, 2, 1].into());
+    let bearer = BearerContextToBeCreatedInCreateSessionRequest::new(
+        5,
+        BearerLevelQualityOfService::new(9, 8),
+    );
+    CreateSessionRequest::new(
+        RatTypeValue::Eutran,
+        mme,
+        Apn::new("internet.mnc093.mcc208.gprs").unwrap(),
+        [bearer],
+    )
+}
+
+fn session_deviations(request: CreateSessionRequest<'_>) -> Vec<Deviation> {
+    let message = Message::tunnel(0, 1, request);
+    let wire = message.encode().unwrap();
+    let decoded = Message::decode(&wire).unwrap();
+    assert_eq!(decoded.encode().unwrap(), wire);
+    let found = message.check();
+    assert_eq!(decoded.check(), found);
+    #[cfg(feature = "tree")]
+    for d in found.iter().filter(|d| d.clause == "Table 7.2.1-1") {
+        assert_eq!(paths::select(&decoded.to_tree(), &d.path).unwrap().len(), 1);
+    }
+    found
+}
+
+#[test]
+fn a_create_session_request_uses_the_same_pdn_type_in_both_ies() {
+    use PdnTypeValue::*;
+    // Include dynamic requests for all three IP forms and both addressless forms.
+    let kinds = [
+        (Ipv4, 5),
+        (Ipv6, 18),
+        (Ipv4v6, 22),
+        (NonIp, 1),
+        (Ethernet, 1),
+    ];
+    for (kind, length) in kinds {
+        let mut wire = vec![0; length];
+        wire[0] = kind.value();
+        let paa = Paa::decode(&wire).unwrap();
+        let request = session_request().with_pdn_address_allocation(paa);
+        assert!(session_deviations(request.clone()).is_empty());
+        for (separate, _) in kinds {
+            let found = session_deviations(request.clone().with_pdn_type(separate));
+            if separate == kind {
+                assert!(found.is_empty(), "{found:?}");
+            } else {
+                let [mismatch] = &found[..] else {
+                    panic!("PDN type {separate:?}, PAA {kind:?}: {found:?}")
+                };
+                assert_eq!(mismatch.clause, "Table 7.2.1-1");
+                assert_eq!(mismatch.path, "/gtpv2c/PDN Type");
+                assert!(matches!(mismatch.kind, DeviationKind::Rule(_)));
+                // Note 1 permits the receiver to ignore the redundant field.
+                assert_eq!(mismatch.answer(), None);
+                assert_eq!(mismatch.offending_ie(), None);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_pdn_type_check_leaves_optional_fields_and_partial_assignments_alone() {
+    use std::net::{Ipv4Addr, Ipv6Addr};
+    assert!(session_deviations(session_request()).is_empty());
+    let request = session_request().with_pdn_type(PdnTypeValue::Ipv4v6);
+    assert!(session_deviations(request.clone()).is_empty());
+    let static_v4 = Paa {
+        pdn_type: PdnTypeValue::Ipv4v6,
+        ipv6: Some((0, Ipv6Addr::UNSPECIFIED)),
+        ipv4: Some(Ipv4Addr::new(192, 0, 2, 5)),
+        ..Paa::default()
+    };
+    let static_v6 = Paa::dual(Ipv4Addr::UNSPECIFIED, "2001:db8::1".parse().unwrap());
+    for paa in [static_v4, static_v6] {
+        assert!(session_deviations(request.clone().with_pdn_address_allocation(paa)).is_empty());
+    }
+}
+
+#[test]
+fn a_reserved_pdn_type_has_its_own_diagnostic() {
+    let request = session_request()
+        .with_pdn_type(PdnTypeValue::Ipv4)
+        .with_pdn_address_allocation(Paa::decode(&[6]).unwrap());
+    let found = session_deviations(request);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].kind, DeviationKind::ReservedValue { value: 6 });
+    assert_eq!(found[0].clause, "8.14");
+}
+
+#[test]
+fn the_pdn_type_check_uses_only_the_first_occurrence() {
+    // The later type must neither introduce nor hide a disagreement (§7.7.10).
+    for (first, later, mismatch) in [
+        (PdnTypeValue::Ipv4, 2, false),
+        (PdnTypeValue::Ipv6, 1, true),
+    ] {
+        let mut request = session_request()
+            .with_pdn_type(first)
+            .with_pdn_address_allocation(Paa::ipv4(std::net::Ipv4Addr::UNSPECIFIED));
+        request.raw.push(RawIe::new(99, 0, [later]));
+        let found = session_deviations(request);
+        assert!(
+            found
+                .iter()
+                .any(|d| d.kind == DeviationKind::Repeated { ie: (99, 0) })
+        );
+        assert_eq!(
+            found
+                .iter()
+                .any(|d| matches!(d.kind, DeviationKind::Rule(_))),
+            mismatch
+        );
+    }
+}
+
+#[test]
+fn the_s2a_and_s2b_senders_omit_the_redundant_pdn_type() {
+    for interface in [InterfaceType::S2aTwanGtpC, InterfaceType::S2bEpdgGtpC] {
+        let sender = FTeid::ipv4(interface, 1, [192, 0, 2, 1].into());
+        let request = session_request()
+            .with_sender_f_teid_for_control_plane(sender)
+            .with_rat_type(RatTypeValue::Wlan)
+            .with_pdn_address_allocation(Paa::ipv4(std::net::Ipv4Addr::UNSPECIFIED));
+        assert!(session_deviations(request.clone()).is_empty());
+        for kind in [PdnTypeValue::Ipv4, PdnTypeValue::Ipv6] {
+            let found = session_deviations(request.clone().with_pdn_type(kind));
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].kind, DeviationKind::Excluded { ie: (99, 0) });
+            assert_eq!(found[0].clause, "Table 7.2.1-1");
+            assert_eq!(found[0].answer(), None);
+        }
+    }
+}

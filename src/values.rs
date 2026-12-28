@@ -130,7 +130,11 @@ crate::macros::gtpv2c_bits! {
 }
 
 crate::macros::gtpv2c_bits! {
-    /// PDN Type (§8.34): IPv4, IPv6, IPv4v6, Non-IP or Ethernet.
+    /// PDN Type (§8.34) identifies IPv4, IPv6, IPv4v6, Non-IP or Ethernet.
+    ///
+    /// In a Create Session Request, use the same type as in the
+    /// [PAA](crate::Paa) if present. Omit this separate IE on S2a and S2b
+    /// (Table 7.2.1-1, Note 1).
     pub struct PdnType "8.34" octets 1 min 1 {
         value "PDN Type": 0 1 3 as PdnTypeValue,
     }

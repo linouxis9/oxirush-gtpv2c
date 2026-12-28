@@ -12,6 +12,8 @@
   SGW addresses on N26.
 - In a Context Response from an AMF, `Message::check` reports SGW control
   fields and missing or nonzero SGW user-plane addresses on each bearer.
+- Create Session checks report a PDN Type that disagrees with the PAA or
+  is sent on S2a or S2b. Neither deviation requires a rejection.
 - PDN Address Allocation checks cover IPv6 prefixes, assigned interface
   identifiers and extra address bytes on Non-IP and Ethernet connections.
 - The ARP and bearer QoS checks report priority level zero.

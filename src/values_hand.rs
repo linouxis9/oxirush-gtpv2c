@@ -195,7 +195,11 @@ impl<'a> Codec<'a> for Cause {
     }
 }
 
-/// PDN Address Allocation (PAA) (§8.14): the addresses of the UE.
+/// PDN Address Allocation (PAA) carries the addresses of the UE (§8.14).
+///
+/// In a Create Session Request, ask for a dynamic address by leaving
+/// the corresponding address and prefix length at zero (Table 7.2.1-1).
+/// The [PDN Type](crate::PdnType) IE, when present, must match `pdn_type`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Paa {
     /// The type, which says which addresses are present.

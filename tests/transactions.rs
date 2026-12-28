@@ -936,3 +936,20 @@ fn a_session_request_can_report_a_restart_but_does_not_reset_echo_failures() {
     assert_eq!(path.recovery(), Some(1));
     assert!(path.is_down());
 }
+
+#[test]
+fn an_inconsistent_pdn_type_does_not_start_a_transaction() {
+    let mut mme = peer(MME);
+    let mut request = create();
+    let Body::CreateSessionRequest(body) = &mut request.body else {
+        unreachable!()
+    };
+    body.set_pdn_type(PdnTypeValue::Ipv6);
+    let Err(PeerError::Invalid(deviation)) = mme.request(NOW, SGW.into(), 11, &request) else {
+        panic!("accepted mismatched PDN types");
+    };
+    assert_eq!(deviation.path, "/gtpv2c/PDN Type");
+    assert_eq!(deviation.answer(), None);
+    // The corrected request can use the same sequence number.
+    mme.request(NOW, SGW.into(), 11, &create()).unwrap();
+}

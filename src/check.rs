@@ -582,6 +582,32 @@ fn too_short_ies<'a, S: Scope<'a, P = crate::Gtpv2c>>(
     }
 }
 
+/// Check the redundant PDN Type in a Create Session Request. Note 1 of
+/// Table 7.2.1-1 permits the receiver to ignore it, so neither deviation
+/// requires a rejection.
+pub(crate) fn pdn_type(request: &crate::CreateSessionRequest<'_>, found: &mut Vec<Deviation>) {
+    use crate::InterfaceType::{S2aTwanGtpC, S2bEpdgGtpC};
+    let Some(kind) = request.pdn_type.as_ref().map(|pdn| pdn.value) else {
+        return;
+    };
+    let sender = request
+        .sender_f_teid_for_control_plane
+        .as_ref()
+        .map(|sender| sender.interface_type);
+    let problem = if matches!(sender, Some(S2aTwanGtpC | S2bEpdgGtpC)) {
+        DeviationKind::Excluded { ie: (99, 0) }
+    } else if let Some(paa) = &request.pdn_address_allocation
+        && kind.value() != paa.pdn_type.value()
+        && kind.name().is_some()
+        && paa.pdn_type.name().is_some()
+    {
+        DeviationKind::Rule("PDN Type differs from the PDN type in the PAA")
+    } else {
+        return;
+    };
+    found.push(Deviation::new("/gtpv2c/PDN Type", "Table 7.2.1-1", problem));
+}
+
 /// The PDN and bearer groups have the same types and instances in
 /// Forward Relocation Requests and Context Responses.
 fn group_path<'p>(

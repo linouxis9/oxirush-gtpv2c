@@ -325,6 +325,8 @@ impl<'a> Message<'a> {
     /// - the IEs of the message and of each grouped IE: missing, unexpected and repeated IEs,
     ///   their Length, and values that do not decode;
     /// - the IEs that a rejection can have;
+    /// - the PDN Type of a Create Session Request against the PDN Address
+    ///   Allocation and the sender interface;
     /// - the PDN, SGW and S1-AP Cause conditions that the sender F-TEID
     ///   and the PDN list identify in a Forward Relocation Request;
     /// - the SGW control and user-plane fields of a Context Response from an AMF;
@@ -374,6 +376,9 @@ impl<'a> Message<'a> {
         };
         let mut found = self.header_deviations(context);
         crate::mm_context::check_message(&self.body, context, &mut found);
+        if let Body::CreateSessionRequest(request) = &self.body {
+            crate::check::pdn_type(request, &mut found);
+        }
         crate::check::sgw_addresses(&self.body, context, &mut found);
         // The one rejection that needs another IE than the Cause (§6.1.1)
         if let Body::UeRegistrationQueryResponse(response) = &self.body

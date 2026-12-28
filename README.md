@@ -102,7 +102,12 @@ An IE with a single field, such as RAT Type, takes its value directly.
 Call `check()` before `encode()` to find errors. The encoder also writes
 malformed messages for tests.
 
-This example builds the mandatory part of a Create Session Request on S11.
+This example builds a Create Session Request on S11 and asks the network
+to allocate an IPv4 address. When both PDN Type and PDN Address Allocation
+(PAA) are present, their PDN types must agree. On S2a and S2b, omit the
+separate PDN Type. A receiver may ignore it (Table 7.2.1-1, Note 1), so
+neither deviation supplies a Cause for a rejection.
+
 The APN includes the network and operator identifiers (§8.6). Your application
 selects it and supplies the conditional IEs for the procedure and interface
 (Table 7.2.1-1).
@@ -123,7 +128,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut request = CreateSessionRequest::new(RatTypeValue::Eutran, mme, apn, [bearer])
         .with_imsi(Imsi::new("208930000000001")?)
         .with_user_location_information(phone)
-        .with_pdn_type(PdnTypeValue::Ipv4);
+        .with_pdn_type(PdnTypeValue::Ipv4)
+        .with_pdn_address_allocation(Paa::ipv4(Ipv4Addr::UNSPECIFIED));
     // TEID 0, because the SGW has not given one yet, and sequence number 2
     assert!(Message::tunnel(0, 2, request.clone()).check().is_empty());
 
