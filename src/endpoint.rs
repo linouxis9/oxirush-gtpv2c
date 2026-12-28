@@ -96,14 +96,21 @@ use crate::node::{
 /// The size of the largest datagram.
 const DATAGRAM: usize = 65_535;
 
-/// The size of each queue of an [`Endpoint`]. 0 is taken as 1.
+/// The size of each queue of an [`Endpoint`], and the limit of its own requests. 0 is taken as 1.
+///
+/// A call waits while its queue is full, or while the limit is reached. A future that you keep
+/// but do not poll can hold up the calls behind it until you drop it.
 #[derive(Debug, Clone, Copy)]
 pub struct Queues {
     /// Requests and other calls of the [`Handle`]s, before the node processes them.
     /// Default: 1,024.
     pub commands: usize,
-    /// Requests of the [`Handle`]s that wait for their response. The next request waits until
-    /// one of them ends. Default: 65,536.
+    /// Requests of the [`Handle`]s that wait for their response, for all peers together. The next
+    /// request waits until one of them ends. Default: 65,536.
+    ///
+    /// A request to a peer that does not answer keeps its place for [`NodeConfig::t3_response`]
+    /// times [`NodeConfig::n3_requests`] + 1. With a low limit, requests to the other peers wait
+    /// for it. A request of [`Handle::with`] does not count.
     pub requests: usize,
     /// Requests of peers that wait for [`Endpoint::incoming`]. Default: 1,024.
     pub incoming: usize,
@@ -383,6 +390,7 @@ async fn answer_to<T>(
     tokio::select! {
         biased;
         answer = &mut *answer => answer.map_err(|_| EndpointError::Closed),
+        // The answer can come just before the end: look at it once more
         () = commands.closed() => answer.try_recv().map_err(|_| EndpointError::Closed),
     }
 }
