@@ -179,7 +179,7 @@ macro_rules! template {
                     let rule = DeviationKind::Rule("invalid length: expected at most 255 octets");
                     found.push(Deviation::new(path, $clause, rule));
                 }
-                check(self.operation, &self.filters, $clause, path, found);
+                check(self.operation, &self.filters, &self.extra, $clause, path, found);
             }
         }
 
@@ -356,6 +356,7 @@ fn encode(
 fn check(
     operation: u8,
     filters: &[PacketFilter<'_>],
+    extra: &[u8],
     clause: &'static str,
     path: &Path<'_>,
     found: &mut Vec<Deviation>,
@@ -381,6 +382,9 @@ fn check(
             "missing packet filters: this operation needs at least 1",
         )),
         _ => {}
+    }
+    if !extra.is_empty() {
+        found.push(rule("unexpected octets after the packet filters"));
     }
     if filters.iter().any(|filter| filter.spare != 0) {
         found.push(Deviation::new(path, clause, DeviationKind::SpareBits));

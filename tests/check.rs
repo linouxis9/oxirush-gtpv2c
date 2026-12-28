@@ -419,6 +419,24 @@ fn a_tft_or_tad_has_at_most_255_value_octets() {
     }
 }
 
+/// Octets after the packet filters do not fit the number of packet filters, which is a
+/// syntactical error (TS 24.301, 6.4.2.4).
+#[test]
+fn octets_after_the_packet_filters_are_reported() {
+    // Create a TFT with one packet filter, whose content is a protocol identifier
+    let mut octets = hex::decode("213108023006").unwrap();
+    let found = |octets: &[u8]| Tad::decode(octets).unwrap().deviations();
+    assert!(found(&octets).is_empty());
+    octets.push(0);
+    let [extra] = &found(&octets)[..] else {
+        panic!("{:?}", found(&octets))
+    };
+    assert_eq!(extra.clause, "8.20");
+    assert!(matches!(extra.kind, DeviationKind::Rule(_)));
+    // The receiver ignores all of an IE with the operation 0
+    assert!(found(&[0, 1]).is_empty());
+}
+
 #[test]
 fn paa_distinguishes_dynamic_and_assigned_ipv6_prefixes() {
     // Table 7.2.1-1 uses all zeroes for a dynamic address request. §8.14 uses /64
