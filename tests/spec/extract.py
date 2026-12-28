@@ -12,15 +12,15 @@ script:
                         triggered, and the S3, S10, S16 and N26 columns of those that have
                         them
     ie-types.tsv        Table 8.1-1: the IE types, their references and their lengths
-    comments.tsv        the condition or comment of each line of a row of clause 7, by its
-                        table and the name of its row, which the conditions that the crate
-                        checks (conditions.tsv) are compared with
     tables.tsv          the tables of clause 7, one row each: a table by its number, its
                         caption and, for a grouped IE, the IE type of its first lines; a
                         row by its name, its presence, its IE type and its instance, and
                         how many IEs of it may be there by its comment: `once`, `several`
                         or `up to 10`. A line of a row without a name is a second presence
                         of the row above on other interfaces, `also`
+
+It fails if a condition of conditions.tsv has words that its row does not have in the
+document. The text of the conditions itself is not written.
 
 The document is read by tools/docx_tables.py of the oxirush-utils that the crate builds
 with. The cells are written as the document has them, with their spaces made single:
@@ -116,8 +116,23 @@ def ie_types(rows):
     return out
 
 
+def check_conditions(comments):
+    """Compare conditions.tsv with the comments of the rows: those of the table that a line
+    names, or of each table with the row."""
+    with open(os.path.join(HERE, 'conditions.tsv'), encoding='utf-8') as file:
+        lines = [line.rstrip('\n').split('\t') for line in file if not line.startswith('#')]
+    for number, name, *_ in lines:
+        found = [key for key in comments if key[1] == name and number in ('*', key[0])]
+        if not found:
+            sys.exit(f'no row {name} in Table {number}')
+        for table, row in found:
+            words = [line[4] for line in lines if line[0] in ('*', table) and line[1] == row]
+            if not any(text in comment for text in words for comment in comments[table, row]):
+                sys.exit(f'Table {table} {row}: the condition has none of {words}')
+
+
 def table_rows(number, caption, prelude, rows, comments):
-    """A table of clause 7 and its rows, and the comment of each line of a row."""
+    """A table of clause 7 and its rows. Adds the comments of each row to `comments`."""
     out = [['table', number, caption, prelude]]
     last = None
     for row in rows:
@@ -127,7 +142,7 @@ def table_rows(number, caption, prelude, rows, comments):
         name, presence, comment, ie_type, instance = cells[:5]
         several = times(comment)
         if name or last is not None:
-            comments.append([number, name or last, presence, comment])
+            comments.setdefault((number, name or last), []).append(comment)
         if name:
             out.append(['row', number, name, presence, ie_type, instance, several])
             last = name
@@ -139,7 +154,7 @@ def table_rows(number, caption, prelude, rows, comments):
 def main():
     body = archive()
     caption, heading = '', ''
-    messages, types, tables, comments = [], [], [], []
+    messages, types, tables, comments = [], [], [], {}
     for kind, block in blocks(body):
         if kind == 'p':
             style, value = block
@@ -172,9 +187,9 @@ def main():
         number = found.group(1) if found else f'(no caption) after {heading.split()[0]}'
         title = found.group(2) if found else ''
         tables.extend(table_rows(number, title, prelude, rows, comments))
+    check_conditions(comments)
     write('message-types.tsv', ['type', 'name', 'initial', 'triggered', 'S3', 'S10', 'S16', 'N26'], messages)
     write('ie-types.tsv', ['type', 'name', 'reference', 'number of fixed octets'], types)
-    write('comments.tsv', ['table', 'row', 'presence', 'condition or comment'], comments)
     write('tables.tsv', ['table|row|also', 'table', 'caption, or the name of the row', 'IE type of the grouped IE, or presence', 'IE type', 'instance', 'once or several'], tables)
 
 

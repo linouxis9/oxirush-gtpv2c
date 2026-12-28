@@ -1,0 +1,19 @@
+# The conditions of rows that a message shows alone, which check() reports: a table (*
+# for each), the name of a row, `absent` where the row must not be there when the
+# condition holds, or `if` where it must, the condition over the scope `s` ({field} is
+# the field of the row), and a few words of its condition in the table, which extract.py
+# looks for in the document.
+*	Indication Flags	absent	s.{field}.as_ref().is_some_and(|flags| flags.none_set())	one of the applicable flags
+*	Indication flags	absent	s.{field}.as_ref().is_some_and(|flags| flags.none_set())	one of the applicable flags
+*	Indication Flags	absent	s.{field}.as_ref().is_some_and(|flags| flags.none_set())	any of the flags
+7.3.2-1	Sender's F-TEID for Control Plane	if	accepted(&s.cause)	"Request accepted"
+7.2.2-1	PGW Back-Off Time	absent	!cause_is(&s.cause, CauseValue::ApnCongestion)	"APN congestion"
+7.3.6-1	Sender F-TEID for Control Plane	if	accepted(&s.cause)	"Request Accepted"
+7.3.9-1	IMSI	if	accepted(&s.cause)	"Request accepted"
+7.5.2-1	S1-U Data Forwarding Info	if	accepted(&s.cause)	"Request accepted"
+7.3.1-1	MME/SGSN/AMF UE EPS PDN Connections	if	eps_pdn_required(s)	except: - over the S16 interface
+7.3.1-1	SGW S11/S4 IP Address and TEID for Control Plane	if	sgw_control_required(s)	except over the S16 interface
+7.3.1-1	SGW node name	if	sgw_name_required(s)	except over the S16 interface
+7.3.1-1	S1-AP Cause	if	mme_or_amf_sender(s)	MME or AMF shall include
+7.3.6-1	SGW S11/S4 IP Address and TEID for Control Plane	absent	old_amf(s)	not be included by an old AMF
+7.3.6-1	SGW node name	absent	old_amf(s)	not be included by an old AMF
