@@ -350,6 +350,7 @@ impl<'a> Message<'a> {
             body,
         });
         found.extend(read.as_ref().unwrap_or(self).check_read());
+        found.iter_mut().for_each(Deviation::set_filter_cause);
         found.sort_by_key(Deviation::priority);
         found
     }

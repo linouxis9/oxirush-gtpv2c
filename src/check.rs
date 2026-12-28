@@ -203,6 +203,24 @@ impl Deviation {
         }
     }
 
+    /// Gives a wrong TFT or TAD its own Cause (§7.7.11). Another operation than the expected
+    /// one is a semantic error, and wrong coding a syntactic one (TS 24.301, 6.4.2.4 and
+    /// 6.5.4.4).
+    pub(crate) fn set_filter_cause(&mut self) {
+        use CauseValue::*;
+        if self.cause != Some(MandatoryIeIncorrect) {
+            return;
+        }
+        let semantic = matches!(self.kind, DeviationKind::ReservedValue { .. });
+        self.cause = Some(match (self.offending_ie(), semantic) {
+            (Some((84, _)), true) => SemanticErrorInTheTftOperation,
+            (Some((84, _)), false) => SyntacticErrorInTheTftOperation,
+            (Some((85, _)), true) => SemanticErrorInTheTadOperation,
+            (Some((85, _)), false) => SyntacticErrorInTheTadOperation,
+            _ => return,
+        });
+    }
+
     /// Returns the Cause of the answer, with the IE that is missing or wrong.
     ///
     /// Give it to `rejected()` of the response, such as

@@ -218,6 +218,46 @@ fn an_ie_with_a_wrong_value_is_answered_with_mandatory_ie_incorrect() {
     assert_eq!(found(32, "4e000000", name).0, null((78, 0)));
 }
 
+/// A wrong TFT or TAD has Causes of its own (§7.7.11, §8.4). TS 24.301 6.4.2.4 and 6.5.4.4
+/// say which errors are semantic.
+#[test]
+fn a_wrong_tft_or_tad_is_answered_with_its_own_cause() {
+    use CauseValue::*;
+    // Its operation and packet filters are the value. "20": create, and no packet filter.
+    // "21": one packet filter that is missing. "e0": the reserved operation.
+    for (value, tft, tad) in [
+        (
+            "20",
+            SyntacticErrorInTheTftOperation,
+            SyntacticErrorInTheTadOperation,
+        ),
+        (
+            "21",
+            SyntacticErrorInTheTftOperation,
+            SyntacticErrorInTheTadOperation,
+        ),
+        (
+            "",
+            SyntacticErrorInTheTftOperation,
+            SyntacticErrorInTheTadOperation,
+        ),
+        (
+            "e0",
+            SemanticErrorInTheTftOperation,
+            SemanticErrorInTheTadOperation,
+        ),
+    ] {
+        let octets = value.len() as u8 / 2;
+        // The Bearer Contexts of a Create Bearer Request
+        let bearer = format!("5d00{:02x}005400{octets:02x}00{value}", octets + 4);
+        let (.., cause) = found(95, &bearer, "/TFT");
+        assert_eq!(cause, Some(tft), "TFT {value}");
+        // A Bearer Resource Command
+        let (.., cause) = found(68, &format!("5500{octets:02x}00{value}"), "(TAD)");
+        assert_eq!(cause, Some(tad), "TAD {value}");
+    }
+}
+
 /// The explicit rows for 0 and 1 in Table 8.4-1 say "Reserved", despite Note 2.
 #[test]
 fn a_reserved_detach_cause_is_incorrect() {
