@@ -455,6 +455,28 @@ fn only_identical_duplicates_get_the_original_reply() {
     sgw.reply(later, current, &reply).unwrap();
 }
 
+/// A sequence number is unique among the outstanding requests only (§7.6): once a request has
+/// its answer, another one can take its number.
+#[test]
+fn a_new_request_can_take_the_number_of_an_answered_one() {
+    let mut sgw = peer(SGW);
+    let from = address(MME);
+    let request = |sgw: &mut Peer, now, octets: &[u8]| match sgw.receive(now, from, octets) {
+        Ok(Event::Request { id, .. }) => id,
+        other => panic!("expected a request, got {other:?}"),
+    };
+    let first = request(&mut sgw, NOW, &create().encode().unwrap());
+    let rejected = CreateSessionResponse::rejected(CauseValue::NoResourcesAvailable);
+    sgw.reply(NOW, first, &Message::tunnel(11, 1, rejected))
+        .unwrap();
+    let release = release(22, 1).encode().unwrap();
+    let second = request(&mut sgw, T3, &release);
+    assert_ne!(first, second);
+    // The first request expires, and not the second one
+    let event = sgw.receive(CONFIG.remember_for, from, &release);
+    assert!(matches!(event, Ok(Event::Duplicate)));
+}
+
 #[test]
 fn a_malformed_request_can_be_answered_explicitly() {
     let mut sgw = peer(SGW);

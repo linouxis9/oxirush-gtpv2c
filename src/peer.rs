@@ -318,7 +318,7 @@ pub struct Peer {
     sent: BTreeMap<u32, Sent>,
     timers: BTreeSet<(Duration, u32)>,
     incoming: BTreeMap<IncomingKey, Incoming>,
-    forget: VecDeque<(Duration, IncomingKey)>,
+    forget: VecDeque<(Duration, IncomingKey, u64)>,
     serial: u64,
 }
 
@@ -517,6 +517,14 @@ impl Peer {
         }
         let key = (source, sequence);
         self.expire(now);
+        // The number is unique among the outstanding requests only (§7.6)
+        if self
+            .incoming
+            .get(&key)
+            .is_some_and(|previous| previous.reply.is_some() && previous.request != octets)
+        {
+            self.incoming.remove(&key);
+        }
         let full = self.incoming.len() == self.config.max_incoming;
         let slot = match self.incoming.entry(key) {
             Entry::Vacant(slot) => slot,
@@ -554,8 +562,11 @@ impl Peer {
             request: octets.to_vec(),
             reply: None,
         });
-        self.forget
-            .push_back((now.saturating_add(self.config.remember_for), key));
+        self.forget.push_back((
+            now.saturating_add(self.config.remember_for),
+            key,
+            self.serial,
+        ));
         Ok(Event::Request { id, message })
     }
 
@@ -630,11 +641,15 @@ impl Peer {
 
     // Receipts expire in arrival order because they have one retention interval.
     fn expire(&mut self, now: Duration) {
-        while let Some(&(deadline, key)) = self.forget.front()
+        while let Some(&(deadline, key, serial)) = self.forget.front()
             && deadline <= now
         {
             self.forget.pop_front();
-            self.incoming.remove(&key);
+            if let Entry::Occupied(entry) = self.incoming.entry(key)
+                && entry.get().serial == serial
+            {
+                entry.remove();
+            }
         }
     }
 
