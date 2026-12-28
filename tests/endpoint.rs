@@ -454,6 +454,30 @@ async fn close_ends_the_requests_and_frees_the_socket() {
     assert!(std::net::UdpSocket::bind(handle.local_addr()).is_ok());
 }
 
+/// The end of the endpoint ends a request that waits for a place, also when the place is held by
+/// a request that nobody polls. A later request ends at once.
+#[tokio::test]
+async fn the_end_ends_a_request_without_a_place() {
+    let queues = Queues {
+        commands: 1,
+        requests: 1,
+        ..Queues::default()
+    };
+    let (mme, peer) = (with_queues(queues).await, Peer::new().await);
+    let handle = mme.handle();
+    let ask = || Box::pin(handle.request(peer.address(), release(22)));
+    // This call fills the queue of commands, so the first request holds its place and waits
+    let mut fills = Box::pin(handle.with(|_, _| ()));
+    let (mut first, mut second) = (ask(), ask());
+    assert!(once(&mut fills).await.is_none());
+    assert!(once(&mut first).await.is_none());
+    assert!(once(&mut second).await.is_none());
+    within(mme.close()).await;
+    assert_eq!(within(second).await, Err(EndpointError::Closed));
+    assert_eq!(within(ask()).await, Err(EndpointError::Closed));
+    drop(first);
+}
+
 /// A call that waits for room in the queue, and that nobody polls, does not hold up `close`.
 #[tokio::test]
 async fn close_does_not_wait_for_a_call_that_is_not_polled() {
