@@ -172,7 +172,7 @@ field	99	gtpv2.pdn_type	.	name
 field	111	3gpp.tmsi	.	name
 field	111	gtpv2.p_tmsi	.	name
 field	112	gtpv2.p_tmsi_sig	.	name
-field	113	gtpv2.hop_counter	.	text
+field	113	gtpv2.hop_counter	.	int
 field	114	gsm_a.dtap.timezone	Time Zone	octet	the crate gives the octet of TS 24.008 §10.5.3.8 as it is written, Wireshark its semi-octets
 field	114	gtpv2.ue_time_zone_dst	Daylight Saving Time	int
 field	126	gtpv2.port_number	.	int
