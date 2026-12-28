@@ -92,7 +92,7 @@
 //! | You accept a Context Request | [`Node::respond`] returns the identifier of the Context Response, whose [`Event::Response`] is the Context Acknowledge |
 //! | You receive a Context Response | Pass `acknowledge` of [`Event::Response`] to [`Node::respond`] |
 //! | You send a request with a response | [`Node::respond_with_request`] |
-//! | You receive a request with a response | Two events. If the response rejects your request, call [`Node::forget`] for the other request (§7.7.0) |
+//! | You receive a request with a response | Two events. If the response rejects your request, do not answer the other one (§7.7.0), and do not call [`Node::forget`]: you would get it again when the peer repeats it |
 //!
 //! The node does not answer a request that another SGSN or MME forwarded: the response goes to
 //! an address in the message, and not to the sender (§4.2.2.2).

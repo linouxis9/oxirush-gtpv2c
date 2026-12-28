@@ -563,6 +563,14 @@ fn a_request_can_follow_a_response_in_its_datagram() {
     let mut heard = events(&mut mme);
     let (piggybacked, _) = request(heard.split_off(1));
     assert_eq!(response(heard).0, created);
+    // Without an answer, the peer sends both again, and the request is not a new one
+    mme.handle_datagram(T3, address(SGW), &both);
+    let repeated = Event::Retransmission {
+        from: address(SGW),
+        sequence: piggybacked.sequence,
+        answered: false,
+    };
+    assert_eq!(events(&mut mme)[1..], [repeated]);
     let answer = bare(CreateBearerResponse::rejected(OK));
     let modify = bare(ModifyBearerRequest::default());
     mme.respond_with_request(NOW, &piggybacked, answer, modify)
