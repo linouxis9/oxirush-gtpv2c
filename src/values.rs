@@ -30,7 +30,7 @@ type Octets9 = [u8; 9];
 type Octets12 = [u8; 12];
 use crate::macros::gtpv2c_layout;
 use oxirush_utils::fields::PlmnId as Plmn;
-use oxirush_utils::identity::{EpsBearerId, Pti, Rates};
+use oxirush_utils::identity::{EpsBearerId, Gummei, GutiEps, Pti, Rates};
 
 gtpv2c_layout! {
     /// Aggregate Maximum Bit Rate (AMBR) (§8.7): the bit rates of an APN, in kbps.
@@ -675,8 +675,8 @@ impl FTeid {
     }
 }
 
-impl From<crate::identity::GutiEps> for Guti {
-    fn from(identity: crate::identity::GutiEps) -> Self {
+impl From<GutiEps> for Guti {
+    fn from(identity: GutiEps) -> Self {
         Self {
             plmn: identity.plmn().into(),
             mme_group_id: identity.mme_group_id(),
@@ -696,8 +696,8 @@ impl Guti {
     /// ```
     /// use oxirush_gtpv2c::{Codec, ContextRequest, identity};
     ///
-    /// let plmn = identity::Plmn::new("208", "93")?;
-    /// let identity = identity::GutiEps::new(plmn, 2, 1, 0x1234_5678);
+    /// let mme = identity::Gummei::new(identity::Plmn::new("208", "93")?, 2, 1);
+    /// let identity = identity::GutiEps::new(mme, 0x1234_5678);
     /// let request = ContextRequest::default().with_guti(identity);
     /// let guti = request.guti()?;
     /// assert_eq!(guti.identity(), Some(identity));
@@ -706,16 +706,12 @@ impl Guti {
     /// assert_eq!(wire, identity.to_nas_octets()[1..]);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn identity(&self) -> Option<crate::identity::GutiEps> {
+    pub fn identity(&self) -> Option<GutiEps> {
         if !self.extra.is_empty() {
             return None;
         }
-        Some(crate::identity::GutiEps::new(
-            self.plmn.plmn()?,
-            self.mme_group_id,
-            self.mme_code,
-            self.m_tmsi,
-        ))
+        let mme = Gummei::new(self.plmn.plmn()?, self.mme_group_id, self.mme_code);
+        Some(GutiEps::new(mme, self.m_tmsi))
     }
 }
 

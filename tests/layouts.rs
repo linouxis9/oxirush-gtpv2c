@@ -71,8 +71,8 @@ fn rfsp_is_a_two_octet_index_from_one_to_256() {
 #[cfg(feature = "tree")]
 #[test]
 fn a_guti_has_a_plmn_group_code_and_m_tmsi() {
-    let identity =
-        identity::GutiEps::new(identity::Plmn::new("208", "93").unwrap(), 2, 1, 0x1234_5678);
+    let mme = identity::Gummei::new(identity::Plmn::new("208", "93").unwrap(), 2, 1);
+    let identity = identity::GutiEps::new(mme, 0x1234_5678);
     let nas = identity.to_nas_octets();
     // GTPv2-C starts with the PLMN. The first octet of the NAS identity is its type.
     let wire = &nas[1..];
@@ -127,8 +127,8 @@ fn flow_qos_has_the_rates_of_bearer_qos_without_arp() {
 
 #[test]
 fn the_context_request_uses_the_complete_eps_identity() {
-    let identity =
-        identity::GutiEps::new(identity::Plmn::new("208", "93").unwrap(), 2, 1, 0x1234_5678);
+    let mme = identity::Gummei::new(identity::Plmn::new("208", "93").unwrap(), 2, 1);
+    let identity = identity::GutiEps::new(mme, 0x1234_5678);
     let request = ContextRequest::default()
         .with_guti(identity)
         .with_hop_counter(3);
@@ -218,7 +218,7 @@ fn the_guti_and_plmn_id_place_a_three_digit_mnc_differently() {
     let guti = [0x13, 0x00, 0x14, 0, 2, 1, 0x12, 0x34, 0x56, 0x78];
     let plmn_id = [0x13, 0x40, 0x01];
     let plmn = identity::Plmn::new("310", "410").unwrap();
-    let identity = identity::GutiEps::new(plmn, 2, 1, 0x1234_5678);
+    let identity = identity::GutiEps::new(identity::Gummei::new(plmn, 2, 1), 0x1234_5678);
     assert_eq!(Guti::decode(&guti).unwrap().identity(), Some(identity));
     assert_eq!(PlmnId::decode(&plmn_id).unwrap().plmn(), Some(plmn));
     let mut encoded = Vec::new();
