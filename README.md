@@ -31,11 +31,13 @@ hex = "0.4"
 
 | Feature | Adds |
 |---------|------|
-| `endpoint` | The module `endpoint`: a node on a Tokio UDP socket. It needs `std` and enables `node` |
+| `std`, enabled by default | A random first sequence number for each `Node` |
+| `endpoint` | The module `endpoint`: a node on a Tokio UDP socket. It enables `node` and `std` |
 | `node` | The module `node`: requests and responses with their retransmissions, without I/O |
 | `tree` | Messages as JSON trees, and paths to read and edit them |
 
-No feature is enabled by default. The minimum supported Rust version is 1.88.
+For `no_std`, set `default-features = false`. The first sequence number of a `Node` then
+comes from its restart counter. The minimum supported Rust version is 1.88.
 `cargo doc --open -p oxirush-gtpv2c` shows the API.
 
 Use `oxirush_gtpv2c::identity::Plmn` for a PLMN and
@@ -364,6 +366,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // sequence number in place of the 0
     let release = DeleteSessionRequest::default().with_linked_eps_bearer_id(5);
     let id = mme.request(Duration::ZERO, sgw_address, Message::tunnel(22, 0, release))?;
+    let sequence = mme.sequence(id).ok_or("no sequence number")?;
     let lost = mme.poll_transmit().ok_or("nothing to send")?;
 
     // The datagram gets lost. After 3 s the node sends it again
@@ -378,7 +381,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(Event::Request { request, message }) = sgw.poll_event() else {
         return Err("expected a request".into());
     };
-    assert_eq!(message.to_string(), "Delete Session Request (TEID 0x16, sequence 1)");
+    let expected = format!("Delete Session Request (TEID 0x16, sequence {sequence})");
+    assert_eq!(message.to_string(), expected);
     let unknown = DeleteSessionResponse::rejected(CauseValue::ContextNotFound);
     sgw.respond(now, &request, Message::tunnel(0, 0, unknown))?;
 

@@ -82,7 +82,7 @@
 )]
 
 extern crate alloc;
-#[cfg(any(test, feature = "endpoint"))]
+#[cfg(any(test, feature = "std"))]
 extern crate std;
 
 mod check;

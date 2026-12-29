@@ -152,14 +152,16 @@ fn t3_repeats_the_entire_datagram_then_reports_the_expired_request() {
     let mut message = release(22);
     message.header.priority = Some(3);
     let id = mme.request(NOW, address(SGW), message).unwrap();
+    let sequence = mme.sequence(id).unwrap();
     let first = only(sent(&mut mme));
+    assert_eq!(Message::decode(&first).unwrap().header.sequence, sequence);
     assert_eq!(mme.poll_timeout(), Some(T3));
     mme.handle_timeout(T3 - Duration::from_millis(1));
     assert!(sent(&mut mme).is_empty());
     for retry in 1..=3 {
         mme.handle_timeout(T3 * retry);
         assert_eq!(only(sent(&mut mme)), first);
-        assert_eq!(mme.sequence(id), Some(1));
+        assert_eq!(mme.sequence(id), Some(sequence));
     }
     mme.handle_timeout(T3 * 4);
     let expired = Event::Failed {
@@ -170,7 +172,11 @@ fn t3_repeats_the_entire_datagram_then_reports_the_expired_request() {
     assert_eq!(only(events(&mut mme)), expired);
     assert_eq!((mme.poll_timeout(), mme.sequence(id)), (None, None));
     // A late response
-    mme.handle_datagram(T3 * 4, address(SGW), &with_sequence(released(11, OK), 1));
+    mme.handle_datagram(
+        T3 * 4,
+        address(SGW),
+        &with_sequence(released(11, OK), sequence),
+    );
     assert_eq!(
         violation(events(&mut mme)),
         ViolationKind::UnexpectedResponse
@@ -181,10 +187,11 @@ fn t3_repeats_the_entire_datagram_then_reports_the_expired_request() {
 fn the_source_sequence_and_response_type_must_match() {
     let mut mme = node();
     let id = mme.request(NOW, address(SGW), release(22)).unwrap();
-    let wire = with_sequence(released(11, OK), 1);
+    let sequence = mme.sequence(id).unwrap();
+    let wire = with_sequence(released(11, OK), sequence);
     let other_port = SocketAddr::new(SGW.into(), 2124);
-    let other_type = with_sequence(bare(ModifyBearerResponse::new(OK)), 1);
-    let other_number = with_sequence(released(11, OK), 2);
+    let other_type = with_sequence(bare(ModifyBearerResponse::new(OK)), sequence);
+    let other_number = with_sequence(released(11, OK), sequence ^ 1);
     for (from, wire) in [
         (address(PGW), &wire),
         (other_port, &wire),
@@ -212,7 +219,7 @@ fn the_source_sequence_and_response_type_must_match() {
 fn a_malformed_response_ends_its_request() {
     let mut mme = node();
     let id = mme.request(NOW, address(SGW), release(22)).unwrap();
-    let mut wire = with_sequence(released(11, OK), 1);
+    let mut wire = with_sequence(released(11, OK), mme.sequence(id).unwrap());
     wire.pop();
     mme.handle_datagram(NOW, address(SGW), &wire);
     let [
@@ -404,7 +411,7 @@ fn a_peer_without_the_version_ends_all_requests_to_it() {
             failure: Failure::VersionNotSupported,
         });
         assert_eq!(events(&mut mme), failed);
-        assert_eq!(mme.sequence(other), Some(2));
+        assert!(mme.sequence(other).is_some());
     }
 }
 
@@ -479,7 +486,8 @@ fn a_command_ends_with_a_request_or_a_failure_indication() {
     let (mut mme, mut pgw) = (node(), node());
     let command = bare(ModifyBearerCommand::default());
     let failed = mme.request(NOW, address(PGW), command.clone()).unwrap();
-    assert_eq!(mme.sequence(failed), Some(0x80_0001));
+    let sequence = mme.sequence(failed).unwrap();
+    assert_eq!(sequence & 0x80_0000, 0x80_0000);
     let (asked, _) = request(pass(NOW, (&mut mme, MME), (&mut pgw, PGW)));
     let failure = ModifyBearerFailureIndication::rejected(CauseValue::ContextNotFound);
     assert_eq!(pgw.respond(NOW, &asked, bare(failure)), Ok(None));
@@ -487,10 +495,11 @@ fn a_command_ends_with_a_request_or_a_failure_indication() {
     assert_eq!(id, failed);
 
     let accepted = mme.request(NOW, address(PGW), command).unwrap();
+    let sequence = mme.sequence(accepted);
     let (asked, _) = request(pass(NOW, (&mut mme, MME), (&mut pgw, PGW)));
     let update = pgw.respond(NOW, &asked, bare(UpdateBearerRequest::default()));
     let update = update.unwrap().expect("a request has a response");
-    assert_eq!(pgw.sequence(update), Some(0x80_0002));
+    assert_eq!(pgw.sequence(update), sequence);
     let (triggered, _) = request(pass(NOW, (&mut pgw, PGW), (&mut mme, MME)));
     assert_eq!(
         (triggered.command, mme.poll_timeout()),
@@ -612,4 +621,20 @@ fn a_cancelled_request_is_not_sent_again() {
     assert_eq!(mme.poll_timeout(), None);
     let response = mme.request(NOW, address(SGW), released(11, OK));
     assert_eq!(response, Err(NodeError::NotARequest));
+}
+
+/// A node that starts again soon is answered anew: its first sequence number is not that of its
+/// last start, whose answer the peer still keeps for a retransmission (§7.6). With `std` this
+/// holds for a restart counter that stays the same too.
+#[test]
+fn a_node_that_starts_again_is_not_given_an_answer_of_its_last_start() {
+    let mut sgw = node();
+    let again = if cfg!(feature = "std") { 9 } else { 10 };
+    for recovery in [9, again] {
+        let mut mme = Node::new(NodeConfig::new(recovery));
+        mme.request(NOW, address(SGW), release(22)).unwrap();
+        let (asked, _) = request(pass(NOW, (&mut mme, MME), (&mut sgw, SGW)));
+        sgw.respond(NOW, &asked, released(11, OK)).unwrap();
+        sent(&mut sgw);
+    }
 }

@@ -436,6 +436,23 @@ struct Incoming {
     expires: Duration,
 }
 
+/// The first sequence number of a node with the restart counter `recovery`: a random one with
+/// `std`, and one from `recovery` without it.
+///
+/// A peer keeps its last answers by address and sequence number, for a retransmission (§7.6). A
+/// node that starts again soon must not get them. Without `std`, the numbers of any two restart
+/// counters are at least 32,768 apart.
+fn first_sequence(recovery: u8) -> u32 {
+    #[cfg(feature = "std")]
+    let number = {
+        use std::hash::{BuildHasher, RandomState};
+        RandomState::new().hash_one(recovery) as u32
+    };
+    #[cfg(not(feature = "std"))]
+    let number = u32::from(recovery) << 15;
+    number % COMMAND
+}
+
 /// A GTPv2-C node without I/O. See the [module](self).
 pub struct Node {
     config: NodeConfig,
@@ -459,8 +476,8 @@ impl Node {
     pub fn new(mut config: NodeConfig) -> Self {
         config.t3_response = config.t3_response.max(Duration::from_millis(1));
         Self {
+            next_sequence: first_sequence(config.recovery),
             config,
-            next_sequence: 1,
             next_id: 1,
             outstanding: BTreeMap::new(),
             deadlines: BTreeSet::new(),
@@ -534,7 +551,7 @@ impl Node {
     /// let mut mme = Node::new(NodeConfig::new(5));
     /// let echo = Message::path(0, EchoRequest::new(5));
     /// let id = mme.request(Duration::ZERO, "192.0.2.2:2123".parse()?, echo)?;
-    /// assert_eq!(mme.sequence(id), Some(1));
+    /// assert!(mme.sequence(id).is_some());
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
@@ -1149,6 +1166,7 @@ mod tests {
             node.sequence(id)
         };
         let echo = || Message::path(0, EchoRequest::new(1));
+        node.next_sequence = 1;
         assert_eq!(request(&mut node, 1, echo()), Some(1));
         node.next_sequence = COMMAND - 1;
         assert_eq!(request(&mut node, 2, echo()), Some(COMMAND - 1));

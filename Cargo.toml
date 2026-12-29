@@ -28,13 +28,17 @@ include = [
     "/LICENSE",
 ]
 
+# Without `std`, the crate is `no_std` and needs an allocator.
 [features]
+default = ["std"]
+# A random first sequence number for each node.
+std = []
 # The tree of a message, its paths and its edits, on the engine of oxirush-utils.
 tree = ["oxirush-utils/tree"]
 # A node without I/O: retransmissions, duplicates and restarts.
 node = []
 # A node on a Tokio UDP socket, run by a task of its own.
-endpoint = ["node", "dep:tokio"]
+endpoint = ["node", "std", "dep:tokio"]
 # Field layout metadata for specification tests.
 spec = []
 

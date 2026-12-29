@@ -15,4 +15,7 @@ The first version. It implements TS 29.274 V19.6.0 (2026-03).
 - The feature `endpoint`: `endpoint::Endpoint` runs a node on a UDP socket with Tokio.
 - `framing` reads the IEs of a message without decoding them, and checks a datagram with two
   messages.
-- `no_std` with `alloc`, except for `endpoint`.
+- `no_std` with `alloc`, without the default feature `std`.
+- The first sequence number of a `Node` is random with the feature `std`, and comes from its restart
+  counter without it. A node that starts again soon does not get the answers that its peer kept for
+  the requests of the last start.
